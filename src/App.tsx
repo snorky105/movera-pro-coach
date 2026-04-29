@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import AppLayout from "./components/AppLayout";
+import LegalLayout from "./components/LegalLayout";
 import Landing from "./pages/Landing";
 import Dashboard from "./pages/Dashboard";
 import Atleti from "./pages/Atleti";
@@ -11,6 +12,8 @@ import Schede from "./pages/Schede";
 import Nutrizione from "./pages/Nutrizione";
 import Progressi from "./pages/Progressi";
 import Calendario from "./pages/Calendario";
+import Privacy from "./pages/Privacy";
+import Termini from "./pages/Termini";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -30,6 +33,10 @@ const App = () => (
             <Route path="nutrizione" element={<Nutrizione />} />
             <Route path="progressi" element={<Progressi />} />
             <Route path="calendario" element={<Calendario />} />
+          </Route>
+          <Route element={<LegalLayout />}>
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/termini" element={<Termini />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

@@ -392,9 +392,9 @@ export default function Landing() {
             <span>· © {new Date().getFullYear()}</span>
           </div>
           <div className="flex items-center gap-6">
-            <a href="#" className="hover:text-foreground transition-base">Privacy</a>
-            <a href="#" className="hover:text-foreground transition-base">Termini</a>
-            <a href="#" className="hover:text-foreground transition-base">Contatti</a>
+            <Link to="/privacy" className="hover:text-foreground transition-base">Privacy</Link>
+            <Link to="/termini" className="hover:text-foreground transition-base">Termini</Link>
+            <a href="mailto:hello@movera.app" className="hover:text-foreground transition-base">Contatti</a>
           </div>
         </div>
       </footer>
