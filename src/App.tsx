@@ -14,6 +14,8 @@ import Progressi from "./pages/Progressi";
 import Calendario from "./pages/Calendario";
 import Privacy from "./pages/Privacy";
 import Termini from "./pages/Termini";
+import Cookie from "./pages/Cookie";
+import Contatti from "./pages/Contatti";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -37,6 +39,8 @@ const App = () => (
           <Route element={<LegalLayout />}>
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/termini" element={<Termini />} />
+            <Route path="/cookie" element={<Cookie />} />
+            <Route path="/contatti" element={<Contatti />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

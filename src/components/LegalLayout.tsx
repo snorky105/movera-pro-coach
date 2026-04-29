@@ -33,6 +33,22 @@ export default function LegalLayout() {
             >
               Termini
             </NavLink>
+            <NavLink
+              to="/cookie"
+              className={({ isActive }) =>
+                `transition-base ${isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`
+              }
+            >
+              Cookie
+            </NavLink>
+            <NavLink
+              to="/contatti"
+              className={({ isActive }) =>
+                `transition-base ${isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`
+              }
+            >
+              Contatti
+            </NavLink>
           </nav>
 
           <Button asChild variant="ghost" size="sm">
@@ -54,6 +70,8 @@ export default function LegalLayout() {
           <div className="flex items-center gap-6">
             <Link to="/privacy" className="hover:text-foreground transition-base">Privacy</Link>
             <Link to="/termini" className="hover:text-foreground transition-base">Termini</Link>
+            <Link to="/cookie" className="hover:text-foreground transition-base">Cookie</Link>
+            <Link to="/contatti" className="hover:text-foreground transition-base">Contatti</Link>
           </div>
         </div>
       </footer>
