@@ -24,15 +24,15 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 const mainItems = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "Atleti", url: "/atleti", icon: Users },
+  { title: "Dashboard", url: "/app", icon: LayoutDashboard },
+  { title: "Atleti", url: "/app/atleti", icon: Users },
 ];
 
 const coachingItems = [
-  { title: "Schede allenamento", url: "/schede", icon: Dumbbell },
-  { title: "Piani nutrizionali", url: "/nutrizione", icon: Apple },
-  { title: "Progressi e misure", url: "/progressi", icon: LineChart },
-  { title: "Calendario", url: "/calendario", icon: CalendarDays },
+  { title: "Schede allenamento", url: "/app/schede", icon: Dumbbell },
+  { title: "Piani nutrizionali", url: "/app/nutrizione", icon: Apple },
+  { title: "Progressi e misure", url: "/app/progressi", icon: LineChart },
+  { title: "Calendario", url: "/app/calendario", icon: CalendarDays },
 ];
 
 export function AppSidebar() {
@@ -40,12 +40,12 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const { pathname } = useLocation();
   const isActive = (path: string) =>
-    path === "/" ? pathname === "/" : pathname.startsWith(path);
+    path === "/app" ? pathname === "/app" : pathname.startsWith(path);
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
       <SidebarHeader className="px-4 py-5">
-        <NavLink to="/" className="flex items-center gap-2.5 group">
+        <NavLink to="/app" className="flex items-center gap-2.5 group">
           <div className="h-9 w-9 rounded-xl bg-gradient-primary flex items-center justify-center shadow-soft transition-base group-hover:scale-105">
             <span className="font-display text-primary-foreground text-lg font-semibold leading-none">
               M
