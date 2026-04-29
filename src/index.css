@@ -117,5 +117,7 @@
   .shadow-soft { box-shadow: var(--shadow-sm); }
   .shadow-elevated { box-shadow: var(--shadow-lg); }
   .ring-glow { box-shadow: var(--shadow-glow); }
+  .glow-accent { box-shadow: var(--shadow-glow-accent); }
+  .bg-gradient-hero { background: var(--gradient-hero); }
   .transition-base { transition: all var(--transition-base); }
 }
