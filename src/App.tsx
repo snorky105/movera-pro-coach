@@ -39,6 +39,8 @@ const App = () => (
           <Route element={<LegalLayout />}>
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/termini" element={<Termini />} />
+            <Route path="/cookie" element={<Cookie />} />
+            <Route path="/contatti" element={<Contatti />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
