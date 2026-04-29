@@ -354,8 +354,13 @@ export default function Landing() {
             <h2 className="font-display text-4xl md:text-5xl font-semibold tracking-tight text-balance">
               Pronto a portare il tuo coaching{" "}
               <span
-                className="bg-gradient-primary bg-clip-text"
-                style={{ WebkitTextFillColor: "transparent", color: "transparent" }}
+                style={{
+                  backgroundImage: "linear-gradient(135deg, hsl(78 95% 58%), hsl(160 85% 50%))",
+                  WebkitBackgroundClip: "text",
+                  backgroundClip: "text",
+                  WebkitTextFillColor: "transparent",
+                  color: "transparent",
+                }}
               >
                 al livello pro?
               </span>
