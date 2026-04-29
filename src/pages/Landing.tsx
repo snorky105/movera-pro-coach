@@ -141,7 +141,10 @@ export default function Landing() {
 
             <h1 className="font-display text-5xl md:text-7xl font-semibold tracking-tight leading-[1.05] text-balance">
               Allena, nutri, fai{" "}
-              <span className="bg-gradient-primary bg-clip-text text-transparent">
+              <span
+                className="bg-gradient-primary bg-clip-text"
+                style={{ WebkitTextFillColor: "transparent", color: "transparent" }}
+              >
                 crescere
               </span>{" "}
               i tuoi atleti.
@@ -345,7 +348,12 @@ export default function Landing() {
           <div className="relative space-y-5 max-w-2xl mx-auto">
             <h2 className="font-display text-4xl md:text-5xl font-semibold tracking-tight text-balance">
               Pronto a portare il tuo coaching{" "}
-              <span className="bg-gradient-primary bg-clip-text text-transparent">al livello pro?</span>
+              <span
+                className="bg-gradient-primary bg-clip-text"
+                style={{ WebkitTextFillColor: "transparent", color: "transparent" }}
+              >
+                al livello pro?
+              </span>
             </h2>
             <p className="text-muted-foreground text-lg">
               Unisciti ai coach che hanno scelto Movera per scalare il proprio studio.
