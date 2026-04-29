@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import AppLayout from "./components/AppLayout";
+import Landing from "./pages/Landing";
 import Dashboard from "./pages/Dashboard";
 import Atleti from "./pages/Atleti";
 import Schede from "./pages/Schede";
@@ -21,13 +22,14 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <Routes>
-          <Route element={<AppLayout />}>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/atleti" element={<Atleti />} />
-            <Route path="/schede" element={<Schede />} />
-            <Route path="/nutrizione" element={<Nutrizione />} />
-            <Route path="/progressi" element={<Progressi />} />
-            <Route path="/calendario" element={<Calendario />} />
+          <Route path="/" element={<Landing />} />
+          <Route path="/app" element={<AppLayout />}>
+            <Route index element={<Dashboard />} />
+            <Route path="atleti" element={<Atleti />} />
+            <Route path="schede" element={<Schede />} />
+            <Route path="nutrizione" element={<Nutrizione />} />
+            <Route path="progressi" element={<Progressi />} />
+            <Route path="calendario" element={<Calendario />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
