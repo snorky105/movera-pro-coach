@@ -33,6 +33,22 @@ export default function LegalLayout() {
             >
               Termini
             </NavLink>
+            <NavLink
+              to="/cookie"
+              className={({ isActive }) =>
+                `transition-base ${isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`
+              }
+            >
+              Cookie
+            </NavLink>
+            <NavLink
+              to="/contatti"
+              className={({ isActive }) =>
+                `transition-base ${isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`
+              }
+            >
+              Contatti
+            </NavLink>
           </nav>
 
           <Button asChild variant="ghost" size="sm">
