@@ -142,8 +142,13 @@ export default function Landing() {
             <h1 className="font-display text-5xl md:text-7xl font-semibold tracking-tight leading-[1.05] text-balance">
               Allena, nutri, fai{" "}
               <span
-                className="bg-gradient-primary bg-clip-text"
-                style={{ WebkitTextFillColor: "transparent", color: "transparent" }}
+                style={{
+                  backgroundImage: "linear-gradient(135deg, hsl(78 95% 58%), hsl(160 85% 50%))",
+                  WebkitBackgroundClip: "text",
+                  backgroundClip: "text",
+                  WebkitTextFillColor: "transparent",
+                  color: "transparent",
+                }}
               >
                 crescere
               </span>{" "}
