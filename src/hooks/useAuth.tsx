@@ -9,6 +9,8 @@ type AuthContextValue = {
   session: Session | null;
   loading: boolean;
   role: AppRole | null;
+  fullName: string | null;
+  avatarUrl: string | null;
   signOut: () => Promise<void>;
 };
 
@@ -19,15 +21,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<AppRole | null>(null);
+  const [fullName, setFullName] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    // 1. Subscribe FIRST (avoid missed events)
     const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
       setSession(newSession);
       setUser(newSession?.user ?? null);
     });
 
-    // 2. Then read existing session
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setUser(data.session?.user ?? null);
@@ -37,25 +39,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  // Fetch role whenever the user changes (deferred from auth callback to avoid deadlocks)
   useEffect(() => {
     if (!user) {
       setRole(null);
+      setFullName(null);
+      setAvatarUrl(null);
       return;
     }
     let cancelled = false;
     (async () => {
-      const { data, error } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      const [{ data: roleData }, { data: profileData }] = await Promise.all([
+        supabase.from("user_roles").select("role").eq("user_id", user.id).maybeSingle(),
+        supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).maybeSingle(),
+      ]);
       if (cancelled) return;
-      if (error) {
-        setRole(null);
-        return;
-      }
-      setRole((data?.role as AppRole) ?? null);
+      setRole((roleData?.role as AppRole) ?? null);
+      setFullName(profileData?.full_name ?? null);
+      setAvatarUrl(profileData?.avatar_url ?? null);
     })();
     return () => {
       cancelled = true;
@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, role, signOut }}>
+    <AuthContext.Provider value={{ user, session, loading, role, fullName, avatarUrl, signOut }}>
       {children}
     </AuthContext.Provider>
   );
