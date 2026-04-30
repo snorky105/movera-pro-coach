@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
@@ -6,7 +6,7 @@ import {
   Apple,
   LineChart,
   CalendarDays,
-  Settings,
+  LogOut,
 } from "lucide-react";
 import {
   Sidebar,
@@ -22,6 +22,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
 
 const mainItems = [
   { title: "Dashboard", url: "/app", icon: LayoutDashboard },
@@ -39,8 +41,30 @@ export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+  const { toast } = useToast();
   const isActive = (path: string) =>
     path === "/app" ? pathname === "/app" : pathname.startsWith(path);
+
+  const displayName =
+    (user?.user_metadata?.full_name as string | undefined) ||
+    (user?.user_metadata?.name as string | undefined) ||
+    user?.email?.split("@")[0] ||
+    "Coach";
+  const initials = displayName
+    .split(" ")
+    .map((s) => s[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  const handleLogout = async () => {
+    await signOut();
+    toast({ title: "Logout effettuato" });
+    navigate("/", { replace: true });
+  };
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
@@ -122,17 +146,24 @@ export function AppSidebar() {
         <div className="flex items-center gap-3 px-2 py-1.5">
           <Avatar className="h-9 w-9 ring-2 ring-primary-soft">
             <AvatarFallback className="bg-primary text-primary-foreground text-xs font-medium">
-              LC
+              {initials || "U"}
             </AvatarFallback>
           </Avatar>
           {!collapsed && (
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-foreground truncate">Luca Coach</p>
-              <p className="text-xs text-muted-foreground truncate">Personal Trainer</p>
+              <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
+              <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
             </div>
           )}
           {!collapsed && (
-            <Settings className="h-4 w-4 text-muted-foreground hover:text-foreground transition-base cursor-pointer" />
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Esci"
+              className="text-muted-foreground hover:text-foreground transition-base"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           )}
         </div>
       </SidebarFooter>

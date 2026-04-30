@@ -6,7 +6,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import AppLayout from "./components/AppLayout";
 import LegalLayout from "./components/LegalLayout";
 import CookieBanner from "./components/CookieBanner";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { AuthProvider } from "./hooks/useAuth";
 import Landing from "./pages/Landing";
+import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import Atleti from "./pages/Atleti";
 import Schede from "./pages/Schede";
@@ -27,25 +30,35 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/app" element={<AppLayout />}>
-            <Route index element={<Dashboard />} />
-            <Route path="atleti" element={<Atleti />} />
-            <Route path="schede" element={<Schede />} />
-            <Route path="nutrizione" element={<Nutrizione />} />
-            <Route path="progressi" element={<Progressi />} />
-            <Route path="calendario" element={<Calendario />} />
-          </Route>
-          <Route element={<LegalLayout />}>
-            <Route path="/privacy" element={<Privacy />} />
-            <Route path="/termini" element={<Termini />} />
-            <Route path="/cookie" element={<Cookie />} />
-            <Route path="/contatti" element={<Contatti />} />
-          </Route>
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-        <CookieBanner />
+        <AuthProvider>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/auth" element={<Auth />} />
+            <Route
+              path="/app"
+              element={
+                <ProtectedRoute>
+                  <AppLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<Dashboard />} />
+              <Route path="atleti" element={<Atleti />} />
+              <Route path="schede" element={<Schede />} />
+              <Route path="nutrizione" element={<Nutrizione />} />
+              <Route path="progressi" element={<Progressi />} />
+              <Route path="calendario" element={<Calendario />} />
+            </Route>
+            <Route element={<LegalLayout />}>
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/termini" element={<Termini />} />
+              <Route path="/cookie" element={<Cookie />} />
+              <Route path="/contatti" element={<Contatti />} />
+            </Route>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+          <CookieBanner />
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
