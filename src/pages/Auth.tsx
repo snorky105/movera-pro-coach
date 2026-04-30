@@ -1,16 +1,30 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { ArrowLeft, Loader2, Mail, Lock, User as UserIcon } from "lucide-react";
+import { ArrowLeft, Loader2, Mail, Lock, User as UserIcon, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
+
+const ROLES = [
+  { value: "coach", label: "Coach / Personal Trainer" },
+  { value: "atleta", label: "Atleta" },
+  { value: "nutrizionista", label: "Nutrizionista" },
+] as const;
+type RoleValue = (typeof ROLES)[number]["value"];
 
 const emailSchema = z
   .string()
