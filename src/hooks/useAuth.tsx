@@ -9,6 +9,8 @@ type AuthContextValue = {
   session: Session | null;
   loading: boolean;
   role: AppRole | null;
+  fullName: string | null;
+  avatarUrl: string | null;
   signOut: () => Promise<void>;
 };
 
