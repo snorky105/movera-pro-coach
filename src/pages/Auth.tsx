@@ -437,6 +437,7 @@ export default function AuthPage() {
                 </form>
               </TabsContent>
             </Tabs>
+            )}
           </Card>
 
           <p className="text-center text-xs text-muted-foreground">
