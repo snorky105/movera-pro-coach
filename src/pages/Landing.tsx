@@ -106,10 +106,10 @@ export default function Landing() {
 
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-              <Link to="/app">Accedi</Link>
+              <Link to="/auth">Accedi</Link>
             </Button>
             <Button asChild size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground">
-              <Link to="/app">
+              <Link to="/auth">
                 Apri dashboard <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
@@ -166,7 +166,7 @@ export default function Landing() {
                 size="lg"
                 className="bg-primary hover:bg-primary/90 text-primary-foreground ring-glow h-12 px-7 text-base"
               >
-                <Link to="/app">
+                <Link to="/auth">
                   Inizia gratis <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
@@ -373,7 +373,7 @@ export default function Landing() {
               size="lg"
               className="bg-primary hover:bg-primary/90 text-primary-foreground ring-glow h-12 px-8 text-base mt-2"
             >
-              <Link to="/app">
+              <Link to="/auth">
                 Apri la dashboard <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
