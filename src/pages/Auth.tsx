@@ -42,6 +42,9 @@ export default function AuthPage() {
   const from = (location.state as { from?: string } | null)?.from ?? "/app";
 
   const [tab, setTab] = useState<"login" | "signup">("login");
+  const [forgotMode, setForgotMode] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSent, setForgotSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
