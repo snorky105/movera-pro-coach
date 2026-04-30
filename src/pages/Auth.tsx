@@ -452,6 +452,25 @@ export default function AuthPage() {
                       />
                     </div>
                   </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-role">Sono un</Label>
+                    <Select
+                      value={signupRole}
+                      onValueChange={(v) => setSignupRole(v as RoleValue)}
+                    >
+                      <SelectTrigger id="signup-role" className="h-11 pl-9 relative">
+                        <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                        <SelectValue placeholder="Seleziona il tuo ruolo" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ROLES.map((r) => (
+                          <SelectItem key={r.value} value={r.value}>
+                            {r.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                   <Button
                     type="submit"
                     className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground"
