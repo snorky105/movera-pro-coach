@@ -51,12 +51,13 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user, role, signOut } = useAuth();
+  const { user, role, fullName, signOut } = useAuth();
   const { toast } = useToast();
   const isActive = (path: string) =>
     path === "/app" ? pathname === "/app" : pathname.startsWith(path);
 
   const displayName =
+    fullName ||
     (user?.user_metadata?.full_name as string | undefined) ||
     (user?.user_metadata?.name as string | undefined) ||
     user?.email?.split("@")[0] ||
