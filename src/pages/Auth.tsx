@@ -158,6 +158,40 @@ export default function AuthPage() {
     setGoogleLoading(false);
   };
 
+  const handleForgot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = emailSchema.safeParse(forgotEmail);
+    if (!parsed.success) {
+      toast({
+        variant: "destructive",
+        title: "Email non valida",
+        description: parsed.error.issues[0]?.message ?? "Controlla l'indirizzo",
+      });
+      return;
+    }
+    setSubmitting(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    setSubmitting(false);
+    if (error) {
+      toast({
+        variant: "destructive",
+        title: "Invio fallito",
+        description: error.message,
+      });
+      return;
+    }
+    // Always show success to avoid leaking which emails are registered
+    setForgotSent(true);
+  };
+
+  const exitForgot = () => {
+    setForgotMode(false);
+    setForgotSent(false);
+    setForgotEmail("");
+  };
+
   return (
     <div className="min-h-screen bg-background relative overflow-hidden flex flex-col">
       <div
