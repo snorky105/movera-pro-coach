@@ -241,6 +241,60 @@ export default function AuthPage() {
           </div>
 
           <Card className="p-6 border-border/60 bg-card/80 backdrop-blur-xl shadow-elevated">
+            {forgotMode ? (
+              forgotSent ? (
+                <div className="space-y-5 text-center py-2">
+                  <div className="mx-auto h-12 w-12 rounded-full bg-primary-soft text-primary flex items-center justify-center">
+                    <Mail className="h-5 w-5" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h2 className="font-display text-lg font-semibold">Controlla la tua email</h2>
+                    <p className="text-sm text-muted-foreground">
+                      Se l'indirizzo <span className="text-foreground font-medium">{forgotEmail}</span> è
+                      registrato, riceverai un link per reimpostare la password. Controlla anche lo spam.
+                    </p>
+                  </div>
+                  <Button variant="outline" className="w-full h-11" onClick={exitForgot}>
+                    Torna al login
+                  </Button>
+                </div>
+              ) : (
+                <form onSubmit={handleForgot} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="forgot-email">Email</Label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        id="forgot-email"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        maxLength={255}
+                        placeholder="tu@esempio.it"
+                        className="pl-9 h-11"
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <Button
+                    type="submit"
+                    className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground"
+                    disabled={submitting}
+                  >
+                    {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Invia link di recupero
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={exitForgot}
+                    className="block w-full text-center text-sm text-muted-foreground hover:text-foreground transition-base"
+                  >
+                    Torna al login
+                  </button>
+                </form>
+              )
+            ) : (
             <Tabs value={tab} onValueChange={(v) => setTab(v as "login" | "signup")} className="space-y-5">
               <TabsList className="grid grid-cols-2 w-full">
                 <TabsTrigger value="login">Accedi</TabsTrigger>
