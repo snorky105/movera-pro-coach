@@ -1,16 +1,30 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { ArrowLeft, Loader2, Mail, Lock, User as UserIcon } from "lucide-react";
+import { ArrowLeft, Loader2, Mail, Lock, User as UserIcon, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
+
+const ROLES = [
+  { value: "coach", label: "Coach / Personal Trainer" },
+  { value: "atleta", label: "Atleta" },
+  { value: "nutrizionista", label: "Nutrizionista" },
+] as const;
+type RoleValue = (typeof ROLES)[number]["value"];
 
 const emailSchema = z
   .string()
@@ -32,6 +46,7 @@ const signupSchema = z.object({
   fullName: nameSchema,
   email: emailSchema,
   password: passwordSchema,
+  role: z.enum(["coach", "atleta", "nutrizionista"]),
 });
 
 export default function AuthPage() {
@@ -54,6 +69,7 @@ export default function AuthPage() {
   const [signupName, setSignupName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
+  const [signupRole, setSignupRole] = useState<RoleValue>("coach");
 
   useEffect(() => {
     if (!authLoading && user) navigate(from, { replace: true });
@@ -105,6 +121,7 @@ export default function AuthPage() {
       fullName: signupName,
       email: signupEmail,
       password: signupPassword,
+      role: signupRole,
     });
     if (!parsed.success) {
       toast({
@@ -120,7 +137,7 @@ export default function AuthPage() {
       password: parsed.data.password,
       options: {
         emailRedirectTo: `${window.location.origin}/app`,
-        data: { full_name: parsed.data.fullName },
+        data: { full_name: parsed.data.fullName, role: parsed.data.role },
       },
     });
     setSubmitting(false);
@@ -434,6 +451,25 @@ export default function AuthPage() {
                         onChange={(e) => setSignupPassword(e.target.value)}
                       />
                     </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-role">Sono un</Label>
+                    <Select
+                      value={signupRole}
+                      onValueChange={(v) => setSignupRole(v as RoleValue)}
+                    >
+                      <SelectTrigger id="signup-role" className="h-11 pl-9 relative">
+                        <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                        <SelectValue placeholder="Seleziona il tuo ruolo" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ROLES.map((r) => (
+                          <SelectItem key={r.value} value={r.value}>
+                            {r.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <Button
                     type="submit"
