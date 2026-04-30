@@ -42,6 +42,9 @@ export default function AuthPage() {
   const from = (location.state as { from?: string } | null)?.from ?? "/app";
 
   const [tab, setTab] = useState<"login" | "signup">("login");
+  const [forgotMode, setForgotMode] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSent, setForgotSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
@@ -155,6 +158,40 @@ export default function AuthPage() {
     setGoogleLoading(false);
   };
 
+  const handleForgot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = emailSchema.safeParse(forgotEmail);
+    if (!parsed.success) {
+      toast({
+        variant: "destructive",
+        title: "Email non valida",
+        description: parsed.error.issues[0]?.message ?? "Controlla l'indirizzo",
+      });
+      return;
+    }
+    setSubmitting(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    setSubmitting(false);
+    if (error) {
+      toast({
+        variant: "destructive",
+        title: "Invio fallito",
+        description: error.message,
+      });
+      return;
+    }
+    // Always show success to avoid leaking which emails are registered
+    setForgotSent(true);
+  };
+
+  const exitForgot = () => {
+    setForgotMode(false);
+    setForgotSent(false);
+    setForgotEmail("");
+  };
+
   return (
     <div className="min-h-screen bg-background relative overflow-hidden flex flex-col">
       <div
@@ -188,16 +225,76 @@ export default function AuthPage() {
               <span className="font-display text-2xl font-semibold tracking-tight">Movera</span>
             </Link>
             <h1 className="font-display text-3xl font-semibold tracking-tight">
-              {tab === "login" ? "Bentornato" : "Crea il tuo account"}
+              {forgotMode
+                ? "Recupera password"
+                : tab === "login"
+                  ? "Bentornato"
+                  : "Crea il tuo account"}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {tab === "login"
-                ? "Accedi per gestire i tuoi atleti."
-                : "Inizia gratis, nessuna carta richiesta."}
+              {forgotMode
+                ? "Ti invieremo un link per reimpostare la password."
+                : tab === "login"
+                  ? "Accedi per gestire i tuoi atleti."
+                  : "Inizia gratis, nessuna carta richiesta."}
             </p>
           </div>
 
           <Card className="p-6 border-border/60 bg-card/80 backdrop-blur-xl shadow-elevated">
+            {forgotMode ? (
+              forgotSent ? (
+                <div className="space-y-5 text-center py-2">
+                  <div className="mx-auto h-12 w-12 rounded-full bg-primary-soft text-primary flex items-center justify-center">
+                    <Mail className="h-5 w-5" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h2 className="font-display text-lg font-semibold">Controlla la tua email</h2>
+                    <p className="text-sm text-muted-foreground">
+                      Se l'indirizzo <span className="text-foreground font-medium">{forgotEmail}</span> è
+                      registrato, riceverai un link per reimpostare la password. Controlla anche lo spam.
+                    </p>
+                  </div>
+                  <Button variant="outline" className="w-full h-11" onClick={exitForgot}>
+                    Torna al login
+                  </Button>
+                </div>
+              ) : (
+                <form onSubmit={handleForgot} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="forgot-email">Email</Label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        id="forgot-email"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        maxLength={255}
+                        placeholder="tu@esempio.it"
+                        className="pl-9 h-11"
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <Button
+                    type="submit"
+                    className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground"
+                    disabled={submitting}
+                  >
+                    {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Invia link di recupero
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={exitForgot}
+                    className="block w-full text-center text-sm text-muted-foreground hover:text-foreground transition-base"
+                  >
+                    Torna al login
+                  </button>
+                </form>
+              )
+            ) : (
             <Tabs value={tab} onValueChange={(v) => setTab(v as "login" | "signup")} className="space-y-5">
               <TabsList className="grid grid-cols-2 w-full">
                 <TabsTrigger value="login">Accedi</TabsTrigger>
@@ -249,7 +346,16 @@ export default function AuthPage() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="login-password">Password</Label>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="login-password">Password</Label>
+                      <button
+                        type="button"
+                        onClick={() => setForgotMode(true)}
+                        className="text-xs text-muted-foreground hover:text-primary transition-base"
+                      >
+                        Password dimenticata?
+                      </button>
+                    </div>
                     <div className="relative">
                       <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input
@@ -340,6 +446,7 @@ export default function AuthPage() {
                 </form>
               </TabsContent>
             </Tabs>
+            )}
           </Card>
 
           <p className="text-center text-xs text-muted-foreground">
