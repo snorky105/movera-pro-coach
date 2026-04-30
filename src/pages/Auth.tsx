@@ -46,6 +46,7 @@ const signupSchema = z.object({
   fullName: nameSchema,
   email: emailSchema,
   password: passwordSchema,
+  role: z.enum(["coach", "atleta", "nutrizionista"]),
 });
 
 export default function AuthPage() {
