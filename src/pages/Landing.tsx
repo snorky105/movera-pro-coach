@@ -336,7 +336,7 @@ export default function Landing() {
                     : "bg-secondary hover:bg-secondary/80 text-secondary-foreground"
                 }
               >
-                <Link to="/app">{p.cta}</Link>
+                <Link to="/auth">{p.cta}</Link>
               </Button>
             </Card>
           ))}
