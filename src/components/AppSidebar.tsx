@@ -22,8 +22,17 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+
+const ROLE_LABELS: Record<string, string> = {
+  coach: "Coach",
+  atleta: "Atleta",
+  nutrizionista: "Nutrizionista",
+  admin: "Admin",
+  user: "Utente",
+};
 
 const mainItems = [
   { title: "Dashboard", url: "/app", icon: LayoutDashboard },
