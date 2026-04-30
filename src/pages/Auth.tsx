@@ -121,6 +121,7 @@ export default function AuthPage() {
       fullName: signupName,
       email: signupEmail,
       password: signupPassword,
+      role: signupRole,
     });
     if (!parsed.success) {
       toast({
@@ -136,7 +137,7 @@ export default function AuthPage() {
       password: parsed.data.password,
       options: {
         emailRedirectTo: `${window.location.origin}/app`,
-        data: { full_name: parsed.data.fullName },
+        data: { full_name: parsed.data.fullName, role: parsed.data.role },
       },
     });
     setSubmitting(false);
