@@ -69,6 +69,7 @@ export default function AuthPage() {
   const [signupName, setSignupName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
+  const [signupRole, setSignupRole] = useState<RoleValue>("coach");
 
   useEffect(() => {
     if (!authLoading && user) navigate(from, { replace: true });
