@@ -105,12 +105,9 @@ export default function Landing() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-              <Link to="/auth">Accedi</Link>
-            </Button>
             <Button asChild size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground">
               <Link to="/auth">
-                Apri dashboard <ArrowRight className="h-4 w-4" />
+                Accedi <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
           </div>
