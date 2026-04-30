@@ -225,12 +225,18 @@ export default function AuthPage() {
               <span className="font-display text-2xl font-semibold tracking-tight">Movera</span>
             </Link>
             <h1 className="font-display text-3xl font-semibold tracking-tight">
-              {tab === "login" ? "Bentornato" : "Crea il tuo account"}
+              {forgotMode
+                ? "Recupera password"
+                : tab === "login"
+                  ? "Bentornato"
+                  : "Crea il tuo account"}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {tab === "login"
-                ? "Accedi per gestire i tuoi atleti."
-                : "Inizia gratis, nessuna carta richiesta."}
+              {forgotMode
+                ? "Ti invieremo un link per reimpostare la password."
+                : tab === "login"
+                  ? "Accedi per gestire i tuoi atleti."
+                  : "Inizia gratis, nessuna carta richiesta."}
             </p>
           </div>
 
