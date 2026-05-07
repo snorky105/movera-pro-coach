@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { Users, Dumbbell, Apple, TrendingUp, Clock, ArrowRight, Video, MessageSquare } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
+import { useAuth } from "@/hooks/useAuth";
 
 const weightData = [
   { w: "S1", peso: 82.4, target: 80 },
