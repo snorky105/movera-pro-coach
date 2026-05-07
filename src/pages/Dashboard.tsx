@@ -36,10 +36,13 @@ const athletes = [
 ];
 
 export default function Dashboard() {
+  const { fullName, user } = useAuth();
+  const greetingName = fullName || (user?.user_metadata?.full_name as string | undefined) || user?.email?.split("@")[0] || "Coach";
+
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow="Buongiorno, Luca"
+        eyebrow={`Buongiorno, ${greetingName}`}
         title="Dashboard"
         description="Panoramica della tua attività di coaching: atleti attivi, sessioni di oggi e progressi in corso."
       >
