@@ -1,10 +1,12 @@
+import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dumbbell, Copy, MoreVertical, Users } from "lucide-react";
+import { NewSchedaDialog } from "@/components/NewSchedaDialog";
 
-const templates = [
+const initialTemplates = [
   { name: "Push / Pull / Legs", level: "Intermedio", days: 6, exercises: 32, assigned: 12, tag: "Hypertrophy" },
   { name: "Upper / Lower 4 days", level: "Tutti", days: 4, exercises: 24, assigned: 8, tag: "Recomp" },
   { name: "Forza 5/3/1 BBB", level: "Avanzato", days: 4, exercises: 16, assigned: 5, tag: "Forza" },
@@ -22,6 +24,8 @@ const todayWorkout = [
 ];
 
 export default function Schede() {
+  const [templates, setTemplates] = useState(initialTemplates);
+
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
       <PageHeader
@@ -30,7 +34,22 @@ export default function Schede() {
         description="Crea, modifica e assegna programmi ai tuoi atleti. Riutilizza i template per risparmiare tempo."
       >
         <Button variant="outline">Libreria esercizi</Button>
-        <Button className="bg-primary hover:bg-primary/90">Nuova scheda</Button>
+        <NewSchedaDialog
+          trigger={<Button className="bg-primary hover:bg-primary/90">Nuova scheda</Button>}
+          onCreate={(data) =>
+            setTemplates((prev) => [
+              {
+                name: data.name,
+                level: "Custom",
+                days: 1,
+                exercises: data.exercises.length,
+                assigned: 0,
+                tag: data.description || "Nuova",
+              },
+              ...prev,
+            ])
+          }
+        />
       </PageHeader>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
