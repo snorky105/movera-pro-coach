@@ -1,20 +1,37 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { format } from "date-fns";
+import { it } from "date-fns/locale";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { Plus, Trash2, Dumbbell } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Plus, Trash2, Dumbbell, ArrowUp, ArrowDown, CalendarIcon, Users } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+import { mockAthletes } from "@/lib/athletes";
 
-type Exercise = {
+export type Exercise = {
   id: string;
   name: string;
   sets: string;
   reps: string;
   rest: string;
   notes: string;
+};
+
+export type SchedaData = {
+  name: string;
+  description: string;
+  exercises: Exercise[];
+  athleteIds: string[];
+  startDate?: string; // ISO
 };
 
 const emptyExercise = (): Exercise => ({
@@ -28,14 +45,39 @@ const emptyExercise = (): Exercise => ({
 
 interface Props {
   trigger: React.ReactNode;
-  onCreate?: (data: { name: string; description: string; exercises: Exercise[] }) => void;
+  initialData?: SchedaData;
+  mode?: "create" | "edit";
+  onSubmit?: (data: SchedaData) => void;
 }
 
-export function NewSchedaDialog({ trigger, onCreate }: Props) {
+export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmit }: Props) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [exercises, setExercises] = useState<Exercise[]>([emptyExercise()]);
+  const [athleteIds, setAthleteIds] = useState<string[]>([]);
+  const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+
+  const hydrate = () => {
+    if (initialData) {
+      setName(initialData.name);
+      setDescription(initialData.description);
+      setExercises(initialData.exercises.length ? initialData.exercises : [emptyExercise()]);
+      setAthleteIds(initialData.athleteIds || []);
+      setStartDate(initialData.startDate ? new Date(initialData.startDate) : undefined);
+    } else {
+      setName("");
+      setDescription("");
+      setExercises([emptyExercise()]);
+      setAthleteIds([]);
+      setStartDate(undefined);
+    }
+  };
+
+  useEffect(() => {
+    if (open) hydrate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const updateEx = (id: string, patch: Partial<Exercise>) =>
     setExercises((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
@@ -43,11 +85,18 @@ export function NewSchedaDialog({ trigger, onCreate }: Props) {
   const removeEx = (id: string) =>
     setExercises((prev) => (prev.length === 1 ? prev : prev.filter((e) => e.id !== id)));
 
-  const reset = () => {
-    setName("");
-    setDescription("");
-    setExercises([emptyExercise()]);
+  const moveEx = (idx: number, dir: -1 | 1) => {
+    setExercises((prev) => {
+      const next = [...prev];
+      const target = idx + dir;
+      if (target < 0 || target >= next.length) return prev;
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return next;
+    });
   };
+
+  const toggleAthlete = (id: string) =>
+    setAthleteIds((prev) => (prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id]));
 
   const handleSubmit = () => {
     if (!name.trim()) {
@@ -59,24 +108,35 @@ export function NewSchedaDialog({ trigger, onCreate }: Props) {
       toast({ title: "Esercizi richiesti", description: "Aggiungi almeno un esercizio.", variant: "destructive" });
       return;
     }
-    onCreate?.({ name: name.trim(), description: description.trim(), exercises: valid });
-    toast({ title: "Scheda creata", description: `"${name}" salvata con ${valid.length} esercizi.` });
-    reset();
+    onSubmit?.({
+      name: name.trim(),
+      description: description.trim(),
+      exercises: valid,
+      athleteIds,
+      startDate: startDate ? startDate.toISOString() : undefined,
+    });
+    toast({
+      title: mode === "edit" ? "Scheda aggiornata" : "Scheda creata",
+      description: `"${name}" salvata · ${valid.length} esercizi · ${athleteIds.length} atleti`,
+    });
     setOpen(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl">Nuova scheda di allenamento</DialogTitle>
+          <DialogTitle className="font-display text-2xl">
+            {mode === "edit" ? "Modifica scheda" : "Nuova scheda di allenamento"}
+          </DialogTitle>
           <DialogDescription>
-            Definisci nome, descrizione e aggiungi gli esercizi con set, ripetizioni, recupero e note.
+            Definisci nome, descrizione, esercizi (set, ripetizioni, recupero, note), assegna atleti e pianifica l'inizio.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-5 py-2">
+        <div className="space-y-6 py-2">
+          {/* Base info */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="scheda-name">Nome scheda *</Label>
@@ -100,6 +160,86 @@ export function NewSchedaDialog({ trigger, onCreate }: Props) {
             </div>
           </div>
 
+          {/* Pianificazione */}
+          <div className="space-y-2">
+            <Label className="flex items-center gap-2">
+              <CalendarIcon className="h-4 w-4 text-primary" />
+              Data di inizio
+            </Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "w-full md:w-[280px] justify-start text-left font-normal",
+                    !startDate && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="h-4 w-4" />
+                  {startDate ? format(startDate, "PPP", { locale: it }) : "Seleziona una data"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={startDate}
+                  onSelect={setStartDate}
+                  initialFocus
+                  className={cn("p-3 pointer-events-auto")}
+                />
+              </PopoverContent>
+            </Popover>
+            {startDate && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs text-muted-foreground"
+                onClick={() => setStartDate(undefined)}
+              >
+                Rimuovi data
+              </Button>
+            )}
+          </div>
+
+          {/* Atleti */}
+          <div className="space-y-2">
+            <Label className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-primary" />
+              Assegna ad atleti
+              {athleteIds.length > 0 && (
+                <Badge variant="secondary" className="bg-primary-soft text-primary border-0 ml-1">
+                  {athleteIds.length} selezionati
+                </Badge>
+              )}
+            </Label>
+            <Card className="border-border/60 p-1">
+              <ScrollArea className="h-40">
+                <div className="p-2 space-y-1">
+                  {mockAthletes.map((a) => {
+                    const checked = athleteIds.includes(a.id);
+                    return (
+                      <label
+                        key={a.id}
+                        className={cn(
+                          "flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer transition-colors",
+                          checked ? "bg-primary-soft" : "hover:bg-muted"
+                        )}
+                      >
+                        <Checkbox checked={checked} onCheckedChange={() => toggleAthlete(a.id)} />
+                        <div className="h-7 w-7 rounded-full bg-accent-soft text-accent flex items-center justify-center text-xs font-semibold">
+                          {a.initials}
+                        </div>
+                        <span className="text-sm text-foreground">{a.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </ScrollArea>
+            </Card>
+          </div>
+
+          {/* Esercizi */}
           <div>
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-display text-lg font-semibold text-foreground flex items-center gap-2">
@@ -120,20 +260,45 @@ export function NewSchedaDialog({ trigger, onCreate }: Props) {
             <div className="space-y-3">
               {exercises.map((ex, idx) => (
                 <Card key={ex.id} className="p-4 border-border/60">
-                  <div className="flex items-start justify-between gap-2 mb-3">
+                  <div className="flex items-center justify-between gap-2 mb-3">
                     <span className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
                       Esercizio {idx + 1}
                     </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                      onClick={() => removeEx(ex.id)}
-                      disabled={exercises.length === 1}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={() => moveEx(idx, -1)}
+                        disabled={idx === 0}
+                        aria-label="Sposta su"
+                      >
+                        <ArrowUp className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={() => moveEx(idx, 1)}
+                        disabled={idx === exercises.length - 1}
+                        aria-label="Sposta giù"
+                      >
+                        <ArrowDown className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        onClick={() => removeEx(ex.id)}
+                        disabled={exercises.length === 1}
+                        aria-label="Elimina esercizio"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="space-y-3">
@@ -197,7 +362,7 @@ export function NewSchedaDialog({ trigger, onCreate }: Props) {
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>Annulla</Button>
           <Button onClick={handleSubmit} className="bg-primary hover:bg-primary/90">
-            Salva scheda
+            {mode === "edit" ? "Salva modifiche" : "Salva scheda"}
           </Button>
         </DialogFooter>
       </DialogContent>
