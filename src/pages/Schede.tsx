@@ -24,6 +24,8 @@ const todayWorkout = [
 ];
 
 export default function Schede() {
+  const [templates, setTemplates] = useState(initialTemplates);
+
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
       <PageHeader
@@ -32,7 +34,22 @@ export default function Schede() {
         description="Crea, modifica e assegna programmi ai tuoi atleti. Riutilizza i template per risparmiare tempo."
       >
         <Button variant="outline">Libreria esercizi</Button>
-        <Button className="bg-primary hover:bg-primary/90">Nuova scheda</Button>
+        <NewSchedaDialog
+          trigger={<Button className="bg-primary hover:bg-primary/90">Nuova scheda</Button>}
+          onCreate={(data) =>
+            setTemplates((prev) => [
+              {
+                name: data.name,
+                level: "Custom",
+                days: 1,
+                exercises: data.exercises.length,
+                assigned: 0,
+                tag: data.description || "Nuova",
+              },
+              ...prev,
+            ])
+          }
+        />
       </PageHeader>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
