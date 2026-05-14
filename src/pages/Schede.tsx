@@ -1,18 +1,56 @@
 import { useState } from "react";
+import { format } from "date-fns";
+import { it } from "date-fns/locale";
 import { PageHeader } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dumbbell, Copy, MoreVertical, Users } from "lucide-react";
-import { NewSchedaDialog } from "@/components/NewSchedaDialog";
+import { Dumbbell, Copy, Users, Pencil, CalendarIcon } from "lucide-react";
+import { NewSchedaDialog, type SchedaData } from "@/components/NewSchedaDialog";
 
-const initialTemplates = [
-  { name: "Push / Pull / Legs", level: "Intermedio", days: 6, exercises: 32, assigned: 12, tag: "Hypertrophy" },
-  { name: "Upper / Lower 4 days", level: "Tutti", days: 4, exercises: 24, assigned: 8, tag: "Recomp" },
-  { name: "Forza 5/3/1 BBB", level: "Avanzato", days: 4, exercises: 16, assigned: 5, tag: "Forza" },
-  { name: "Full Body Beginner", level: "Principiante", days: 3, exercises: 18, assigned: 7, tag: "Generale" },
-  { name: "Powerbuilding 6 days", level: "Avanzato", days: 6, exercises: 38, assigned: 4, tag: "Forza" },
-  { name: "Bro Split classico", level: "Intermedio", days: 5, exercises: 30, assigned: 6, tag: "Hypertrophy" },
+type SchedaRow = SchedaData & {
+  id: string;
+  level: string;
+  tag: string;
+};
+
+const initialTemplates: SchedaRow[] = [
+  {
+    id: "tpl-1",
+    name: "Push / Pull / Legs",
+    description: "Hypertrophy 6 giorni",
+    level: "Intermedio",
+    tag: "Hypertrophy",
+    athleteIds: ["marco", "giulia", "andrea"],
+    exercises: [
+      { id: "e1", name: "Panca piana", sets: "4", reps: "6-8", rest: "2'30''", notes: "RPE 8" },
+      { id: "e2", name: "Military press manubri", sets: "3", reps: "8-10", rest: "2'", notes: "" },
+      { id: "e3", name: "Croci ai cavi", sets: "3", reps: "12-15", rest: "90''", notes: "" },
+    ],
+  },
+  {
+    id: "tpl-2",
+    name: "Upper / Lower 4 days",
+    description: "Recomp",
+    level: "Tutti",
+    tag: "Recomp",
+    athleteIds: ["sara", "elena"],
+    exercises: [
+      { id: "e1", name: "Squat", sets: "4", reps: "6", rest: "3'", notes: "" },
+      { id: "e2", name: "Stacco rumeno", sets: "3", reps: "8", rest: "2'", notes: "" },
+    ],
+  },
+  {
+    id: "tpl-3",
+    name: "Forza 5/3/1 BBB",
+    description: "Forza pura",
+    level: "Avanzato",
+    tag: "Forza",
+    athleteIds: ["chiara"],
+    exercises: [
+      { id: "e1", name: "Panca 5/3/1", sets: "3", reps: "5/3/1", rest: "3'", notes: "" },
+    ],
+  },
 ];
 
 const todayWorkout = [
@@ -24,7 +62,27 @@ const todayWorkout = [
 ];
 
 export default function Schede() {
-  const [templates, setTemplates] = useState(initialTemplates);
+  const [templates, setTemplates] = useState<SchedaRow[]>(initialTemplates);
+
+  const handleCreate = (data: SchedaData) => {
+    setTemplates((prev) => [
+      {
+        ...data,
+        id: crypto.randomUUID(),
+        level: "Custom",
+        tag: data.description || "Nuova",
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleEdit = (id: string, data: SchedaData) => {
+    setTemplates((prev) =>
+      prev.map((t) =>
+        t.id === id ? { ...t, ...data, tag: data.description || t.tag } : t
+      )
+    );
+  };
 
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
@@ -36,19 +94,7 @@ export default function Schede() {
         <Button variant="outline">Libreria esercizi</Button>
         <NewSchedaDialog
           trigger={<Button className="bg-primary hover:bg-primary/90">Nuova scheda</Button>}
-          onCreate={(data) =>
-            setTemplates((prev) => [
-              {
-                name: data.name,
-                level: "Custom",
-                days: 1,
-                exercises: data.exercises.length,
-                assigned: 0,
-                tag: data.description || "Nuova",
-              },
-              ...prev,
-            ])
-          }
+          onSubmit={handleCreate}
         />
       </PageHeader>
 
@@ -58,25 +104,43 @@ export default function Schede() {
           <h2 className="font-display text-2xl font-semibold text-foreground mb-4">Template</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {templates.map((t) => (
-              <Card key={t.name} className="p-5 shadow-soft hover:shadow-card transition-base border-border/60 cursor-pointer group">
+              <Card key={t.id} className="p-5 shadow-soft hover:shadow-card transition-base border-border/60 group">
                 <div className="flex items-start justify-between mb-3">
                   <div className="h-10 w-10 rounded-xl bg-primary-soft flex items-center justify-center">
                     <Dumbbell className="h-5 w-5 text-primary" />
                   </div>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-base">
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
+                  <NewSchedaDialog
+                    mode="edit"
+                    initialData={t}
+                    onSubmit={(data) => handleEdit(t.id, data)}
+                    trigger={
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-base"
+                        aria-label="Modifica scheda"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    }
+                  />
                 </div>
                 <h3 className="font-display text-lg font-semibold text-foreground mb-1">{t.name}</h3>
                 <Badge variant="secondary" className="bg-accent-soft text-accent border-0 mb-4">{t.tag}</Badge>
                 <div className="flex items-center justify-between text-xs text-muted-foreground border-t border-border pt-3">
                   <span>{t.level}</span>
-                  <span className="tabular-nums">{t.days} giorni · {t.exercises} es.</span>
+                  <span className="tabular-nums">{t.exercises.length} es.</span>
                 </div>
                 <div className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground">
                   <Users className="h-3 w-3" />
-                  <span>Assegnato a {t.assigned} atleti</span>
+                  <span>Assegnato a {t.athleteIds.length} atleti</span>
                 </div>
+                {t.startDate && (
+                  <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
+                    <CalendarIcon className="h-3 w-3" />
+                    <span>Inizio {format(new Date(t.startDate), "d MMM yyyy", { locale: it })}</span>
+                  </div>
+                )}
               </Card>
             ))}
           </div>
