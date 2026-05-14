@@ -1,10 +1,12 @@
+import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dumbbell, Copy, MoreVertical, Users } from "lucide-react";
+import { NewSchedaDialog } from "@/components/NewSchedaDialog";
 
-const templates = [
+const initialTemplates = [
   { name: "Push / Pull / Legs", level: "Intermedio", days: 6, exercises: 32, assigned: 12, tag: "Hypertrophy" },
   { name: "Upper / Lower 4 days", level: "Tutti", days: 4, exercises: 24, assigned: 8, tag: "Recomp" },
   { name: "Forza 5/3/1 BBB", level: "Avanzato", days: 4, exercises: 16, assigned: 5, tag: "Forza" },
