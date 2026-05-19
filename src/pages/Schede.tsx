@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { mockAthletes } from "@/lib/athletes";
 import { toast } from "@/hooks/use-toast";
+import { ExerciseLibraryDialog } from "@/components/ExerciseLibraryDialog";
 
 type SchedaRow = SchedaData & {
   id: string;
@@ -120,7 +121,9 @@ export default function Schede() {
         title="Schede di allenamento"
         description="Crea, modifica e assegna programmi ai tuoi atleti. Riutilizza i template per risparmiare tempo."
       >
-        <Button variant="outline">Libreria esercizi</Button>
+        <ExerciseLibraryDialog
+          trigger={<Button variant="outline">Libreria esercizi</Button>}
+        />
         <NewSchedaDialog
           trigger={<Button className="bg-primary hover:bg-primary/90">Nuova scheda</Button>}
           onSubmit={handleCreate}

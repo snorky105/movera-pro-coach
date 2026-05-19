@@ -12,10 +12,12 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Plus, Trash2, Dumbbell, ArrowUp, ArrowDown, CalendarIcon, Users } from "lucide-react";
+import { Plus, Trash2, Dumbbell, ArrowUp, ArrowDown, CalendarIcon, Users, BookOpen } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { mockAthletes } from "@/lib/athletes";
+import { ExercisePickerDialog } from "@/components/ExercisePickerDialog";
+import type { LibraryExercise } from "@/lib/exercises";
 
 export type Exercise = {
   id: string;
@@ -92,6 +94,26 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
       if (target < 0 || target >= next.length) return prev;
       [next[idx], next[target]] = [next[target], next[idx]];
       return next;
+    });
+  };
+
+  const addFromLibrary = (picked: LibraryExercise[]) => {
+    const additions: Exercise[] = picked.map((p) => ({
+      id: crypto.randomUUID(),
+      name: p.name,
+      sets: "",
+      reps: "",
+      rest: "",
+      notes: "",
+    }));
+    setExercises((prev) => {
+      // Remove leading empty placeholder if present
+      const base = prev.length === 1 && !prev[0].name.trim() ? [] : prev;
+      return [...base, ...additions];
+    });
+    toast({
+      title: `${additions.length} esercizi aggiunti`,
+      description: "Completa set, ripetizioni e recupero.",
     });
   };
 
@@ -246,15 +268,26 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
                 <Dumbbell className="h-4 w-4 text-primary" />
                 Esercizi ({exercises.length})
               </h3>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setExercises((p) => [...p, emptyExercise()])}
-              >
-                <Plus className="h-4 w-4" />
-                Aggiungi esercizio
-              </Button>
+              <div className="flex items-center gap-2">
+                <ExercisePickerDialog
+                  onPick={addFromLibrary}
+                  trigger={
+                    <Button type="button" variant="outline" size="sm">
+                      <BookOpen className="h-4 w-4" />
+                      Da libreria
+                    </Button>
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setExercises((p) => [...p, emptyExercise()])}
+                >
+                  <Plus className="h-4 w-4" />
+                  Aggiungi
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-3">
