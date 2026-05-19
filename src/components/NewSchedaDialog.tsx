@@ -12,10 +12,12 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Plus, Trash2, Dumbbell, ArrowUp, ArrowDown, CalendarIcon, Users } from "lucide-react";
+import { Plus, Trash2, Dumbbell, ArrowUp, ArrowDown, CalendarIcon, Users, BookOpen } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { mockAthletes } from "@/lib/athletes";
+import { ExercisePickerDialog } from "@/components/ExercisePickerDialog";
+import type { LibraryExercise } from "@/lib/exercises";
 
 export type Exercise = {
   id: string;
