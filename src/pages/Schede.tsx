@@ -77,6 +77,12 @@ const todayWorkout = [
 
 export default function Schede() {
   const [templates, setTemplates] = useState<SchedaRow[]>(initialTemplates);
+  const [athleteFilter, setAthleteFilter] = useState<string>("all");
+
+  const filteredTemplates = useMemo(() => {
+    if (athleteFilter === "all") return templates;
+    return templates.filter((t) => t.athleteIds.includes(athleteFilter));
+  }, [templates, athleteFilter]);
 
   const handleCreate = (data: SchedaData) => {
     setTemplates((prev) => [
@@ -96,6 +102,15 @@ export default function Schede() {
         t.id === id ? { ...t, ...data, tag: data.description || t.tag } : t
       )
     );
+  };
+
+  const handleDelete = (id: string) => {
+    const removed = templates.find((t) => t.id === id);
+    setTemplates((prev) => prev.filter((t) => t.id !== id));
+    toast({
+      title: "Scheda eliminata",
+      description: removed ? `"${removed.name}" è stata rimossa dalla libreria.` : undefined,
+    });
   };
 
   return (
