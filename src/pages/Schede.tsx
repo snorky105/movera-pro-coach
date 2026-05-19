@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { mockAthletes } from "@/lib/athletes";
 import { toast } from "@/hooks/use-toast";
+import { ExerciseLibraryDialog } from "@/components/ExerciseLibraryDialog";
 
 type SchedaRow = SchedaData & {
   id: string;
