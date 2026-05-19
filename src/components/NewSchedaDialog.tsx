@@ -268,15 +268,26 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
                 <Dumbbell className="h-4 w-4 text-primary" />
                 Esercizi ({exercises.length})
               </h3>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setExercises((p) => [...p, emptyExercise()])}
-              >
-                <Plus className="h-4 w-4" />
-                Aggiungi esercizio
-              </Button>
+              <div className="flex items-center gap-2">
+                <ExercisePickerDialog
+                  onPick={addFromLibrary}
+                  trigger={
+                    <Button type="button" variant="outline" size="sm">
+                      <BookOpen className="h-4 w-4" />
+                      Da libreria
+                    </Button>
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setExercises((p) => [...p, emptyExercise()])}
+                >
+                  <Plus className="h-4 w-4" />
+                  Aggiungi
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-3">
