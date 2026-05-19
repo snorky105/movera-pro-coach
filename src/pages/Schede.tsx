@@ -130,29 +130,82 @@ export default function Schede() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Templates */}
         <div className="lg:col-span-2">
-          <h2 className="font-display text-2xl font-semibold text-foreground mb-4">Template</h2>
+          <div className="flex items-center justify-between gap-4 mb-4 flex-wrap">
+            <h2 className="font-display text-2xl font-semibold text-foreground">Template</h2>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">Filtra per atleta:</span>
+              <Select value={athleteFilter} onValueChange={setAthleteFilter}>
+                <SelectTrigger className="w-[200px] h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti gli atleti</SelectItem>
+                  {mockAthletes.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {templates.map((t) => (
+            {filteredTemplates.length === 0 && (
+              <Card className="p-8 col-span-full text-center text-sm text-muted-foreground border-dashed">
+                Nessuna scheda assegnata a questo atleta.
+              </Card>
+            )}
+            {filteredTemplates.map((t) => (
               <Card key={t.id} className="p-5 shadow-soft hover:shadow-card transition-base border-border/60 group">
                 <div className="flex items-start justify-between mb-3">
                   <div className="h-10 w-10 rounded-xl bg-primary-soft flex items-center justify-center">
                     <Dumbbell className="h-5 w-5 text-primary" />
                   </div>
-                  <NewSchedaDialog
-                    mode="edit"
-                    initialData={t}
-                    onSubmit={(data) => handleEdit(t.id, data)}
-                    trigger={
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-base"
-                        aria-label="Modifica scheda"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                    }
-                  />
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-base">
+                    <NewSchedaDialog
+                      mode="edit"
+                      initialData={t}
+                      onSubmit={(data) => handleEdit(t.id, data)}
+                      trigger={
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          aria-label="Modifica scheda"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      }
+                    />
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                          aria-label="Elimina scheda"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Eliminare "{t.name}"?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Questa azione è irreversibile. La scheda verrà rimossa definitivamente
+                            dalla libreria e non sarà più disponibile per gli atleti assegnati.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Annulla</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => handleDelete(t.id)}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          >
+                            Elimina
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
                 </div>
                 <h3 className="font-display text-lg font-semibold text-foreground mb-1">{t.name}</h3>
                 <Badge variant="secondary" className="bg-accent-soft text-accent border-0 mb-4">{t.tag}</Badge>
