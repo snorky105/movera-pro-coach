@@ -97,6 +97,26 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
     });
   };
 
+  const addFromLibrary = (picked: LibraryExercise[]) => {
+    const additions: Exercise[] = picked.map((p) => ({
+      id: crypto.randomUUID(),
+      name: p.name,
+      sets: "",
+      reps: "",
+      rest: "",
+      notes: "",
+    }));
+    setExercises((prev) => {
+      // Remove leading empty placeholder if present
+      const base = prev.length === 1 && !prev[0].name.trim() ? [] : prev;
+      return [...base, ...additions];
+    });
+    toast({
+      title: `${additions.length} esercizi aggiunti`,
+      description: "Completa set, ripetizioni e recupero.",
+    });
+  };
+
   const toggleAthlete = (id: string) =>
     setAthleteIds((prev) => (prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id]));
 
