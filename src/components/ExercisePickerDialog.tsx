@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
 import {
   defaultExerciseLibrary,
   getCustomExercises,
@@ -27,6 +28,8 @@ interface Props {
 }
 
 export function ExercisePickerDialog({ trigger, onPick }: Props) {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   const [open, setOpen] = useState(false);
   const [library, setLibrary] = useState<LibraryExercise[]>([]);
   const [query, setQuery] = useState("");
@@ -34,11 +37,11 @@ export function ExercisePickerDialog({ trigger, onPick }: Props) {
 
   useEffect(() => {
     if (open) {
-      setLibrary([...defaultExerciseLibrary, ...getCustomExercises()]);
+      setLibrary([...defaultExerciseLibrary, ...getCustomExercises(userId)]);
       setSelected(new Set());
       setQuery("");
     }
-  }, [open]);
+  }, [open, userId]);
 
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();

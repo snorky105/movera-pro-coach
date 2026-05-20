@@ -12,12 +12,14 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Plus, Trash2, Dumbbell, ArrowUp, ArrowDown, CalendarIcon, Users, BookOpen } from "lucide-react";
+import { Plus, Trash2, Dumbbell, ArrowUp, ArrowDown, CalendarIcon, Users, BookOpen, Check, ChevronsUpDown } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { mockAthletes } from "@/lib/athletes";
 import { ExercisePickerDialog } from "@/components/ExercisePickerDialog";
-import type { LibraryExercise } from "@/lib/exercises";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { useAuth } from "@/hooks/useAuth";
+import { defaultExerciseLibrary, getCustomExercises, MUSCLE_GROUPS, type LibraryExercise } from "@/lib/exercises";
 
 export type Exercise = {
   id: string;
@@ -52,7 +54,81 @@ interface Props {
   onSubmit?: (data: SchedaData) => void;
 }
 
+function ExerciseNameCombobox({
+  value,
+  onChange,
+  library,
+}: {
+  value: string;
+  onChange: (name: string) => void;
+  library: LibraryExercise[];
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className={cn(
+            "w-full justify-between font-normal",
+            !value && "text-muted-foreground"
+          )}
+        >
+          <span className="truncate">{value || "Seleziona o cerca esercizio…"}</span>
+          <ChevronsUpDown className="h-4 w-4 opacity-50 shrink-0" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-popover z-50" align="start">
+        <Command>
+          <CommandInput placeholder="Cerca esercizio…" />
+          <CommandList className="max-h-72">
+            <CommandEmpty>Nessun esercizio trovato.</CommandEmpty>
+            {MUSCLE_GROUPS.map((g) => {
+              const items = library.filter((e) => e.group === g);
+              if (!items.length) return null;
+              return (
+                <CommandGroup key={g} heading={g}>
+                  {items.map((ex) => (
+                    <CommandItem
+                      key={ex.id}
+                      value={`${ex.name} ${g}`}
+                      onSelect={() => {
+                        onChange(ex.name);
+                        setOpen(false);
+                      }}
+                    >
+                      <Check
+                        className={cn(
+                          "h-4 w-4",
+                          value === ex.name ? "opacity-100" : "opacity-0"
+                        )}
+                      />
+                      <span className="flex-1 truncate">{ex.name}</span>
+                      {ex.custom && (
+                        <Badge variant="outline" className="text-[10px] h-5">Custom</Badge>
+                      )}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              );
+            })}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmit }: Props) {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  const [library, setLibrary] = useState<LibraryExercise[]>(() => [
+    ...defaultExerciseLibrary,
+    ...getCustomExercises(userId),
+  ]);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -77,9 +153,12 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
   };
 
   useEffect(() => {
-    if (open) hydrate();
+    if (open) {
+      hydrate();
+      setLibrary([...defaultExerciseLibrary, ...getCustomExercises(userId)]);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, userId]);
 
   const updateEx = (id: string, patch: Partial<Exercise>) =>
     setExercises((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
@@ -337,11 +416,10 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
                   <div className="space-y-3">
                     <div className="space-y-1.5">
                       <Label className="text-xs">Nome esercizio *</Label>
-                      <Input
-                        placeholder="Es. Panca piana bilanciere"
+                      <ExerciseNameCombobox
                         value={ex.name}
-                        onChange={(e) => updateEx(ex.id, { name: e.target.value })}
-                        maxLength={80}
+                        onChange={(name) => updateEx(ex.id, { name })}
+                        library={library}
                       />
                     </div>
 
