@@ -41,7 +41,7 @@ export function ExercisePickerDialog({ trigger, onPick }: Props) {
       setSelected(new Set());
       setQuery("");
     }
-  }, [open]);
+  }, [open, userId]);
 
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();
