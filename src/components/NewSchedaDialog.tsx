@@ -416,11 +416,10 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
                   <div className="space-y-3">
                     <div className="space-y-1.5">
                       <Label className="text-xs">Nome esercizio *</Label>
-                      <Input
-                        placeholder="Es. Panca piana bilanciere"
+                      <ExerciseNameCombobox
                         value={ex.name}
-                        onChange={(e) => updateEx(ex.id, { name: e.target.value })}
-                        maxLength={80}
+                        onChange={(name) => updateEx(ex.id, { name })}
+                        library={library}
                       />
                     </div>
 
