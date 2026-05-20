@@ -74,12 +74,15 @@ export const defaultExerciseLibrary: LibraryExercise[] = [
   { id: "d-car-4", name: "Salto con la corda", group: "Cardio" },
 ];
 
-const STORAGE_KEY = "movera.customExercises.v1";
+const STORAGE_PREFIX = "movera.customExercises.v1";
 
-export function getCustomExercises(): LibraryExercise[] {
+const keyFor = (userId: string | null | undefined) =>
+  `${STORAGE_PREFIX}.${userId ?? "anon"}`;
+
+export function getCustomExercises(userId: string | null | undefined): LibraryExercise[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(keyFor(userId));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as LibraryExercise[];
     return Array.isArray(parsed) ? parsed : [];
@@ -88,11 +91,11 @@ export function getCustomExercises(): LibraryExercise[] {
   }
 }
 
-export function saveCustomExercises(list: LibraryExercise[]) {
+export function saveCustomExercises(userId: string | null | undefined, list: LibraryExercise[]) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  localStorage.setItem(keyFor(userId), JSON.stringify(list));
 }
 
-export function getFullLibrary(): LibraryExercise[] {
-  return [...defaultExerciseLibrary, ...getCustomExercises()];
+export function getFullLibrary(userId: string | null | undefined): LibraryExercise[] {
+  return [...defaultExerciseLibrary, ...getCustomExercises(userId)];
 }
