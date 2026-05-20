@@ -153,9 +153,12 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
   };
 
   useEffect(() => {
-    if (open) hydrate();
+    if (open) {
+      hydrate();
+      setLibrary([...defaultExerciseLibrary, ...getCustomExercises(userId)]);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, userId]);
 
   const updateEx = (id: string, patch: Partial<Exercise>) =>
     setExercises((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
