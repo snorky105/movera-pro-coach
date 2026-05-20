@@ -15,8 +15,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, BookOpen } from "lucide-react";
+import { Plus, Trash2, BookOpen, Pencil, Check, X } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import {
   defaultExerciseLibrary,
   getCustomExercises,
@@ -31,19 +32,24 @@ interface Props {
 }
 
 export function ExerciseLibraryDialog({ trigger }: Props) {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState<LibraryExercise[]>([]);
   const [query, setQuery] = useState("");
   const [newName, setNewName] = useState("");
   const [newGroup, setNewGroup] = useState<MuscleGroup>("Petto");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editGroup, setEditGroup] = useState<MuscleGroup>("Petto");
 
   useEffect(() => {
-    if (open) setCustom(getCustomExercises());
-  }, [open]);
+    if (open) setCustom(getCustomExercises(userId));
+  }, [open, userId]);
 
   const persist = (list: LibraryExercise[]) => {
     setCustom(list);
-    saveCustomExercises(list);
+    saveCustomExercises(userId, list);
   };
 
   const handleAdd = () => {
@@ -63,6 +69,26 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
 
   const handleRemove = (id: string) => {
     persist(custom.filter((e) => e.id !== id));
+    if (editingId === id) setEditingId(null);
+  };
+
+  const startEdit = (ex: LibraryExercise) => {
+    setEditingId(ex.id);
+    setEditName(ex.name);
+    setEditGroup(ex.group);
+  };
+
+  const cancelEdit = () => setEditingId(null);
+
+  const saveEdit = (id: string) => {
+    const name = editName.trim();
+    if (!name) {
+      toast({ title: "Nome richiesto", variant: "destructive" });
+      return;
+    }
+    persist(custom.map((e) => (e.id === id ? { ...e, name, group: editGroup } : e)));
+    setEditingId(null);
+    toast({ title: "Esercizio aggiornato" });
   };
 
   const grouped = useMemo(() => {
@@ -85,7 +111,7 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
             Libreria esercizi
           </DialogTitle>
           <DialogDescription>
-            Sfoglia gli esercizi predefiniti per gruppo muscolare o aggiungi i tuoi personalizzati.
+            La tua libreria personale: sfoglia gli esercizi predefiniti per gruppo muscolare o aggiungi, modifica ed elimina i tuoi personalizzati.
           </DialogDescription>
         </DialogHeader>
 
@@ -139,30 +165,93 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
                     </Badge>
                   </div>
                   <div className="space-y-1.5">
-                    {items.map((ex) => (
-                      <div
-                        key={ex.id}
-                        className="flex items-center justify-between px-3 py-2 rounded-md bg-card border border-border/60"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm text-foreground">{ex.name}</span>
-                          {ex.custom && (
-                            <Badge variant="outline" className="text-[10px] h-5">Custom</Badge>
+                    {items.map((ex) => {
+                      const isEditing = editingId === ex.id;
+                      return (
+                        <div
+                          key={ex.id}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-card border border-border/60"
+                        >
+                          {isEditing ? (
+                            <>
+                              <div className="flex-1 grid grid-cols-1 md:grid-cols-[1fr,160px] gap-2">
+                                <Input
+                                  value={editName}
+                                  onChange={(e) => setEditName(e.target.value)}
+                                  maxLength={80}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") saveEdit(ex.id);
+                                    if (e.key === "Escape") cancelEdit();
+                                  }}
+                                  autoFocus
+                                />
+                                <Select value={editGroup} onValueChange={(v) => setEditGroup(v as MuscleGroup)}>
+                                  <SelectTrigger className="h-9">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {MUSCLE_GROUPS.map((g) => (
+                                      <SelectItem key={g} value={g}>{g}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-primary"
+                                  onClick={() => saveEdit(ex.id)}
+                                  aria-label="Salva"
+                                >
+                                  <Check className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-muted-foreground"
+                                  onClick={cancelEdit}
+                                  aria-label="Annulla"
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-sm text-foreground truncate">{ex.name}</span>
+                                {ex.custom && (
+                                  <Badge variant="outline" className="text-[10px] h-5">Custom</Badge>
+                                )}
+                              </div>
+                              {ex.custom && (
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 text-muted-foreground hover:text-primary"
+                                    onClick={() => startEdit(ex)}
+                                    aria-label="Modifica esercizio"
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                                    onClick={() => handleRemove(ex.id)}
+                                    aria-label="Elimina esercizio"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              )}
+                            </>
                           )}
                         </div>
-                        {ex.custom && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                            onClick={() => handleRemove(ex.id)}
-                            aria-label="Elimina esercizio"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               ))}
