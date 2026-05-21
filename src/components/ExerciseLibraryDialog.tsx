@@ -19,10 +19,12 @@ import { Plus, Trash2, BookOpen, Pencil, Check, X } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import {
+  addCustomExercise,
   defaultExerciseLibrary,
-  getCustomExercises,
+  deleteCustomExercise,
+  fetchCustomExercises,
   MUSCLE_GROUPS,
-  saveCustomExercises,
+  updateCustomExercise,
   type LibraryExercise,
   type MuscleGroup,
 } from "@/lib/exercises";
