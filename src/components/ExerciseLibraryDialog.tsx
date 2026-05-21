@@ -46,32 +46,44 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
   const [editGroup, setEditGroup] = useState<MuscleGroup>("Petto");
 
   useEffect(() => {
-    if (open) setCustom(getCustomExercises(userId));
+    if (!open) return;
+    if (!userId) {
+      setCustom([]);
+      return;
+    }
+    fetchCustomExercises()
+      .then(setCustom)
+      .catch((e) => toast({ title: "Errore caricamento libreria", description: e.message, variant: "destructive" }));
   }, [open, userId]);
 
-  const persist = (list: LibraryExercise[]) => {
-    setCustom(list);
-    saveCustomExercises(userId, list);
-  };
-
-  const handleAdd = () => {
+  const handleAdd = async () => {
     const name = newName.trim();
     if (!name) {
       toast({ title: "Nome richiesto", variant: "destructive" });
       return;
     }
-    const next = [
-      ...custom,
-      { id: crypto.randomUUID(), name, group: newGroup, custom: true },
-    ];
-    persist(next);
-    setNewName("");
-    toast({ title: "Esercizio aggiunto", description: `${name} · ${newGroup}` });
+    if (!userId) {
+      toast({ title: "Devi essere autenticato", variant: "destructive" });
+      return;
+    }
+    try {
+      const created = await addCustomExercise(userId, name, newGroup);
+      setCustom((prev) => [...prev, created]);
+      setNewName("");
+      toast({ title: "Esercizio aggiunto", description: `${name} · ${newGroup}` });
+    } catch (e: any) {
+      toast({ title: "Errore", description: e.message, variant: "destructive" });
+    }
   };
 
-  const handleRemove = (id: string) => {
-    persist(custom.filter((e) => e.id !== id));
-    if (editingId === id) setEditingId(null);
+  const handleRemove = async (id: string) => {
+    try {
+      await deleteCustomExercise(id);
+      setCustom((prev) => prev.filter((e) => e.id !== id));
+      if (editingId === id) setEditingId(null);
+    } catch (e: any) {
+      toast({ title: "Errore eliminazione", description: e.message, variant: "destructive" });
+    }
   };
 
   const startEdit = (ex: LibraryExercise) => {
@@ -82,15 +94,20 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
 
   const cancelEdit = () => setEditingId(null);
 
-  const saveEdit = (id: string) => {
+  const saveEdit = async (id: string) => {
     const name = editName.trim();
     if (!name) {
       toast({ title: "Nome richiesto", variant: "destructive" });
       return;
     }
-    persist(custom.map((e) => (e.id === id ? { ...e, name, group: editGroup } : e)));
-    setEditingId(null);
-    toast({ title: "Esercizio aggiornato" });
+    try {
+      await updateCustomExercise(id, name, editGroup);
+      setCustom((prev) => prev.map((e) => (e.id === id ? { ...e, name, group: editGroup } : e)));
+      setEditingId(null);
+      toast({ title: "Esercizio aggiornato" });
+    } catch (e: any) {
+      toast({ title: "Errore aggiornamento", description: e.message, variant: "destructive" });
+    }
   };
 
   const grouped = useMemo(() => {
