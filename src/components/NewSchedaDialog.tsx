@@ -125,10 +125,7 @@ function ExerciseNameCombobox({
 export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmit }: Props) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const [library, setLibrary] = useState<LibraryExercise[]>(() => [
-    ...defaultExerciseLibrary,
-    ...getCustomExercises(userId),
-  ]);
+  const [library, setLibrary] = useState<LibraryExercise[]>([...defaultExerciseLibrary]);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -155,7 +152,13 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
   useEffect(() => {
     if (open) {
       hydrate();
-      setLibrary([...defaultExerciseLibrary, ...getCustomExercises(userId)]);
+      if (userId) {
+        fetchCustomExercises()
+          .then((custom) => setLibrary([...defaultExerciseLibrary, ...custom]))
+          .catch(() => setLibrary([...defaultExerciseLibrary]));
+      } else {
+        setLibrary([...defaultExerciseLibrary]);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, userId]);
