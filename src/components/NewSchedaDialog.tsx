@@ -19,7 +19,7 @@ import { mockAthletes } from "@/lib/athletes";
 import { ExercisePickerDialog } from "@/components/ExercisePickerDialog";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useAuth } from "@/hooks/useAuth";
-import { defaultExerciseLibrary, getCustomExercises, MUSCLE_GROUPS, type LibraryExercise } from "@/lib/exercises";
+import { defaultExerciseLibrary, fetchCustomExercises, MUSCLE_GROUPS, type LibraryExercise } from "@/lib/exercises";
 
 export type Exercise = {
   id: string;
