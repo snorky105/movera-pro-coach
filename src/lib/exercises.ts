@@ -1,3 +1,5 @@
+import { supabase } from "@/integrations/supabase/client";
+
 export type LibraryExercise = {
   id: string;
   name: string;
@@ -74,28 +76,61 @@ export const defaultExerciseLibrary: LibraryExercise[] = [
   { id: "d-car-4", name: "Salto con la corda", group: "Cardio" },
 ];
 
-const STORAGE_PREFIX = "movera.customExercises.v1";
-
-const keyFor = (userId: string | null | undefined) =>
-  `${STORAGE_PREFIX}.${userId ?? "anon"}`;
-
-export function getCustomExercises(userId: string | null | undefined): LibraryExercise[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(keyFor(userId));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as LibraryExercise[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+function isMuscleGroup(v: string): v is MuscleGroup {
+  return (MUSCLE_GROUPS as readonly string[]).includes(v);
 }
 
-export function saveCustomExercises(userId: string | null | undefined, list: LibraryExercise[]) {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(keyFor(userId), JSON.stringify(list));
+export async function fetchCustomExercises(): Promise<LibraryExercise[]> {
+  const { data, error } = await supabase
+    .from("custom_exercises")
+    .select("id, name, muscle_group")
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    group: isMuscleGroup(r.muscle_group) ? r.muscle_group : "Petto",
+    custom: true,
+  }));
 }
 
-export function getFullLibrary(userId: string | null | undefined): LibraryExercise[] {
-  return [...defaultExerciseLibrary, ...getCustomExercises(userId)];
+export async function addCustomExercise(
+  userId: string,
+  name: string,
+  group: MuscleGroup
+): Promise<LibraryExercise> {
+  const { data, error } = await supabase
+    .from("custom_exercises")
+    .insert({ user_id: userId, name, muscle_group: group })
+    .select("id, name, muscle_group")
+    .single();
+  if (error) throw error;
+  return {
+    id: data.id,
+    name: data.name,
+    group: isMuscleGroup(data.muscle_group) ? data.muscle_group : group,
+    custom: true,
+  };
+}
+
+export async function updateCustomExercise(
+  id: string,
+  name: string,
+  group: MuscleGroup
+): Promise<void> {
+  const { error } = await supabase
+    .from("custom_exercises")
+    .update({ name, muscle_group: group })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteCustomExercise(id: string): Promise<void> {
+  const { error } = await supabase.from("custom_exercises").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function getFullLibrary(): Promise<LibraryExercise[]> {
+  const custom = await fetchCustomExercises();
+  return [...defaultExerciseLibrary, ...custom];
 }
