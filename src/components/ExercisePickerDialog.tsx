@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import {
   defaultExerciseLibrary,
-  getCustomExercises,
+  fetchCustomExercises,
   MUSCLE_GROUPS,
   type LibraryExercise,
 } from "@/lib/exercises";
