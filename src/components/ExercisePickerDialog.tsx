@@ -37,9 +37,14 @@ export function ExercisePickerDialog({ trigger, onPick }: Props) {
 
   useEffect(() => {
     if (open) {
-      setLibrary([...defaultExerciseLibrary, ...getCustomExercises(userId)]);
       setSelected(new Set());
       setQuery("");
+      setLibrary([...defaultExerciseLibrary]);
+      if (userId) {
+        fetchCustomExercises()
+          .then((custom) => setLibrary([...defaultExerciseLibrary, ...custom]))
+          .catch(() => {});
+      }
     }
   }, [open, userId]);
 
