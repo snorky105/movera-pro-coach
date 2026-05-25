@@ -80,18 +80,53 @@ function isMuscleGroup(v: string): v is MuscleGroup {
   return (MUSCLE_GROUPS as readonly string[]).includes(v);
 }
 
+/* ---------- In-memory cache ---------- */
+const CACHE_TTL_MS = 5 * 60 * 1002; // 5 minuti
+
+type CacheEntry = {
+  data: LibraryExercise[];
+  ts: number;
+};
+
+let cache: CacheEntry | null = null;
+
+export function invalidateCustomExerciseCache() {
+  cache = null;
+}
+
+function readCache(): LibraryExercise[] | null {
+  if (!cache) return null;
+  if (Date.now() - cache.ts > CACHE_TTL_MS) {
+    cache = null;
+    return null;
+  }
+  return cache.data;
+}
+
+function writeCache(data: LibraryExercise[]) {
+  cache = { data, ts: Date.now() };
+}
+
+/* ---------- API ---------- */
 export async function fetchCustomExercises(): Promise<LibraryExercise[]> {
+  const cached = readCache();
+  if (cached) return cached;
+
   const { data, error } = await supabase
     .from("custom_exercises")
     .select("id, name, muscle_group")
     .order("created_at", { ascending: true });
   if (error) throw error;
-  return (data ?? []).map((r) => ({
+
+  const mapped = (data ?? []).map((r) => ({
     id: r.id,
     name: r.name,
     group: isMuscleGroup(r.muscle_group) ? r.muscle_group : "Petto",
-    custom: true,
+    custom: true as const,
   }));
+
+  writeCache(mapped);
+  return mapped;
 }
 
 export async function addCustomExercise(
@@ -105,12 +140,17 @@ export async function addCustomExercise(
     .select("id, name, muscle_group")
     .single();
   if (error) throw error;
-  return {
+  const item: LibraryExercise = {
     id: data.id,
     name: data.name,
     group: isMuscleGroup(data.muscle_group) ? data.muscle_group : group,
     custom: true,
   };
+  // Aggiorna cache inline per evitare ricarica
+  if (cache) {
+    cache = { ...cache, data: [...cache.data, item] };
+  }
+  return item;
 }
 
 export async function updateCustomExercise(
@@ -123,11 +163,18 @@ export async function updateCustomExercise(
     .update({ name, muscle_group: group })
     .eq("id", id);
   if (error) throw error;
+  // Invalida cache perché potrebbe esserci stale data
+  invalidateCustomExerciseCache();
 }
 
 export async function deleteCustomExercise(id: string): Promise<void> {
   const { error } = await supabase.from("custom_exercises").delete().eq("id", id);
   if (error) throw error;
+  // Rimuovi dalla cache inline
+  if (cache) {
+    const filtered = cache.data.filter((e) => e.id !== id);
+    cache = { ...cache, data: filtered };
+  }
 }
 
 export async function getFullLibrary(): Promise<LibraryExercise[]> {
