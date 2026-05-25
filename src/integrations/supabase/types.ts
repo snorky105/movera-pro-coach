@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      athletes: {
+        Row: {
+          coach_id: string
+          created_at: string
+          email: string | null
+          full_name: string
+          goal: string | null
+          id: string
+          notes: string | null
+          program: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          coach_id: string
+          created_at?: string
+          email?: string | null
+          full_name: string
+          goal?: string | null
+          id?: string
+          notes?: string | null
+          program?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          coach_id?: string
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          goal?: string | null
+          id?: string
+          notes?: string | null
+          program?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       custom_exercises: {
         Row: {
           created_at: string
