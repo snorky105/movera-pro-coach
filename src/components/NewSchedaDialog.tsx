@@ -15,7 +15,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Plus, Trash2, Dumbbell, ArrowUp, ArrowDown, CalendarIcon, Users, BookOpen, Check, ChevronsUpDown } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { mockAthletes } from "@/lib/athletes";
+import { supabase } from "@/integrations/supabase/client";
 import { ExercisePickerDialog } from "@/components/ExercisePickerDialog";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useAuth } from "@/hooks/useAuth";
@@ -132,6 +132,8 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
   const [exercises, setExercises] = useState<Exercise[]>([emptyExercise()]);
   const [athleteIds, setAthleteIds] = useState<string[]>([]);
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+  const [realAthletes, setRealAthletes] = useState<{ id: string; full_name: string }[]>([]);
+  const [athleteSearch, setAthleteSearch] = useState("");
 
   const hydrate = () => {
     if (initialData) {
@@ -147,6 +149,7 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
       setAthleteIds([]);
       setStartDate(undefined);
     }
+    setAthleteSearch("");
   };
 
   useEffect(() => {
@@ -156,12 +159,24 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
         fetchCustomExercises()
           .then((custom) => setLibrary([...defaultExerciseLibrary, ...custom]))
           .catch(() => setLibrary([...defaultExerciseLibrary]));
+        supabase
+          .from("athletes")
+          .select("id, full_name")
+          .eq("coach_id", userId)
+          .order("created_at", { ascending: false })
+          .then(({ data, error }) => {
+            if (!error && data) setRealAthletes(data as { id: string; full_name: string }[]);
+          });
       } else {
         setLibrary([...defaultExerciseLibrary]);
+        setRealAthletes([]);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, userId]);
+
+  const initialsOf = (name: string) =>
+    name.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("") || "?";
 
   const updateEx = (id: string, patch: Partial<Exercise>) =>
     setExercises((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
@@ -318,26 +333,44 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
               )}
             </Label>
             <Card className="border-border/60 p-1">
+              <div className="px-2 pt-2">
+                <Input
+                  placeholder="Cerca atleta…"
+                  value={athleteSearch}
+                  onChange={(e) => setAthleteSearch(e.target.value)}
+                  className="h-8 text-sm"
+                />
+              </div>
               <ScrollArea className="h-40">
                 <div className="p-2 space-y-1">
-                  {mockAthletes.map((a) => {
-                    const checked = athleteIds.includes(a.id);
-                    return (
-                      <label
-                        key={a.id}
-                        className={cn(
-                          "flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer transition-colors",
-                          checked ? "bg-primary-soft" : "hover:bg-muted"
-                        )}
-                      >
-                        <Checkbox checked={checked} onCheckedChange={() => toggleAthlete(a.id)} />
-                        <div className="h-7 w-7 rounded-full bg-accent-soft text-accent flex items-center justify-center text-xs font-semibold">
-                          {a.initials}
-                        </div>
-                        <span className="text-sm text-foreground">{a.name}</span>
-                      </label>
-                    );
-                  })}
+                  {realAthletes.length === 0 && (
+                    <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+                      Nessun atleta nel roster.
+                    </div>
+                  )}
+                  {realAthletes
+                    .filter((a) =>
+                      !athleteSearch.trim() ||
+                      a.full_name.toLowerCase().includes(athleteSearch.trim().toLowerCase())
+                    )
+                    .map((a) => {
+                      const checked = athleteIds.includes(a.id);
+                      return (
+                        <label
+                          key={a.id}
+                          className={cn(
+                            "flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer transition-colors",
+                            checked ? "bg-primary-soft" : "hover:bg-muted"
+                          )}
+                        >
+                          <Checkbox checked={checked} onCheckedChange={() => toggleAthlete(a.id)} />
+                          <div className="h-7 w-7 rounded-full bg-accent-soft text-accent flex items-center justify-center text-xs font-semibold">
+                            {initialsOf(a.full_name)}
+                          </div>
+                          <span className="text-sm text-foreground">{a.full_name}</span>
+                        </label>
+                      );
+                    })}
                 </div>
               </ScrollArea>
             </Card>
