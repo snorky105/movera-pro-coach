@@ -333,26 +333,44 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
               )}
             </Label>
             <Card className="border-border/60 p-1">
+              <div className="px-2 pt-2">
+                <Input
+                  placeholder="Cerca atleta…"
+                  value={athleteSearch}
+                  onChange={(e) => setAthleteSearch(e.target.value)}
+                  className="h-8 text-sm"
+                />
+              </div>
               <ScrollArea className="h-40">
                 <div className="p-2 space-y-1">
-                  {mockAthletes.map((a) => {
-                    const checked = athleteIds.includes(a.id);
-                    return (
-                      <label
-                        key={a.id}
-                        className={cn(
-                          "flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer transition-colors",
-                          checked ? "bg-primary-soft" : "hover:bg-muted"
-                        )}
-                      >
-                        <Checkbox checked={checked} onCheckedChange={() => toggleAthlete(a.id)} />
-                        <div className="h-7 w-7 rounded-full bg-accent-soft text-accent flex items-center justify-center text-xs font-semibold">
-                          {a.initials}
-                        </div>
-                        <span className="text-sm text-foreground">{a.name}</span>
-                      </label>
-                    );
-                  })}
+                  {realAthletes.length === 0 && (
+                    <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+                      Nessun atleta nel roster.
+                    </div>
+                  )}
+                  {realAthletes
+                    .filter((a) =>
+                      !athleteSearch.trim() ||
+                      a.full_name.toLowerCase().includes(athleteSearch.trim().toLowerCase())
+                    )
+                    .map((a) => {
+                      const checked = athleteIds.includes(a.id);
+                      return (
+                        <label
+                          key={a.id}
+                          className={cn(
+                            "flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer transition-colors",
+                            checked ? "bg-primary-soft" : "hover:bg-muted"
+                          )}
+                        >
+                          <Checkbox checked={checked} onCheckedChange={() => toggleAthlete(a.id)} />
+                          <div className="h-7 w-7 rounded-full bg-accent-soft text-accent flex items-center justify-center text-xs font-semibold">
+                            {initialsOf(a.full_name)}
+                          </div>
+                          <span className="text-sm text-foreground">{a.full_name}</span>
+                        </label>
+                      );
+                    })}
                 </div>
               </ScrollArea>
             </Card>
