@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Apple, Flame, Beef, Wheat, Droplet } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
+import { useAuth } from "@/hooks/useAuth";
+
 
 const macros = [
   { name: "Proteine", value: 180, color: "hsl(var(--primary))", icon: Beef, unit: "g", kcal: 720 },
