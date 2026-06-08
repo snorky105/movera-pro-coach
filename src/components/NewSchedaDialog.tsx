@@ -159,12 +159,24 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
         fetchCustomExercises()
           .then((custom) => setLibrary([...defaultExerciseLibrary, ...custom]))
           .catch(() => setLibrary([...defaultExerciseLibrary]));
+        supabase
+          .from("athletes")
+          .select("id, full_name")
+          .eq("coach_id", userId)
+          .order("created_at", { ascending: false })
+          .then(({ data, error }) => {
+            if (!error && data) setRealAthletes(data as { id: string; full_name: string }[]);
+          });
       } else {
         setLibrary([...defaultExerciseLibrary]);
+        setRealAthletes([]);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, userId]);
+
+  const initialsOf = (name: string) =>
+    name.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("") || "?";
 
   const updateEx = (id: string, patch: Partial<Exercise>) =>
     setExercises((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
