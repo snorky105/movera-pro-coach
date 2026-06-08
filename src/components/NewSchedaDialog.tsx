@@ -132,6 +132,8 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
   const [exercises, setExercises] = useState<Exercise[]>([emptyExercise()]);
   const [athleteIds, setAthleteIds] = useState<string[]>([]);
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+  const [realAthletes, setRealAthletes] = useState<{ id: string; full_name: string }[]>([]);
+  const [athleteSearch, setAthleteSearch] = useState("");
 
   const hydrate = () => {
     if (initialData) {
@@ -147,6 +149,7 @@ export function NewSchedaDialog({ trigger, initialData, mode = "create", onSubmi
       setAthleteIds([]);
       setStartDate(undefined);
     }
+    setAthleteSearch("");
   };
 
   useEffect(() => {
