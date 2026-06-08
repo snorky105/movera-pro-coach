@@ -15,7 +15,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Plus, Trash2, Dumbbell, ArrowUp, ArrowDown, CalendarIcon, Users, BookOpen, Check, ChevronsUpDown } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { mockAthletes } from "@/lib/athletes";
+import { supabase } from "@/integrations/supabase/client";
 import { ExercisePickerDialog } from "@/components/ExercisePickerDialog";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useAuth } from "@/hooks/useAuth";
