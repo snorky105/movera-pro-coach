@@ -25,6 +25,8 @@ const totalKcal = macros.reduce((s, m) => s + m.kcal, 0);
 const pieData = macros.map((m) => ({ name: m.name, value: m.kcal, color: m.color }));
 
 export default function Nutrizione() {
+  const { role } = useAuth();
+  const isCoach = role === "coach";
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
       <PageHeader
@@ -32,9 +34,10 @@ export default function Nutrizione() {
         title="Nutrizione"
         description="Costruisci piani su misura: macro, pasti, ricette. Assegna ai tuoi atleti e monitora l'aderenza."
       >
-        <Button variant="outline">Database alimenti</Button>
-        <Button className="bg-primary hover:bg-primary/90">Nuovo piano</Button>
+        {!isCoach && <Button variant="outline">Database alimenti</Button>}
+        {!isCoach && <Button className="bg-primary hover:bg-primary/90">Nuovo piano</Button>}
       </PageHeader>
+
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         {/* Total */}
