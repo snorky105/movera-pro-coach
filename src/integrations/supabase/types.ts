@@ -27,6 +27,7 @@ export type Database = {
           trained: boolean
           updated_at: string
           volume_kg: number | null
+          weight_kg: number | null
         }
         Insert: {
           athlete_id: string
@@ -40,6 +41,7 @@ export type Database = {
           trained?: boolean
           updated_at?: string
           volume_kg?: number | null
+          weight_kg?: number | null
         }
         Update: {
           athlete_id?: string
@@ -53,6 +55,7 @@ export type Database = {
           trained?: boolean
           updated_at?: string
           volume_kg?: number | null
+          weight_kg?: number | null
         }
         Relationships: [
           {

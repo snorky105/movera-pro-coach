@@ -1,0 +1,1 @@
+ALTER TABLE public.athlete_daily_logs ADD COLUMN IF NOT EXISTS weight_kg numeric;
