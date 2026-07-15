@@ -170,6 +170,7 @@ export default function Atleti() {
       </Card>
 
       <AddAthleteDialog open={open} onOpenChange={setOpen} onCreated={load} />
+      <AthleteDetailDialog athlete={selected} open={!!selected} onOpenChange={(v) => !v && setSelected(null)} />
     </div>
   );
 }
