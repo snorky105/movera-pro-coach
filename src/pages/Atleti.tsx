@@ -38,6 +38,7 @@ export default function Atleti() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("Tutti");
   const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState<Athlete | null>(null);
 
   const load = async () => {
     if (!user) return;
