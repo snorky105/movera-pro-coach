@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Search, Filter, MoreHorizontal, MessageCircle } from "lucide-react";
 import { AddAthleteDialog } from "@/components/AddAthleteDialog";
+import { AthleteDetailDialog } from "@/components/AthleteDetailDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
