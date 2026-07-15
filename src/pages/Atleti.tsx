@@ -132,7 +132,7 @@ export default function Atleti() {
                 </tr>
               )}
               {filtered.map((a) => (
-                <tr key={a.id} className="border-b border-border/60 last:border-0 hover:bg-muted/30 transition-base group">
+                <tr key={a.id} onClick={() => setSelected(a)} className="border-b border-border/60 last:border-0 hover:bg-muted/30 transition-base group cursor-pointer">
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
                       <Avatar className="h-9 w-9">
