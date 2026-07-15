@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Search, Filter, MoreHorizontal, MessageCircle } from "lucide-react";
 import { AddAthleteDialog } from "@/components/AddAthleteDialog";
+import { AthleteDetailDialog } from "@/components/AthleteDetailDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -37,6 +38,7 @@ export default function Atleti() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("Tutti");
   const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState<Athlete | null>(null);
 
   const load = async () => {
     if (!user) return;
@@ -130,7 +132,7 @@ export default function Atleti() {
                 </tr>
               )}
               {filtered.map((a) => (
-                <tr key={a.id} className="border-b border-border/60 last:border-0 hover:bg-muted/30 transition-base group">
+                <tr key={a.id} onClick={() => setSelected(a)} className="border-b border-border/60 last:border-0 hover:bg-muted/30 transition-base group cursor-pointer">
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
                       <Avatar className="h-9 w-9">
@@ -151,7 +153,7 @@ export default function Atleti() {
                   </td>
                   <td className="px-4 py-4 text-sm text-muted-foreground">{a.email ?? "—"}</td>
                   <td className="px-4 py-4">
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-base">
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-base" onClick={(e) => e.stopPropagation()}>
                       <Button variant="ghost" size="icon" className="h-8 w-8">
                         <MessageCircle className="h-4 w-4" />
                       </Button>
@@ -168,6 +170,7 @@ export default function Atleti() {
       </Card>
 
       <AddAthleteDialog open={open} onOpenChange={setOpen} onCreated={load} />
+      <AthleteDetailDialog athlete={selected} open={!!selected} onOpenChange={(v) => !v && setSelected(null)} />
     </div>
   );
 }

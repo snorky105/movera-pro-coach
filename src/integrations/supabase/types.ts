@@ -14,6 +14,56 @@ export type Database = {
   }
   public: {
     Tables: {
+      athlete_daily_logs: {
+        Row: {
+          athlete_id: string
+          coach_id: string
+          created_at: string
+          id: string
+          log_date: string
+          session_result: string | null
+          sleep_hours: number | null
+          steps: number | null
+          trained: boolean
+          updated_at: string
+          volume_kg: number | null
+        }
+        Insert: {
+          athlete_id: string
+          coach_id: string
+          created_at?: string
+          id?: string
+          log_date: string
+          session_result?: string | null
+          sleep_hours?: number | null
+          steps?: number | null
+          trained?: boolean
+          updated_at?: string
+          volume_kg?: number | null
+        }
+        Update: {
+          athlete_id?: string
+          coach_id?: string
+          created_at?: string
+          id?: string
+          log_date?: string
+          session_result?: string | null
+          sleep_hours?: number | null
+          steps?: number | null
+          trained?: boolean
+          updated_at?: string
+          volume_kg?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "athlete_daily_logs_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "athletes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       athletes: {
         Row: {
           coach_id: string
