@@ -153,7 +153,7 @@ export default function Atleti() {
                   </td>
                   <td className="px-4 py-4 text-sm text-muted-foreground">{a.email ?? "—"}</td>
                   <td className="px-4 py-4">
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-base">
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-base" onClick={(e) => e.stopPropagation()}>
                       <Button variant="ghost" size="icon" className="h-8 w-8">
                         <MessageCircle className="h-4 w-4" />
                       </Button>
