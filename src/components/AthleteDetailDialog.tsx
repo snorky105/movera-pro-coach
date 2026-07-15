@@ -9,7 +9,18 @@ import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
-import { Dumbbell, Moon, Footprints, TrendingUp, Save } from "lucide-react";
+import { Dumbbell, Moon, Footprints, TrendingUp, Save, Scale, Eye } from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
 
 type Athlete = { id: string; full_name: string };
 
@@ -20,13 +31,14 @@ type DayLog = {
   session_result: string | null;
   sleep_hours: number | null;
   steps: number | null;
+  weight_kg: number | null;
 };
 
 const DAYS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 
 function startOfWeek(d = new Date()) {
   const date = new Date(d);
-  const day = (date.getDay() + 6) % 7; // Mon=0
+  const day = (date.getDay() + 6) % 7;
   date.setHours(0, 0, 0, 0);
   date.setDate(date.getDate() - day);
   return date;
@@ -43,7 +55,15 @@ function weekDates(base = new Date()) {
   });
 }
 function emptyLog(date: string): DayLog {
-  return { log_date: date, trained: false, volume_kg: null, session_result: null, sleep_hours: null, steps: null };
+  return {
+    log_date: date,
+    trained: false,
+    volume_kg: null,
+    session_result: null,
+    sleep_hours: null,
+    steps: null,
+    weight_kg: null,
+  };
 }
 
 interface Props {
@@ -53,7 +73,8 @@ interface Props {
 }
 
 export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const readOnly = role === "coach";
   const [weekStart, setWeekStart] = useState(() => startOfWeek());
   const [logs, setLogs] = useState<Record<string, DayLog>>({});
   const [loading, setLoading] = useState(false);
@@ -73,7 +94,7 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
       setLoading(true);
       const { data, error } = await (supabase as any)
         .from("athlete_daily_logs")
-        .select("log_date, trained, volume_kg, session_result, sleep_hours, steps")
+        .select("log_date, trained, volume_kg, session_result, sleep_hours, steps, weight_kg")
         .eq("athlete_id", athlete.id)
         .in("log_date", dates);
       setLoading(false);
@@ -89,10 +110,13 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
       });
       setLogs(map);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [open, athlete?.id, weekStart]);
 
   const update = (date: string, patch: Partial<DayLog>) => {
+    if (readOnly) return;
     setLogs((prev) => ({ ...prev, [date]: { ...prev[date], ...patch } }));
   };
 
@@ -104,13 +128,30 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
     const totalVolume = arr.reduce((s, l) => s + (l.trained ? Number(l.volume_kg ?? 0) : 0), 0);
     const sleepVals = arr.map((l) => Number(l.sleep_hours ?? 0)).filter((n) => n > 0);
     const stepsVals = arr.map((l) => Number(l.steps ?? 0)).filter((n) => n > 0);
+    const weightVals = arr.map((l) => Number(l.weight_kg ?? 0)).filter((n) => n > 0);
     const avgSleep = sleepVals.length ? sleepVals.reduce((a, b) => a + b, 0) / sleepVals.length : 0;
     const avgSteps = stepsVals.length ? stepsVals.reduce((a, b) => a + b, 0) / stepsVals.length : 0;
-    return { trainedDays, totalVolume, avgSleep, avgSteps };
+    const avgWeight = weightVals.length ? weightVals.reduce((a, b) => a + b, 0) / weightVals.length : 0;
+    return { trainedDays, totalVolume, avgSleep, avgSteps, avgWeight };
   }, [logs, dates]);
 
+  const chartData = useMemo(
+    () =>
+      dates.map((d, i) => {
+        const l = logs[d] ?? emptyLog(d);
+        return {
+          day: DAYS[i],
+          volume: l.trained ? Number(l.volume_kg ?? 0) : 0,
+          sleep: Number(l.sleep_hours ?? 0),
+          steps: Number(l.steps ?? 0),
+          weight: Number(l.weight_kg ?? 0),
+        };
+      }),
+    [logs, dates]
+  );
+
   const save = async () => {
-    if (!user || !athlete) return;
+    if (!user || !athlete || readOnly) return;
     setSaving(true);
     const rows = dates.map((d) => ({
       athlete_id: athlete.id,
@@ -121,6 +162,7 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
       session_result: logs[d]?.session_result ?? null,
       sleep_hours: logs[d]?.sleep_hours ?? null,
       steps: logs[d]?.steps ?? null,
+      weight_kg: logs[d]?.weight_kg ?? null,
     }));
     const { error } = await (supabase as any)
       .from("athlete_daily_logs")
@@ -145,8 +187,17 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{athlete?.full_name ?? "Atleta"}</DialogTitle>
-          <DialogDescription>Registro settimanale allenamenti, sonno e passi.</DialogDescription>
+          <DialogTitle className="flex items-center gap-2">
+            {athlete?.full_name ?? "Atleta"}
+            {readOnly && (
+              <span className="inline-flex items-center gap-1 text-xs font-normal px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                <Eye className="h-3 w-3" /> Sola lettura
+              </span>
+            )}
+          </DialogTitle>
+          <DialogDescription>
+            Registro settimanale: allenamenti, peso, sonno e passi.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="flex items-center justify-between gap-3 mb-4">
@@ -158,11 +209,51 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
           <Button variant="outline" size="sm" onClick={() => setWeekStart(startOfWeek())}>Oggi</Button>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5">
           <StatMini icon={Dumbbell} label="Giorni allenati" value={`${stats.trainedDays}/7`} />
-          <StatMini icon={TrendingUp} label="Volume settimanale" value={`${stats.totalVolume.toLocaleString()} kg`} />
+          <StatMini icon={TrendingUp} label="Volume sett." value={`${stats.totalVolume.toLocaleString()} kg`} />
+          <StatMini icon={Scale} label="Peso medio" value={stats.avgWeight ? `${stats.avgWeight.toFixed(1)} kg` : "—"} />
           <StatMini icon={Moon} label="Media sonno" value={`${stats.avgSleep.toFixed(1)} h`} />
           <StatMini icon={Footprints} label="Media passi" value={`${Math.round(stats.avgSteps).toLocaleString()}`} />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
+          <ChartCard title="Volume allenamento (kg)">
+            <BarChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+              <XAxis dataKey="day" fontSize={11} />
+              <YAxis fontSize={11} />
+              <Tooltip />
+              <Bar dataKey="volume" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ChartCard>
+          <ChartCard title="Peso (kg)">
+            <LineChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+              <XAxis dataKey="day" fontSize={11} />
+              <YAxis fontSize={11} domain={["auto", "auto"]} />
+              <Tooltip />
+              <Line type="monotone" dataKey="weight" stroke="hsl(var(--accent))" strokeWidth={2} dot={{ r: 3 }} />
+            </LineChart>
+          </ChartCard>
+          <ChartCard title="Ore di sonno">
+            <BarChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+              <XAxis dataKey="day" fontSize={11} />
+              <YAxis fontSize={11} />
+              <Tooltip />
+              <Bar dataKey="sleep" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ChartCard>
+          <ChartCard title="Passi giornalieri">
+            <LineChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+              <XAxis dataKey="day" fontSize={11} />
+              <YAxis fontSize={11} />
+              <Tooltip />
+              <Line type="monotone" dataKey="steps" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
+            </LineChart>
+          </ChartCard>
         </div>
 
         <div className="space-y-3">
@@ -171,24 +262,35 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
             return (
               <Card key={d} className="p-4 border-border/60">
                 <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <p className="text-sm font-semibold">{DAYS[i]} <span className="text-muted-foreground font-normal">· {d}</span></p>
-                  </div>
-                  <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <p className="text-sm font-semibold">
+                    {DAYS[i]} <span className="text-muted-foreground font-normal">· {d}</span>
+                  </p>
+                  <label className="flex items-center gap-2 text-sm">
                     <Checkbox
                       checked={log.trained}
+                      disabled={readOnly}
                       onCheckedChange={(v) => update(d, { trained: Boolean(v) })}
                     />
                     Allenato
                   </label>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Peso (kg)</Label>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      readOnly={readOnly}
+                      value={log.weight_kg ?? ""}
+                      onChange={(e) => update(d, { weight_kg: numOrNull(e.target.value) })}
+                    />
+                  </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Volume (kg)</Label>
                     <Input
                       type="number"
-                      inputMode="decimal"
-                      disabled={!log.trained}
+                      readOnly={readOnly}
+                      disabled={!log.trained && !readOnly}
                       value={log.volume_kg ?? ""}
                       onChange={(e) => update(d, { volume_kg: numOrNull(e.target.value) })}
                     />
@@ -198,6 +300,7 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
                     <Input
                       type="number"
                       step="0.1"
+                      readOnly={readOnly}
                       value={log.sleep_hours ?? ""}
                       onChange={(e) => update(d, { sleep_hours: numOrNull(e.target.value) })}
                     />
@@ -206,15 +309,17 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
                     <Label className="text-xs">Passi</Label>
                     <Input
                       type="number"
+                      readOnly={readOnly}
                       value={log.steps ?? ""}
                       onChange={(e) => update(d, { steps: numOrNull(e.target.value) })}
                     />
                   </div>
-                  <div className="space-y-1 md:col-span-1">
+                  <div className="space-y-1 col-span-2 md:col-span-1">
                     <Label className="text-xs">Risultato sessione</Label>
                     <Textarea
                       rows={1}
-                      disabled={!log.trained}
+                      readOnly={readOnly}
+                      disabled={!log.trained && !readOnly}
                       placeholder="Come è andata..."
                       value={log.session_result ?? ""}
                       onChange={(e) => update(d, { session_result: e.target.value })}
@@ -228,9 +333,11 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
 
         <div className="flex justify-end gap-2 mt-6">
           <Button variant="outline" onClick={() => onOpenChange(false)}>Chiudi</Button>
-          <Button onClick={save} disabled={saving || loading} className="gap-2">
-            <Save className="h-4 w-4" /> {saving ? "Salvo..." : "Salva settimana"}
-          </Button>
+          {!readOnly && (
+            <Button onClick={save} disabled={saving || loading} className="gap-2">
+              <Save className="h-4 w-4" /> {saving ? "Salvo..." : "Salva settimana"}
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>
@@ -244,6 +351,19 @@ function StatMini({ icon: Icon, label, value }: { icon: any; label: string; valu
         <Icon className="h-3.5 w-3.5" /> {label}
       </div>
       <p className="text-lg font-semibold">{value}</p>
+    </Card>
+  );
+}
+
+function ChartCard({ title, children }: { title: string; children: React.ReactElement }) {
+  return (
+    <Card className="p-4 border-border/60">
+      <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-2">{title}</p>
+      <div className="h-40">
+        <ResponsiveContainer width="100%" height="100%">
+          {children}
+        </ResponsiveContainer>
+      </div>
     </Card>
   );
 }
