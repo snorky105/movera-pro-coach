@@ -212,6 +212,13 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
   };
 
   const weekLabel = `${dates[0]} → ${dates[6]}`;
+  const showBrush = chartData.length > 14;
+  const handleMove = (state: any) => {
+    const d = state?.activePayload?.[0]?.payload?.date;
+    if (d && d !== activeDate) setActiveDate(d);
+  };
+  const handleLeave = () => setActiveDate(null);
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
