@@ -64,7 +64,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export default function Admin() {
-  const { isAdmin, loading: authLoading, user } = useAuth();
+  const { isAdmin, role, loading: authLoading, user } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
@@ -139,7 +139,7 @@ export default function Admin() {
     load();
   };
 
-  if (authLoading) {
+  if (authLoading || (user && role === null)) {
     return (
       <div className="p-6 md:p-10 max-w-[1600px] mx-auto space-y-6">
         <Skeleton className="h-12 w-72" />
