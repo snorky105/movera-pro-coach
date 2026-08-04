@@ -247,44 +247,97 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
           <StatMini icon={Footprints} label="Media passi" value={`${Math.round(stats.avgSteps).toLocaleString()}`} />
         </div>
 
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs uppercase tracking-wider text-muted-foreground">Intervallo grafici</span>
+            <div className="flex gap-1">
+              {[1, 2, 4, 8, 12].map((w) => (
+                <Button
+                  key={w}
+                  size="sm"
+                  variant={rangeWeeks === w ? "default" : "outline"}
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => { setRangeWeeks(w); setActiveDate(null); }}
+                >
+                  {w === 1 ? "1 sett." : `${w} sett.`}
+                </Button>
+              ))}
+            </div>
+          </div>
+          {activePoint ? (
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="font-semibold">{activePoint.fullLabel}</span>
+              <span className="text-muted-foreground">Vol. <span className="text-foreground font-medium">{activePoint.volume.toLocaleString()} kg</span></span>
+              <span className="text-muted-foreground">Peso <span className="text-foreground font-medium">{activePoint.weight || "—"}</span></span>
+              <span className="text-muted-foreground">Sonno <span className="text-foreground font-medium">{activePoint.sleep || "—"} h</span></span>
+              <span className="text-muted-foreground">Passi <span className="text-foreground font-medium">{activePoint.steps.toLocaleString()}</span></span>
+            </div>
+          ) : (
+            <span className="text-xs text-muted-foreground">Passa sui grafici per evidenziare un giorno</span>
+          )}
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
           <ChartCard title="Volume allenamento (kg)">
-            <BarChart data={chartData}>
+            <BarChart data={chartData} onMouseMove={handleMove} onMouseLeave={handleLeave}>
               <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-              <XAxis dataKey="day" fontSize={11} />
+              <XAxis dataKey="day" fontSize={11} interval="preserveStartEnd" />
               <YAxis fontSize={11} />
-              <Tooltip />
-              <Bar dataKey="volume" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+              <Tooltip cursor={{ fill: "hsl(var(--muted))", opacity: 0.3 }} content={<DayTooltip unit=" kg" name="Volume" />} />
+              <Bar dataKey="volume" radius={[4, 4, 0, 0]}>
+                {chartData.map((p) => (
+                  <Cell
+                    key={p.date}
+                    fill={p.date === activeDate ? "hsl(var(--accent))" : "hsl(var(--primary))"}
+                    opacity={activeDate && p.date !== activeDate ? 0.45 : 1}
+                  />
+                ))}
+              </Bar>
+              {showBrush && <Brush dataKey="day" height={18} travellerWidth={8} stroke="hsl(var(--primary))" fill="hsl(var(--muted))" />}
             </BarChart>
           </ChartCard>
           <ChartCard title="Peso (kg)">
-            <LineChart data={chartData}>
+            <LineChart data={chartData} onMouseMove={handleMove} onMouseLeave={handleLeave}>
               <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-              <XAxis dataKey="day" fontSize={11} />
+              <XAxis dataKey="day" fontSize={11} interval="preserveStartEnd" />
               <YAxis fontSize={11} domain={["auto", "auto"]} />
-              <Tooltip />
-              <Line type="monotone" dataKey="weight" stroke="hsl(var(--accent))" strokeWidth={2} dot={{ r: 3 }} />
+              <Tooltip content={<DayTooltip unit=" kg" name="Peso" />} />
+              {activePoint && <ReferenceLine x={activePoint.day} stroke="hsl(var(--accent))" strokeDasharray="3 3" />}
+              <Line type="monotone" dataKey="weight" stroke="hsl(var(--accent))" strokeWidth={2} dot={{ r: 2.5 }} activeDot={{ r: 5 }} connectNulls />
+              {showBrush && <Brush dataKey="day" height={18} travellerWidth={8} stroke="hsl(var(--accent))" fill="hsl(var(--muted))" />}
             </LineChart>
           </ChartCard>
           <ChartCard title="Ore di sonno">
-            <BarChart data={chartData}>
+            <BarChart data={chartData} onMouseMove={handleMove} onMouseLeave={handleLeave}>
               <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-              <XAxis dataKey="day" fontSize={11} />
+              <XAxis dataKey="day" fontSize={11} interval="preserveStartEnd" />
               <YAxis fontSize={11} />
-              <Tooltip />
-              <Bar dataKey="sleep" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+              <Tooltip cursor={{ fill: "hsl(var(--muted))", opacity: 0.3 }} content={<DayTooltip unit=" h" name="Sonno" />} />
+              <Bar dataKey="sleep" radius={[4, 4, 0, 0]}>
+                {chartData.map((p) => (
+                  <Cell
+                    key={p.date}
+                    fill={p.date === activeDate ? "hsl(var(--accent))" : "hsl(var(--primary))"}
+                    opacity={activeDate && p.date !== activeDate ? 0.45 : 1}
+                  />
+                ))}
+              </Bar>
+              {showBrush && <Brush dataKey="day" height={18} travellerWidth={8} stroke="hsl(var(--primary))" fill="hsl(var(--muted))" />}
             </BarChart>
           </ChartCard>
           <ChartCard title="Passi giornalieri">
-            <LineChart data={chartData}>
+            <LineChart data={chartData} onMouseMove={handleMove} onMouseLeave={handleLeave}>
               <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-              <XAxis dataKey="day" fontSize={11} />
+              <XAxis dataKey="day" fontSize={11} interval="preserveStartEnd" />
               <YAxis fontSize={11} />
-              <Tooltip />
-              <Line type="monotone" dataKey="steps" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
+              <Tooltip content={<DayTooltip name="Passi" />} />
+              {activePoint && <ReferenceLine x={activePoint.day} stroke="hsl(var(--accent))" strokeDasharray="3 3" />}
+              <Line type="monotone" dataKey="steps" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 2.5 }} activeDot={{ r: 5 }} />
+              {showBrush && <Brush dataKey="day" height={18} travellerWidth={8} stroke="hsl(var(--primary))" fill="hsl(var(--muted))" />}
             </LineChart>
           </ChartCard>
         </div>
+
 
         <div className="space-y-3">
           {dates.map((d, i) => {
