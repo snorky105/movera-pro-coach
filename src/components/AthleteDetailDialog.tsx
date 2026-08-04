@@ -457,3 +457,20 @@ function ChartCard({ title, children }: { title: string; children: React.ReactEl
     </Card>
   );
 }
+
+function DayTooltip({ active, payload, name, unit = "" }: any) {
+  if (!active || !payload?.length) return null;
+  const p = payload[0];
+  const row = p.payload;
+  return (
+    <div className="rounded-md border border-border bg-popover px-3 py-2 shadow-md">
+      <p className="text-xs font-semibold text-popover-foreground">{row.fullLabel}</p>
+      <p className="text-xs text-muted-foreground mt-1">
+        {name}: <span className="font-medium text-foreground">{Number(p.value ?? 0).toLocaleString()}{unit}</span>
+      </p>
+      {row.volume > 0 && name !== "Volume" && (
+        <p className="text-[11px] text-muted-foreground">Volume: {row.volume.toLocaleString()} kg</p>
+      )}
+    </div>
+  );
+}
