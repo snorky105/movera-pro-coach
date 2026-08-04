@@ -94,15 +94,19 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
   const { user, role } = useAuth();
   const readOnly = role === "coach";
   const [weekStart, setWeekStart] = useState(() => startOfWeek());
+  const [rangeWeeks, setRangeWeeks] = useState(1);
   const [logs, setLogs] = useState<Record<string, DayLog>>({});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [activeDate, setActiveDate] = useState<string | null>(null);
 
   const dates = useMemo(() => weekDates(weekStart), [weekStart]);
+  const chartDates = useMemo(() => rangeDates(weekStart, rangeWeeks), [weekStart, rangeWeeks]);
 
   useEffect(() => {
     if (!open || !athlete) return;
     setWeekStart(startOfWeek());
+    setActiveDate(null);
   }, [open, athlete?.id]);
 
   useEffect(() => {
@@ -114,7 +118,7 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
         .from("athlete_daily_logs")
         .select("log_date, trained, volume_kg, session_result, sleep_hours, steps, weight_kg")
         .eq("athlete_id", athlete.id)
-        .in("log_date", dates);
+        .in("log_date", chartDates);
       setLoading(false);
       if (cancelled) return;
       if (error) {
@@ -122,7 +126,7 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
         return;
       }
       const map: Record<string, DayLog> = {};
-      dates.forEach((d) => (map[d] = emptyLog(d)));
+      chartDates.forEach((d) => (map[d] = emptyLog(d)));
       (data ?? []).forEach((row: any) => {
         map[row.log_date] = { ...emptyLog(row.log_date), ...row };
       });
@@ -131,7 +135,7 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [open, athlete?.id, weekStart]);
+  }, [open, athlete?.id, weekStart, rangeWeeks]);
 
   const update = (date: string, patch: Partial<DayLog>) => {
     if (readOnly) return;
@@ -155,18 +159,26 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
 
   const chartData = useMemo(
     () =>
-      dates.map((d, i) => {
+      chartDates.map((d, i) => {
         const l = logs[d] ?? emptyLog(d);
         return {
-          day: DAYS[i],
+          date: d,
+          day: rangeWeeks === 1 ? DAYS[i % 7] : shortLabel(d),
+          fullLabel: `${DAYS[i % 7]} ${shortLabel(d)}`,
           volume: l.trained ? Number(l.volume_kg ?? 0) : 0,
           sleep: Number(l.sleep_hours ?? 0),
           steps: Number(l.steps ?? 0),
           weight: Number(l.weight_kg ?? 0),
         };
       }),
-    [logs, dates]
+    [logs, chartDates, rangeWeeks]
   );
+
+  const activePoint = useMemo(
+    () => chartData.find((p) => p.date === activeDate) ?? null,
+    [chartData, activeDate]
+  );
+
 
   const save = async () => {
     if (!user || !athlete || readOnly) return;
