@@ -58,6 +58,20 @@ function weekDates(base = new Date()) {
     return fmt(d);
   });
 }
+function rangeDates(weekStart: Date, weeks: number) {
+  const start = new Date(weekStart);
+  start.setDate(start.getDate() - (weeks - 1) * 7);
+  return Array.from({ length: weeks * 7 }, (_, i) => {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    return fmt(d);
+  });
+}
+function shortLabel(iso: string) {
+  const [, m, d] = iso.split("-");
+  return `${d}/${m}`;
+}
+
 function emptyLog(date: string): DayLog {
   return {
     log_date: date,
