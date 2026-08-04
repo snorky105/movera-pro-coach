@@ -7,6 +7,7 @@ import {
   LineChart,
   CalendarDays,
   LogOut,
+  Shield,
 } from "lucide-react";
 import {
   Sidebar,
@@ -51,7 +52,7 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user, role, fullName, signOut } = useAuth();
+  const { user, role, isAdmin, fullName, signOut } = useAuth();
   const { toast } = useToast();
   const isActive = (path: string) =>
     path === "/app" ? pathname === "/app" : pathname.startsWith(path);
@@ -150,6 +151,31 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        {isAdmin && (
+          <SidebarGroup>
+            {!collapsed && (
+              <SidebarGroupLabel className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium px-3">
+                Amministrazione
+              </SidebarGroupLabel>
+            )}
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={isActive("/app/admin")}
+                    className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-primary data-[active=true]:font-medium rounded-lg h-10"
+                  >
+                    <NavLink to="/app/admin" className="flex items-center gap-3">
+                      <Shield className="h-[18px] w-[18px] shrink-0" />
+                      {!collapsed && <span>Pannello admin</span>}
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       <SidebarFooter className="p-3 border-t border-sidebar-border">

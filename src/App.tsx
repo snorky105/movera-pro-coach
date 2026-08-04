@@ -17,6 +17,7 @@ import Schede from "./pages/Schede";
 import Nutrizione from "./pages/Nutrizione";
 import Progressi from "./pages/Progressi";
 import Calendario from "./pages/Calendario";
+import Admin from "./pages/Admin";
 import Privacy from "./pages/Privacy";
 import Termini from "./pages/Termini";
 import Cookie from "./pages/Cookie";
@@ -50,6 +51,7 @@ const App = () => (
               <Route path="nutrizione" element={<Nutrizione />} />
               <Route path="progressi" element={<Progressi />} />
               <Route path="calendario" element={<Calendario />} />
+              <Route path="admin" element={<Admin />} />
             </Route>
             <Route element={<LegalLayout />}>
               <Route path="/privacy" element={<Privacy />} />

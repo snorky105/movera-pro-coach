@@ -9,6 +9,8 @@ type AuthContextValue = {
   session: Session | null;
   loading: boolean;
   role: AppRole | null;
+  roles: AppRole[];
+  isAdmin: boolean;
   fullName: string | null;
   avatarUrl: string | null;
   signOut: () => Promise<void>;
@@ -21,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<AppRole | null>(null);
+  const [roles, setRoles] = useState<AppRole[]>([]);
   const [fullName, setFullName] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
@@ -42,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) {
       setRole(null);
+      setRoles([]);
       setFullName(null);
       setAvatarUrl(null);
       return;
@@ -49,11 +53,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       const [{ data: roleData }, { data: profileData }] = await Promise.all([
-        supabase.from("user_roles").select("role").eq("user_id", user.id).maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", user.id),
         supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).maybeSingle(),
       ]);
       if (cancelled) return;
-      setRole((roleData?.role as AppRole) ?? null);
+      const list = ((roleData ?? []) as { role: AppRole }[]).map((r) => r.role);
+      setRoles(list);
+      setRole(list.includes("admin") ? "admin" : list[0] ?? null);
       setFullName(profileData?.full_name ?? null);
       setAvatarUrl(profileData?.avatar_url ?? null);
     })();
@@ -67,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, role, fullName, avatarUrl, signOut }}>
+    <AuthContext.Provider value={{ user, session, loading, role, roles, isAdmin: roles.includes("admin"), fullName, avatarUrl, signOut }}>
       {children}
     </AuthContext.Provider>
   );
