@@ -3,13 +3,16 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import type { usePlanAccess } from "@/hooks/usePlanAccess";
 import { toast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/dates";
 import {
+  archiveFormerPlan,
   deleteDraft,
   plansKey,
   setPlanStatus,
   STATUS_LABELS,
+  type PlanOwner,
   type PlanStatus,
   type PlanTable,
 } from "@/lib/plans";
@@ -19,13 +22,20 @@ type Plan = {
   title: string;
   description: string | null;
   status: PlanStatus;
+  owner: PlanOwner;
   start_date: string | null;
   end_date: string | null;
 };
 
-type Props = { plan: Plan; actions?: React.ReactNode; children: React.ReactNode };
+type Props = {
+  plan: Plan;
+  /** Chi guarda è l'atleta stesso. */
+  own: boolean;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+};
 
-export function PlanCard({ plan, actions, children }: Props) {
+export function PlanCard({ plan, own, actions, children }: Props) {
   const dates = [
     plan.start_date && `dal ${formatDate(plan.start_date)}`,
     plan.end_date && `al ${formatDate(plan.end_date)}`,
@@ -34,9 +44,12 @@ export function PlanCard({ plan, actions, children }: Props) {
     <Card className="p-6 border-border/60">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
         <div>
-          <h3 className="font-display text-xl font-semibold flex items-center gap-2.5">
+          <h3 className="font-display text-xl font-semibold flex flex-wrap items-center gap-2.5">
             {plan.title}
             <Badge variant={plan.status === "active" ? "default" : "outline"}>{STATUS_LABELS[plan.status]}</Badge>
+            {own !== (plan.owner === "athlete") && (
+              <Badge variant="outline">{own ? "Dal professionista" : "Creato dall'atleta"}</Badge>
+            )}
           </h3>
           {plan.description && <p className="text-sm text-muted-foreground mt-1 whitespace-pre-line">{plan.description}</p>}
           {dates.length > 0 && <p className="text-xs text-muted-foreground mt-1">Valido {dates.join(" ")}</p>}
@@ -48,17 +61,30 @@ export function PlanCard({ plan, actions, children }: Props) {
   );
 }
 
-/** Ciclo di vita di un piano: bozza -> attivo -> archiviato. Solo per chi può modificarlo. */
-export function PlanStatusActions({ table, plan, athleteId }: { table: PlanTable; plan: Plan; athleteId: string }) {
+type ActionsProps = {
+  table: PlanTable;
+  plan: Plan;
+  athleteId: string;
+  access: ReturnType<typeof usePlanAccess>;
+  activationLocked?: boolean;
+  onEdit: () => void;
+};
+
+/** Azioni su un piano secondo i permessi. Ciclo di vita: bozza -> attivo -> archiviato. */
+export function PlanActions({ table, plan, athleteId, access, activationLocked, onEdit }: ActionsProps) {
   const queryClient = useQueryClient();
   const options = {
     onError: (e: Error) => toast({ title: "Operazione non riuscita", description: e.message, variant: "destructive" }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: plansKey(table, athleteId) }),
   };
+  const canEdit = access.canEdit(plan);
   const status = useMutation({
-    mutationFn: (next: PlanStatus) => setPlanStatus(table, plan.id, next),
+    mutationFn: (next: PlanStatus) =>
+      canEdit ? setPlanStatus(table, plan.id, next) : archiveFormerPlan(table, plan.id),
     onSuccess: (_d, next) =>
-      toast({ title: next === "active" ? "Piano attivato: ora l'atleta lo vede" : "Piano archiviato" }),
+      toast({
+        title: next !== "active" ? "Piano archiviato" : access.own ? "Piano attivato" : "Piano attivato: ora l'atleta lo vede",
+      }),
     ...options,
   });
   const remove = useMutation({
@@ -68,18 +94,34 @@ export function PlanStatusActions({ table, plan, athleteId }: { table: PlanTable
   });
   const busy = status.isPending || remove.isPending;
 
-  if (plan.status === "active") {
+  if (access.canArchiveFormer(plan)) {
     return (
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => status.mutate("archived")}>
+      <ConfirmButton
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        title="Archiviare questo piano?"
+        description={`"${plan.title}" è del professionista che ti seguiva: una volta archiviato non potrai riattivarlo.`}
+        confirmLabel="Archivia"
+        onConfirm={() => status.mutate("archived")}
+      >
         Archivia
-      </Button>
+      </ConfirmButton>
     );
   }
+  if (!canEdit) return null;
   return (
     <>
-      <Button size="sm" disabled={busy} onClick={() => status.mutate("active")}>
-        {plan.status === "draft" ? "Attiva" : "Riattiva"}
-      </Button>
+      <Button size="sm" variant="outline" onClick={onEdit}>Modifica</Button>
+      {plan.status === "active" ? (
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => status.mutate("archived")}>
+          Archivia
+        </Button>
+      ) : (
+        <Button size="sm" disabled={busy || activationLocked} onClick={() => status.mutate("active")}>
+          {plan.status === "draft" ? "Attiva" : "Riattiva"}
+        </Button>
+      )}
       {plan.status === "draft" && (
         <ConfirmButton
           size="sm"

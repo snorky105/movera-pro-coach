@@ -23,7 +23,7 @@ export function fetchRosterPlans(table: PlanTable, ids: string[]) {
   return fetchAll((a, b) =>
     supabase
       .from(table)
-      .select("id, athlete_id, title, status, start_date, end_date")
+      .select("id, athlete_id, title, status, owner, start_date, end_date")
       .in("athlete_id", ids)
       .order("updated_at", { ascending: false })
       .order("id")

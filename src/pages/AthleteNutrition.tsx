@@ -9,7 +9,7 @@ export default function AthleteNutrition() {
       <PageHeader
         eyebrow="Nutrizione"
         title="Il mio piano alimentare"
-        description="Macro e pasti impostati dal tuo nutrizionista."
+        description="Macro e pasti: creali tu o segui il piano del tuo nutrizionista."
       />
       {user && <NutritionPlans athleteId={user.id} />}
     </div>

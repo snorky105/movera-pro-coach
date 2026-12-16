@@ -303,7 +303,7 @@ select pg_temp.ok(pg_temp.chk($q$select (select count(*) = 2 from workout_blocks
      and (select count(*) = 1 from workout_set_logs where workout_exercise_id = (select id from ids))$q$), 'blocchi riordinati, id esercizio e storico conservati');
 select pg_temp.ok(pg_temp.denied(:nina,  $q$select save_workout_plan('a0000000-0000-0000-0000-000000000001','{"title":"x"}')$q$)
               and pg_temp.denied(:nina,  $q$select save_workout_plan('a0000000-0000-0000-0000-000000000001','{"id":"11111111-1111-1111-1111-111111111111","title":"x"}')$q$)
-              and pg_temp.denied(:alice, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000001','{"title":"x"}')$q$), 'solo il coach salva schede');
+              and pg_temp.denied(:alice, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000001','{"id":"11111111-1111-1111-1111-111111111111","title":"x"}')$q$), 'solo il coach salva le proprie schede');
 select pg_temp.ok(pg_temp.denied(:carl, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000001','{"title":"altro","blocks":[{"id":"11111111-1111-1111-1111-1111111111b1","title":"rubato"}]}')$q$)
               and pg_temp.chk($q$select count(*) = 0 from workout_plans where title = 'altro'$q$), 'blocco di un altro piano rifiutato, nulla salvato a metà');
 select pg_temp.ok(pg_temp.try(:carl, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000001','{"id":"11111111-1111-1111-1111-111111111111","title":"vuota"}')$q$) like 'OK:%'
@@ -419,6 +419,61 @@ select pg_temp.ok(pg_temp.try(:carl, $q$select invite_athlete('hana@x','coaching
 select pg_temp.ok(pg_temp.rows(:adm, $q$delete from user_roles where user_id='c0000000-0000-0000-0000-000000000009' and role='coach'$q$) = 1
               and pg_temp.rows(:hana, 'select 1 from professional_profiles') = 0
               and pg_temp.rows(:ivan, 'update professional_profiles set is_listed=true') = 0, 'senza ruolo si esce dalla vetrina');
+
+-- ------------------------ 13. piani creati dall'atleta (3d) ------------------
+-- hana ha carl come coach attivo e nessun nutrizionista; lara è nutrizionista
+select pg_temp.ok(pg_temp.try(:hana, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000009','{"title":"Mia","blocks":[{"title":"A","exercises":[{"exercise_name":"Trazioni","sets":3}]}]}')$q$) like 'OK:%'
+              and pg_temp.chk($q$select owner = 'athlete' and status = 'draft' from workout_plans where title='Mia'$q$), 'l''atleta crea una scheda propria');
+select pg_temp.ok(pg_temp.rows(:hana, $q$select 1 from workout_exercises where exercise_name='Trazioni'$q$) = 1
+              and pg_temp.rows(:carl, $q$select 1 from workout_plans where title='Mia'$q$) = 0
+              and pg_temp.rows(:carl, $q$select 1 from workout_blocks where title='A'$q$) = 0
+              and pg_temp.rows(:carl, $q$select 1 from workout_exercises where exercise_name='Trazioni'$q$) = 0, 'la bozza dell''atleta la vede solo l''atleta');
+select pg_temp.ok(pg_temp.rows(:hana, $q$update workout_plans set status='active' where title='Mia'$q$) = 1
+              and pg_temp.rows(:carl, $q$select 1 from workout_exercises where exercise_name='Trazioni'$q$) = 1
+              and pg_temp.rows(:alice, $q$select 1 from workout_plans where title='Mia'$q$) = 0, 'attiva: il coach la legge, gli estranei no');
+select pg_temp.ok(pg_temp.rows(:carl, $q$update workout_plans set title='x' where title='Mia'$q$) = 0
+              and pg_temp.rows(:carl, $q$delete from workout_plans where title='Mia'$q$) = 0
+              and pg_temp.rows(:carl, $q$update workout_exercises set load_kg=1 where exercise_name='Trazioni'$q$) = 0
+              and pg_temp.rows(:carl, $q$delete from workout_blocks where title='A'$q$) = 0
+              and pg_temp.denied(:carl, $q$insert into workout_blocks(plan_id,athlete_id,title,position) select id, athlete_id, 'x', 9 from workout_plans where title='Mia'$q$), 'il coach non modifica la scheda dell''atleta');
+select pg_temp.ok(pg_temp.rows(:hana, $q$update workout_plans set owner='professional' where title='Mia'$q$) = 1
+              and pg_temp.chk($q$select owner = 'athlete' from workout_plans where title='Mia'$q$)
+              and pg_temp.denied(:hana, $q$insert into workout_plans(athlete_id,title) values ('a0000000-0000-0000-0000-000000000001','x')$q$), 'proprietario non falsificabile, solo per sé');
+-- la scheda del coach resta del coach
+select pg_temp.ok(pg_temp.rows(:carl, $q$insert into workout_plans(athlete_id,title,owner) values ('a0000000-0000-0000-0000-000000000009','DelCoach','athlete')$q$) = 1
+              and pg_temp.chk($q$select owner = 'professional' from workout_plans where title='DelCoach'$q$)
+              and pg_temp.rows(:hana, $q$select 1 from workout_plans where title='DelCoach'$q$) = 0
+              and pg_temp.rows(:carl, $q$update workout_plans set status='active' where title='DelCoach'$q$) = 1
+              and pg_temp.rows(:hana, $q$select 1 from workout_plans where title='DelCoach'$q$) = 1
+              and pg_temp.rows(:hana, $q$update workout_plans set title='x' where title='DelCoach'$q$) = 0
+              and pg_temp.rows(:hana, $q$delete from workout_plans where title='DelCoach'$q$) = 0
+              and pg_temp.denied(:hana, $q$insert into workout_blocks(plan_id,athlete_id,title) select id, athlete_id, 'x' from workout_plans where title='DelCoach'$q$), 'l''atleta non modifica la scheda del coach');
+create temp table former as select id from workout_plans where title = 'DelCoach';
+grant select on former to authenticated;
+select pg_temp.ok(pg_temp.denied(:hana, $q$select archive_former_plan('coaching',(select id from former))$q$)
+              and pg_temp.rows(:hana, $q$update athlete_assignments set status='ended' where professional_id='c0000000-0000-0000-0000-000000000001'$q$) = 1
+              and pg_temp.denied(:alice, $q$select archive_former_plan('coaching',(select id from former))$q$)
+              and pg_temp.try(:hana, $q$select archive_former_plan('coaching',(select id from former))$q$) like 'OK:%'
+              and pg_temp.chk($q$select status = 'archived' from workout_plans where title='DelCoach'$q$), 'senza coach l''atleta archivia la vecchia scheda');
+-- alimentazione: un solo piano attivo tra i due proprietari
+select pg_temp.ok(pg_temp.try(:hana, $q$select save_nutrition_plan('a0000000-0000-0000-0000-000000000009','{"title":"MiaDieta","meals":[{"name":"Pranzo"}]}')$q$) like 'OK:%'
+              and pg_temp.rows(:hana, $q$update nutrition_plans set status='active' where title='MiaDieta'$q$) = 1
+              and pg_temp.rows(:hana, $q$select 1 from nutrition_meals$q$) = 1, 'l''atleta crea e attiva un piano alimentare');
+select pg_temp.as_backend();
+insert into athlete_assignments(athlete_id,professional_id,assignment_type,status) values (:hana, :lara, 'nutrition', 'active');
+select pg_temp.ok(pg_temp.rows(:lara, $q$select 1 from nutrition_plans where title='MiaDieta'$q$) = 1
+              and pg_temp.rows(:lara, $q$update nutrition_plans set title='x' where title='MiaDieta'$q$) = 0
+              and pg_temp.rows(:lara, $q$update nutrition_meals set name='x' where athlete_id='a0000000-0000-0000-0000-000000000009'$q$) = 0
+              and pg_temp.rows(:hana, $q$update nutrition_plans set title='MiaDieta2' where title='MiaDieta'$q$) = 1, 'il nutrizionista legge il piano dell''atleta, che resta suo');
+select pg_temp.ok(pg_temp.rows(:lara, $q$insert into nutrition_plans(athlete_id,title,status) values ('a0000000-0000-0000-0000-000000000009','DiLara','active')$q$) = 1
+              and pg_temp.chk($q$select count(*) = 1 and bool_and(title = 'DiLara') from nutrition_plans where athlete_id='a0000000-0000-0000-0000-000000000009' and status='active'$q$), 'il piano del nutrizionista sostituisce quello dell''atleta');
+select pg_temp.ok(pg_temp.denied(:hana, $q$update nutrition_plans set status='active' where title='MiaDieta2'$q$)
+              and pg_temp.denied(:hana, $q$insert into nutrition_plans(athlete_id,title,status) values ('a0000000-0000-0000-0000-000000000009','x','active')$q$)
+              and pg_temp.rows(:hana, $q$insert into nutrition_plans(athlete_id,title) values ('a0000000-0000-0000-0000-000000000009','Bozza')$q$) = 1, 'con un nutrizionista attivo l''atleta prepara solo bozze');
+select pg_temp.ok(pg_temp.rows(:hana, $q$update athlete_assignments set status='ended' where professional_id='d0000000-0000-0000-0000-000000000009'$q$) = 1
+              and pg_temp.rows(:hana, $q$update nutrition_plans set status='active' where title='MiaDieta2'$q$) = 1
+              and pg_temp.chk($q$select status = 'archived' from nutrition_plans where title='DiLara'$q$)
+              and pg_temp.rows(:lara, 'select 1 from nutrition_plans') = 0, 'finita la collaborazione l''atleta torna autonomo');
 
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='

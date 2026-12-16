@@ -700,6 +700,7 @@ export type Database = {
           fat_g: number | null
           id: string
           kcal_target: number | null
+          owner: Database["public"]["Enums"]["plan_owner"]
           protein_g: number | null
           start_date: string | null
           status: Database["public"]["Enums"]["plan_status"]
@@ -717,6 +718,7 @@ export type Database = {
           fat_g?: number | null
           id?: string
           kcal_target?: number | null
+          owner?: Database["public"]["Enums"]["plan_owner"]
           protein_g?: number | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["plan_status"]
@@ -733,6 +735,7 @@ export type Database = {
           fat_g?: number | null
           id?: string
           kcal_target?: number | null
+          owner?: Database["public"]["Enums"]["plan_owner"]
           protein_g?: number | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["plan_status"]
@@ -1128,6 +1131,7 @@ export type Database = {
           description: string | null
           end_date: string | null
           id: string
+          owner: Database["public"]["Enums"]["plan_owner"]
           start_date: string | null
           status: Database["public"]["Enums"]["plan_status"]
           title: string
@@ -1141,6 +1145,7 @@ export type Database = {
           description?: string | null
           end_date?: string | null
           id?: string
+          owner?: Database["public"]["Enums"]["plan_owner"]
           start_date?: string | null
           status?: Database["public"]["Enums"]["plan_status"]
           title: string
@@ -1153,6 +1158,7 @@ export type Database = {
           description?: string | null
           end_date?: string | null
           id?: string
+          owner?: Database["public"]["Enums"]["plan_owner"]
           start_date?: string | null
           status?: Database["public"]["Enums"]["plan_status"]
           title?: string
@@ -1231,6 +1237,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      archive_former_plan: {
+        Args: {
+          p_plan_id: string
+          p_type: Database["public"]["Enums"]["assignment_type"]
+        }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1328,6 +1341,9 @@ export type Database = {
         | "pre_workout"
         | "post_workout"
         | "other"
+      plan_owner:
+        | "professional"
+        | "athlete"
       plan_status:
         | "draft"
         | "active"
@@ -1514,6 +1530,10 @@ export const Constants = {
         "pre_workout",
         "post_workout",
         "other",
+      ],
+      plan_owner: [
+        "professional",
+        "athlete",
       ],
       plan_status: [
         "draft",

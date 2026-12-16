@@ -3,6 +3,7 @@ import type { Enums, Json } from "@/integrations/supabase/types";
 import { unwrap } from "@/lib/query";
 
 export type PlanStatus = Enums<"plan_status">;
+export type PlanOwner = Enums<"plan_owner">;
 export type MealType = Enums<"meal_type">;
 export type PlanTable = "workout_plans" | "nutrition_plans";
 
@@ -27,6 +28,10 @@ export const DAY_LABELS = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Ven
 
 export const plansKey = (table: PlanTable, athleteId?: string) => [table, athleteId];
 
+/** Attivi in cima; per il resto resta l'ordine di arrivo (ultima modifica). */
+export const activeFirst = <T extends { status: PlanStatus }>(plans: T[]): T[] =>
+  [...plans].sort((a, b) => Number(b.status === "active") - Number(a.status === "active"));
+
 const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
 
 export async function fetchWorkoutPlans(athleteId: string) {
@@ -34,7 +39,7 @@ export async function fetchWorkoutPlans(athleteId: string) {
     await supabase
       .from("workout_plans")
       .select(
-        "id, title, description, status, start_date, end_date, blocks:workout_blocks(id, position, title, notes, exercises:workout_exercises(id, position, exercise_name, sets, reps, load_kg, rest_seconds, rpe, notes))",
+        "id, title, description, status, owner, start_date, end_date, blocks:workout_blocks(id, position, title, notes, exercises:workout_exercises(id, position, exercise_name, sets, reps, load_kg, rest_seconds, rpe, notes))",
       )
       .eq("athlete_id", athleteId)
       .order("updated_at", { ascending: false }),
@@ -54,7 +59,7 @@ export async function fetchNutritionPlans(athleteId: string) {
     await supabase
       .from("nutrition_plans")
       .select(
-        "id, title, description, status, start_date, end_date, kcal_target, protein_g, carbs_g, fat_g, meals:nutrition_meals(id, position, day_of_week, meal_type, name, description, notes, kcal, protein_g, carbs_g, fat_g)",
+        "id, title, description, status, owner, start_date, end_date, kcal_target, protein_g, carbs_g, fat_g, meals:nutrition_meals(id, position, day_of_week, meal_type, name, description, notes, kcal, protein_g, carbs_g, fat_g)",
       )
       .eq("athlete_id", athleteId)
       .order("updated_at", { ascending: false }),
@@ -78,6 +83,12 @@ const requireRow = (rows: unknown[]) => {
 
 export async function setPlanStatus(table: PlanTable, id: string, status: PlanStatus) {
   requireRow(unwrap(await supabase.from(table).update({ status }).eq("id", id).select("id")));
+}
+
+/** L'atleta archivia un piano lasciato attivo da un professionista che non lo segue più. */
+export async function archiveFormerPlan(table: PlanTable, id: string) {
+  const p_type = table === "workout_plans" ? "coaching" : "nutrition";
+  unwrap(await supabase.rpc("archive_former_plan", { p_type, p_plan_id: id }));
 }
 
 export async function deleteDraft(table: PlanTable, id: string) {

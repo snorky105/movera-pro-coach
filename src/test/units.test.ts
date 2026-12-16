@@ -78,7 +78,7 @@ describe("segnalazioni", () => {
     athlete_id: "a", checkin_date, weight_kg: null, sleep_hours: 8, energy_level: 7, soreness_level: 2, ...over,
   });
   const plan = (over = {}) => ({
-    id: "p", athlete_id: "a", title: "Forza", status: "active" as const, start_date: null, end_date: null, ...over,
+    id: "p", athlete_id: "a", title: "Forza", status: "active" as const, owner: "professional" as const, start_date: null, end_date: null, ...over,
   });
   const run = (c: ReturnType<typeof ci>[], p: ReturnType<typeof plan>[]) =>
     buildAlerts([{ id: "a", name: "Alice" }], c, p, today, "piano").map((x) => x.message);

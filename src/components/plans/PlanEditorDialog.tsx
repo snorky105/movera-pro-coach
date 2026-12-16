@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import type { Json } from "@/integrations/supabase/types";
 import { plansKey, type PlanStatus, type PlanTable } from "@/lib/plans";
@@ -27,6 +28,7 @@ type Props = {
 /** Cornice comune agli editor di schede e piani alimentari. */
 export function PlanEditorDialog({ title, table, athleteId, status, build, save, onClose, children }: Props) {
   const queryClient = useQueryClient();
+  const own = useAuth().user?.id === athleteId;
   const mutation = useMutation({
     mutationFn: (plan: Json) => save(athleteId, plan),
     onSuccess: () => {
@@ -56,9 +58,11 @@ export function PlanEditorDialog({ title, table, athleteId, status, build, save,
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            {status === "active"
-              ? "Il piano è attivo: l'atleta vedrà subito le modifiche."
-              : "L'atleta vedrà il piano solo quando lo attiverai."}
+            {own
+              ? "Le bozze le vedi solo tu. I professionisti attivi del tuo team vedono i piani che attivi."
+              : status === "active"
+                ? "Il piano è attivo: l'atleta vedrà subito le modifiche."
+                : "L'atleta vedrà il piano solo quando lo attiverai."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-6 py-2">{children}</div>
