@@ -21,7 +21,7 @@ const modules = [
   {
     icon: Dumbbell,
     title: "Schede allenamento",
-    desc: "Costruisci programmi a blocchi con libreria esercizi, serie, carichi, RPE e recuperi. L'atleta registra ciò che fa.",
+    desc: "Serie e carichi per la forza; distanza, tempo e ritmo per corsa, nuoto e bici. Salva i tuoi modelli e assegnali a più atleti insieme.",
   },
   {
     icon: Apple,

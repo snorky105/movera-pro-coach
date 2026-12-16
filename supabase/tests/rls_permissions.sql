@@ -661,6 +661,47 @@ select pg_temp.ok(pg_temp.try('a0000000-0000-0000-0000-0000000000bb', 'select de
                                     and not exists (select 1 from workout_plans where title='Nascosta')$q$), 'l''atleta cancella account e dati');
 select pg_temp.ok(pg_temp.try(:adm, 'select delete_my_account()') like 'ERR:%unico amministratore%', 'l''unico admin non può cancellarsi');
 
+-- ---------------- 19. resistenza e modelli di scheda (fase 7) ---------------
+select pg_temp.as_backend();
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a0000000-0000-0000-0000-0000000000cc', 'noa@x', '{"role":"atleta","full_name":"Noa"}'),
+  ('c0000000-0000-0000-0000-0000000000cc', 'ugo@x', '{"role":"coach","full_name":"Ugo"}'),
+  ('c0000000-0000-0000-0000-0000000000dd', 'pia@x', '{"role":"coach","full_name":"Pia"}');
+insert into athlete_assignments(athlete_id,professional_id,assignment_type,status) values
+  ('a0000000-0000-0000-0000-0000000000cc','c0000000-0000-0000-0000-0000000000cc','coaching','active');
+select pg_temp.ok(pg_temp.chk($q$select default_kind = 'run' from sports where id='running'$q$)
+              and pg_temp.chk($q$select default_kind = 'load' from sports where id='powerlifting'$q$), 'ogni sport propone il suo tipo di esercizio');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000000cc', $q$select save_workout_plan('a0000000-0000-0000-0000-0000000000cc',
+  '{"title":"Ripetute","blocks":[{"title":"A","exercises":[{"exercise_name":"400","kind":"run","sets":6,"distance_m":400,"pace_s_km":270},{"exercise_name":"Squat","sets":3,"load_kg":80}]}]}')$q$) like 'OK:%'
+              and pg_temp.chk($q$select kind='run' and distance_m=400 and pace_s_km=270 from workout_exercises where exercise_name='400'$q$)
+              and pg_temp.chk($q$select kind='load' and distance_m is null from workout_exercises where exercise_name='Squat' and athlete_id='a0000000-0000-0000-0000-0000000000cc'$q$), 'scheda con distanza e ritmo');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000000cc', $q$select save_workout_plan(p.athlete_id, jsonb_build_object('id',p.id,'title',p.title,'blocks',
+    jsonb_build_array(jsonb_build_object('id',b.id,'title','A','exercises',jsonb_build_array(jsonb_build_object('id',e.id,'exercise_name','400','sets',5))))))
+  from workout_plans p join workout_blocks b on b.plan_id=p.id join workout_exercises e on e.block_id=b.id where e.exercise_name='400'$q$) like 'OK:%'
+              and pg_temp.chk($q$select sets=5 and kind='run' and distance_m=400 and pace_s_km=270 from workout_exercises where exercise_name='400'$q$), 'un''app non aggiornata non azzera distanza e ritmo');
+select pg_temp.as_backend();
+update workout_plans set status='active' where title='Ripetute';
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000000cc', $q$insert into workout_set_logs(athlete_id,workout_exercise_id,exercise_name,set_number,distance_m,duration_s) select athlete_id,id,exercise_name,1,400,108 from workout_exercises where exercise_name='400'$q$) = 1
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000000cc', $q$insert into workout_set_logs(athlete_id,exercise_name,set_number) values ('a0000000-0000-0000-0000-0000000000cc','vuota',1)$q$)
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000cc', $q$select 1 from workout_set_logs where duration_s=108$q$) = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000dd', $q$select 1 from workout_set_logs where duration_s=108$q$) = 0, 'l''atleta registra distanza e tempo, li vede solo il suo coach');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000000cc', $q$insert into workout_templates(title,sport,blocks) values ('Base','running','[{"title":"A","exercises":[]}]')$q$) = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000cc', $q$update workout_templates set title='Base 10 km'$q$) = 1
+              and pg_temp.chk($q$select created_by='c0000000-0000-0000-0000-0000000000cc' from workout_templates where title='Base 10 km'$q$), 'il coach crea e modifica i suoi modelli');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000000dd', 'select 1 from workout_templates') = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000dd', $q$update workout_templates set title='x'$q$) = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000dd', 'delete from workout_templates') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000000cc', 'select 1 from workout_templates') = 0
+              and pg_temp.rows(null, 'select 1 from workout_templates') = 0
+              and not has_table_privilege('anon', 'public.workout_templates', 'select'), 'i modelli sono privati');
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000000cc', $q$insert into workout_templates(title) values ('x')$q$)
+              and pg_temp.denied(:lara, $q$insert into workout_templates(title) values ('x')$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000000dd', $q$insert into workout_templates(title,created_by) values ('x','c0000000-0000-0000-0000-0000000000cc')$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000000cc', $q$insert into workout_templates(title,blocks) values ('x','{}')$q$), 'modelli creati solo da coach, a proprio nome e ben formati');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000000cc', $q$select 1 where jsonb_array_length(export_my_data()->'workout_templates') = 1$q$) = 1, 'i modelli sono nella copia dei dati');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000000cc', 'select delete_my_account()') like 'OK:%'
+              and pg_temp.chk($q$select not exists (select 1 from workout_templates)$q$), 'i modelli si cancellano con l''account');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

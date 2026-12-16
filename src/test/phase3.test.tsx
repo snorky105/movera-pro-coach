@@ -41,6 +41,7 @@ vi.mock("@/integrations/supabase/client", () => {
       },
       rpc: async (name: string, args: unknown) => {
         db.calls.push({ table: name, op: "rpc", args: [args], filters: [] });
+        if ((args as { _athlete_id?: string })?._athlete_id === "rotto") return { data: null, error: new Error("no") };
         return { data: db.rpc[name] ?? "id", error: null };
       },
       storage: {
@@ -113,7 +114,8 @@ const workout = (status: string) => ({
   blocks: [{
     id: "b1", position: 0, title: "Giorno A", notes: null,
     exercises: [{
-      id: "e1", position: 0, exercise_name: "Squat", sets: 2, reps: "5", load_kg: 100,
+      id: "e1", position: 0, exercise_name: "Squat", kind: "load", sets: 2, reps: "5", load_kg: 100,
+      distance_m: null, duration_s: null, pace_s_km: null,
       rest_seconds: 120, rpe: 8, notes: null,
     }],
   }],
@@ -326,7 +328,7 @@ describe("atleta: schede e piano", () => {
     await waitFor(() => expect(writes("upsert", "workout_set_logs")).toHaveLength(1));
     expect(writes("upsert")[0].args[0]).toEqual([{
       athlete_id: "me", workout_exercise_id: "e1", exercise_name: "Squat", log_date: today,
-      set_number: 1, reps: 5, load_kg: 102.5,
+      set_number: 1, reps: 5, load_kg: 102.5, distance_m: null, duration_s: null,
     }]);
   });
   it("piani alimentari in sola lettura, anche senza nutrizionista", async () => {
@@ -758,5 +760,99 @@ describe("fase 6: account, ricerca, elenco atleti", () => {
     await openTab(/Vecchio elenco \(1\)/);
     fireEvent.click(await screen.findByRole("button", { name: "Invita Vecchio" }));
     expect(await screen.findByLabelText("Email dell'atleta")).toHaveValue("v@x.it");
+  });
+});
+
+describe("fase 7: modelli e allenamenti per sport", () => {
+  const sports = [{ id: "running", name: "Running", default_kind: "run" }];
+  const plain = { sets: null, reps: null, load_kg: null, duration_s: null, rest_seconds: null, rpe: null, notes: null };
+  const repeats = { ...plain, exercise_name: "Ripetute", kind: "run", sets: 2, distance_m: 400, pace_s_km: 270 };
+  const template = {
+    id: "t1", title: "Base 10 km", description: null, sport: "running",
+    blocks: [{ title: "Martedì", notes: null, exercises: [repeats] }],
+  };
+
+  it("crea un modello di corsa: lo sport propone distanza e ritmo", async () => {
+    open("/app/coach/modelli", ["coach"], { sports });
+    fireEvent.click(await screen.findByRole("button", { name: "Nuovo modello" }));
+    expect(screen.queryByLabelText("Inizio")).toBeNull();
+    type("Titolo", "10 km");
+    fireEvent.keyDown(screen.getByLabelText("Sport (facoltativo)"), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: "Running" }));
+    click("Esercizio");
+    type("Esercizio 1", "Lento");
+    expect(screen.queryByLabelText("Carico (kg)")).toBeNull();
+    type("Distanza (km)", "10");
+    fireEvent.blur(screen.getByLabelText("Distanza (km)"));
+    expect(screen.getByLabelText("Distanza (km)")).toHaveValue("10 km");
+    type("Ritmo (min/km)", "5:30");
+    click("Salva");
+    await waitFor(() => expect(writes("insert", "workout_templates")).toHaveLength(1));
+    const saved = writes("insert")[0].args[0] as { blocks: { id?: string; exercises: object[] }[] };
+    expect(saved).toMatchObject({
+      title: "10 km", sport: "running",
+      blocks: [{ exercises: [{ exercise_name: "Lento", kind: "run", sets: 1, distance_m: 10000, pace_s_km: 330 }] }],
+    });
+    expect(JSON.stringify(saved)).not.toMatch(/"id"|start_date/);
+  });
+
+  it("assegna a più atleti; se uno fallisce si riprova solo con quello", async () => {
+    open("/app/coach/modelli", ["coach"], {
+      sports, workout_templates: [template], workout_plans: [{ id: "id" }],
+      athlete_assignments: [linked("coaching"), { ...linked("coaching"), id: "x", athlete_id: "rotto", athlete: { full_name: "Bruno" } }],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Assegna" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Alice" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Bruno" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Attiva subito/ }));
+    type("Inizio", "2027-01-01");
+    click("Assegna (2)");
+    await screen.findByText(/Non assegnata a: Bruno/);
+    const saves = writes("rpc", "save_workout_plan");
+    expect(saves.map((c) => (c.args[0] as { _athlete_id: string })._athlete_id)).toEqual(["ath", "rotto"]);
+    expect(saves[0].args[0]).toMatchObject({
+      _plan: { title: "Base 10 km", sport: "running", start_date: "2027-01-01", blocks: [{ exercises: [{ distance_m: 400 }] }] },
+    });
+    expect(writes("update", "workout_plans")).toHaveLength(1);
+    screen.getByRole("button", { name: "Assegna (1)" });
+    expect(screen.getByRole("checkbox", { name: "Alice" })).not.toBeChecked();
+  });
+
+  it("il coach parte da un modello o ne salva uno dalla scheda, senza gli id", async () => {
+    open("/app/coach/schede?atleta=ath", ["coach"], {
+      sports, athlete_assignments: [linked("coaching")], workout_plans: [workout("draft")], workout_templates: [template],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Salva come modello" }));
+    await waitFor(() => expect(writes("insert", "workout_templates")).toHaveLength(1));
+    const values = writes("insert")[0].args[0] as object;
+    expect(Object.keys(values).sort()).toEqual(["blocks", "description", "sport", "title"]);
+    expect(JSON.stringify(values)).not.toContain('"id"');
+
+    click("Da modello");
+    fireEvent.click(await screen.findByRole("button", { name: /Base 10 km/ }));
+    await screen.findByText("Nuova scheda da modello");
+    click("Salva");
+    await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
+    expect(writes("rpc")[0].args[0]).toMatchObject({
+      _athlete_id: "ath", _plan: { id: null, title: "Base 10 km", blocks: [{ id: null, exercises: [{ id: null, pace_s_km: 270 }] }] },
+    });
+  });
+
+  it("l'atleta registra distanza e tempo e vede il ritmo; non ha i modelli", async () => {
+    const run = workout("active");
+    open("/app/atleta/schede", ["atleta"], {
+      workout_plans: [{ ...run, athlete_id: "me", blocks: [{ ...run.blocks[0], exercises: [{ ...repeats, id: "e1", position: 0 }] }] }],
+    });
+    await screen.findByText("2 x 400 m, ritmo 4:30/km");
+    expect(screen.queryByLabelText("Serie 1, ripetizioni")).toBeNull();
+    expect(screen.queryByRole("button", { name: /modello/i })).toBeNull();
+    type("Serie 1, tempo in minuti e secondi", "1:44"); // la distanza è quella prevista
+    screen.getByText("4:20/km");
+    type("Serie 2, distanza", "300");
+    fireEvent.blur(screen.getByLabelText("Serie 2, distanza"));
+    expect(screen.getByLabelText("Serie 2, distanza")).toHaveValue("300 m");
+    click("Salva serie");
+    await waitFor(() => expect(writes("upsert", "workout_set_logs")).toHaveLength(1));
+    expect(writes("upsert")[0].args[0]).toMatchObject([{ set_number: 1, reps: null, load_kg: null, distance_m: 400, duration_s: 104 }, { distance_m: 300, duration_s: null }]);
   });
 });

@@ -4,11 +4,13 @@ import { mergeDays } from "@/lib/linkedExport";
 import { extendSponsorship, filterDirectory, filterOptions, parseSpecialties } from "@/lib/directory";
 import { monthGrid, shiftMonth } from "@/lib/calendar";
 import { addDays } from "@/lib/dates";
+import { describePace, formatDistance, formatDuration, formatPace, paceToInput, parseDistance, parseDuration, parsePace } from "@/lib/effort";
 import { parseNumber, rangeError } from "@/lib/numbers";
 import { photoError } from "@/lib/photos";
 import { fetchAll } from "@/lib/query";
-import { lastSession } from "@/lib/setLogs";
+import { describeSets, lastSession } from "@/lib/setLogs";
 import { weeklyChange, weightSeries } from "@/lib/weight";
+import { buildBlocks, newBlock, newExercise, toForm, type BlockData, type ExerciseForm } from "@/lib/workoutForm";
 
 const w = (checkin_date: string, weight_kg: number | null) => ({ checkin_date, weight_kg });
 
@@ -49,7 +51,7 @@ describe("numeri e file", () => {
   });
   it("trova l'ultima sessione prima di oggi", () => {
     const log = (log_date: string, set_number: number) => ({
-      workout_exercise_id: "e", log_date, set_number, reps: 8, load_kg: 80,
+      workout_exercise_id: "e", log_date, set_number, reps: 8, load_kg: 80, distance_m: null, duration_s: null,
     });
     const logs = [log("2026-12-16", 1), log("2026-12-10", 2), log("2026-12-10", 1), log("2026-12-01", 1)];
     expect(lastSession(logs, "e", "2026-12-16").map((l) => [l.log_date, l.set_number])).toEqual([
@@ -149,5 +151,58 @@ describe("report degli atleti collegati", () => {
     expect(days[0]).toMatchObject({ athlete_id: "a", log_date: "2026-12-01", trained: true, volume_kg: null, weight_kg: null });
     expect(days[1]).toMatchObject({ athlete_id: "a", trained: true, volume_kg: 900, weight_kg: 70, steps: 5000 });
     expect(days[2]).toMatchObject({ athlete_id: "b", volume_kg: 10, steps: null });
+  });
+});
+
+describe("distanza, durata e ritmo", () => {
+  it("durata: minuti, min:sec, ore; rifiuta il resto", () => {
+    expect(["", "45", "1:30", "90:00", "1:02:05"].map(parseDuration)).toEqual([null, 2700, 90, 5400, 3725]);
+    for (const v of ["1:5", "1:75", "abc", "-3", "1,5"]) expect(parseDuration(v)).toBeNaN();
+    expect([90, 3725, 5400].map(formatDuration)).toEqual(["1:30", "1:02:05", "1:30:00"]);
+  });
+  it("distanza: senza unità vale quella dello sport", () => {
+    expect(parseDistance("10", "run")).toBe(10000);
+    expect(parseDistance("10", "swim")).toBe(10);
+    expect(parseDistance("400 m", "run")).toBe(400);
+    expect(parseDistance("42,195KM", "run")).toBe(42195);
+    expect(parseDistance("dieci", "run")).toBeNaN();
+  });
+  it("ciò che si mostra nel campo si rilegge uguale", () => {
+    for (const kind of ["run", "bike", "swim", "time"] as const)
+      for (const m of [1, 400, 999, 1000, 1500, 42195, 180000]) expect(parseDistance(formatDistance(m, kind), kind)).toBe(m);
+    for (const s of [1, 59, 60, 3599, 3600, 36000]) expect(parseDuration(formatDuration(s))).toBe(s);
+    for (const [v, kind] of [["4:30", "run"], ["1:45", "swim"], ["32,5", "bike"], ["27,3", "bike"]] as const)
+      expect(paceToInput(parsePace(v, kind), kind)).toBe(v);
+  });
+  it("ritmo nell'unità dello sport", () => {
+    expect(formatPace(270, "run")).toBe("4:30/km");
+    expect(formatPace(1050, "swim")).toBe("1:45/100 m");
+    expect(formatPace(120, "bike")).toBe("30 km/h");
+    expect(describePace(5000, 1500, "run")).toBe("5:00/km");
+    expect(describePace(5000, null, "run")).toBeNull();
+    expect(describePace(5000, 1500, "time")).toBeNull();
+    const set = { workout_exercise_id: "e", log_date: "2026-12-01", set_number: 1, reps: null, load_kg: null, distance_m: 5000, duration_s: 1500 };
+    expect(describeSets([set], "run")).toBe("5 km in 25:00 (5:00/km)");
+    expect(describeSets([{ ...set, distance_m: null, duration_s: null, reps: 5, load_kg: 100 }])).toBe("5 rip. x 100 kg");
+  });
+});
+
+describe("editor della scheda", () => {
+  const build = (e: Partial<ExerciseForm>) =>
+    buildBlocks([{ ...newBlock(1), exercises: [{ ...newExercise("run", "Corsa"), ...e }] }]);
+  it("salva solo i campi del tipo scelto", () => {
+    const { blocks } = build({ distance: "400 m", pace: "4:30", load: "80", reps: "8", sets: "6" });
+    expect(blocks).toMatchObject([{ exercises: [{ kind: "run", sets: 6, distance_m: 400, pace_s_km: 270, load_kg: null, reps: null }] }]);
+  });
+  it("segnala i valori non validi", () => {
+    expect(build({ distance: "boh" }).error).toMatch(/distanza/);
+    expect(build({ duration: "1:99" }).error).toMatch(/durata/);
+    expect(build({ pace: "veloce" }).error).toMatch(/Ritmo/);
+    expect(build({ kind: "bike", pace: "0" }).error).toMatch(/Velocità/);
+    expect(build({ sets: "0" }).error).toMatch(/ripetute/);
+  });
+  it("riaprire e salvare senza modifiche non cambia nulla", () => {
+    const { blocks } = build({ distance: "1,5 km", duration: "6:45", pace: "4:30", rest: "90", rpe: "7,5", notes: "n" });
+    expect(buildBlocks(toForm(blocks as unknown as BlockData[])).blocks).toEqual(blocks);
   });
 });

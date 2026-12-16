@@ -8,44 +8,40 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
-import type { Json } from "@/integrations/supabase/types";
-import { plansKey, type PlanStatus, type PlanTable } from "@/lib/plans";
 
-type Props = {
+type Props<T> = {
   title: string;
-  table: PlanTable;
-  athleteId: string;
-  status?: PlanStatus;
-  /** Valida e restituisce il piano da salvare, oppure il messaggio d'errore. */
-  build: () => { error?: string; plan?: Json };
-  save: (athleteId: string, plan: Json) => Promise<unknown>;
+  description: string;
+  /** Elenco da ricaricare dopo il salvataggio. */
+  queryKey: unknown[];
+  /** Valida e restituisce i valori da salvare, oppure il messaggio d'errore. */
+  build: () => { error?: string; value?: T };
+  save: (value: T) => Promise<unknown>;
   onClose: () => void;
   children: React.ReactNode;
 };
 
-/** Cornice comune agli editor di schede e piani alimentari. */
-export function PlanEditorDialog({ title, table, athleteId, status, build, save, onClose, children }: Props) {
+/** Cornice comune agli editor di schede, modelli e piani alimentari. */
+export function PlanEditorDialog<T>({ title, description, queryKey, build, save, onClose, children }: Props<T>) {
   const queryClient = useQueryClient();
-  const own = useAuth().user?.id === athleteId;
   const mutation = useMutation({
-    mutationFn: (plan: Json) => save(athleteId, plan),
+    mutationFn: save,
     onSuccess: () => {
       toast({ title: "Salvato" });
-      queryClient.invalidateQueries({ queryKey: plansKey(table, athleteId) });
+      queryClient.invalidateQueries({ queryKey });
       onClose();
     },
     onError: (e) => toast({ title: "Salvataggio non riuscito", description: e.message, variant: "destructive" }),
   });
 
   const submit = () => {
-    const { error, plan } = build();
+    const { error, value } = build();
     if (error) {
       toast({ title: "Controlla i dati", description: error, variant: "destructive" });
       return;
     }
-    mutation.mutate(plan);
+    mutation.mutate(value);
   };
 
   return (
@@ -57,13 +53,7 @@ export function PlanEditorDialog({ title, table, athleteId, status, build, save,
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            {own
-              ? "Le bozze le vedi solo tu. I professionisti attivi del tuo team vedono i piani che attivi."
-              : status === "active"
-                ? "Il piano è attivo: l'atleta vedrà subito le modifiche."
-                : "L'atleta vedrà il piano solo quando lo attiverai."}
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="space-y-6 py-2">{children}</div>
         <DialogFooter>

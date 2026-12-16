@@ -9,7 +9,7 @@ export default function AthleteWorkouts() {
       <PageHeader
         eyebrow="Allenamento"
         title="Le mie schede"
-        description="Crea le tue schede o segui quelle del coach, e registra carichi e ripetizioni di oggi."
+        description="Crea le tue schede o segui quelle del coach, e registra l'allenamento di oggi."
       />
       {user && <WorkoutPlans athleteId={user.id} />}
     </div>
