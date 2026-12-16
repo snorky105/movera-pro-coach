@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildAlerts } from "@/lib/alerts";
+import { mergeDays } from "@/lib/linkedExport";
 import { extendSponsorship, filterDirectory, filterOptions, parseSpecialties } from "@/lib/directory";
 import { monthGrid, shiftMonth } from "@/lib/calendar";
 import { addDays } from "@/lib/dates";
@@ -134,5 +135,19 @@ describe("vetrina", () => {
     expect(extendSponsorship({ is_sponsored: true, sponsored_until: "2026-12-20T10:00:00Z" }, now)).toBe("2027-01-19T10:00:00.000Z");
     expect(extendSponsorship({ is_sponsored: true, sponsored_until: "2026-12-01T10:00:00Z" }, now)).toBe("2027-01-15T10:00:00.000Z");
     expect(extendSponsorship({ is_sponsored: false, sponsored_until: null }, now)).toBe("2027-01-15T10:00:00.000Z");
+  });
+});
+
+describe("report degli atleti collegati", () => {
+  it("unisce check-in e serie dello stesso giorno, senza inventare il volume a corpo libero", () => {
+    const set = (athlete_id: string, log_date: string, reps: number | null, load_kg: number | null) => ({ athlete_id, log_date, reps, load_kg });
+    const days = mergeDays(
+      [{ athlete_id: "a", checkin_date: "2026-12-02", weight_kg: 70, sleep_hours: 8, steps: 5000 }],
+      [set("a", "2026-12-02", 5, 100), set("a", "2026-12-02", 5, 80), set("a", "2026-12-01", 10, null), set("b", "2026-12-02", 1, 10)],
+    );
+    expect(days).toHaveLength(3);
+    expect(days[0]).toMatchObject({ athlete_id: "a", log_date: "2026-12-01", trained: true, volume_kg: null, weight_kg: null });
+    expect(days[1]).toMatchObject({ athlete_id: "a", trained: true, volume_kg: 900, weight_kg: 70, steps: 5000 });
+    expect(days[2]).toMatchObject({ athlete_id: "b", volume_kg: 10, steps: null });
   });
 });

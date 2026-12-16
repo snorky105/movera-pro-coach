@@ -59,7 +59,8 @@ export default function Privacy() {
         <h2 className="font-display text-2xl font-semibold">6. Diritti dell'interessato</h2>
         <p className="text-muted-foreground leading-relaxed">
           In qualsiasi momento puoi esercitare i diritti previsti dagli artt. 15-22 GDPR:
-          accesso, rettifica, cancellazione, limitazione, portabilità e opposizione.
+          accesso, rettifica, cancellazione, limitazione, portabilità e opposizione. Dalla pagina "Il mio account" puoi correggere i tuoi dati,
+          scaricarne una copia ed eliminare l'account.
         </p>
       </section>
 

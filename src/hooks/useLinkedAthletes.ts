@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { AssignmentType } from "@/lib/assignments";
 import { fetchAll } from "@/lib/query";
 
-export type LinkedAthlete = { id: string; name: string };
+export type LinkedAthlete = { id: string; name: string; email: string | null };
 
 /**
  * Atleti con assegnamento attivo per il ruolo in uso. Il filtro sul tipo serve: chi è
@@ -28,7 +28,7 @@ export function useLinkedAthletes() {
       );
       const athletes: LinkedAthlete[] = rows
         .filter((r) => r.status === "active")
-        .map((r) => ({ id: r.athlete_id, name: r.athlete?.full_name || r.invited_email || "Atleta" }))
+        .map((r) => ({ id: r.athlete_id, name: r.athlete?.full_name || r.invited_email || "Atleta", email: r.invited_email }))
         .sort((a, b) => a.name.localeCompare(b.name, "it"));
       const waiting = rows.filter((r) => r.status === "pending");
       const requests = waiting.filter((r) => r.initiated_by === "athlete").length;
