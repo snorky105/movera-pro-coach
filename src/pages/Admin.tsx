@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Navigate } from "react-router-dom";
 import { Users, Shield, Dumbbell, Activity, Search, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth, type AppRole } from "@/hooks/useAuth";
+import { useAuth } from "@/hooks/useAuth";
+import { ROLE_LABELS, type AppRole } from "@/lib/roles";
 import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/StatCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,16 +55,8 @@ type LogRow = {
 
 const ROLE_OPTIONS: AppRole[] = ["admin", "coach", "atleta", "nutrizionista", "user"];
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: "Admin",
-  coach: "Coach",
-  atleta: "Atleta",
-  nutrizionista: "Nutrizionista",
-  user: "Utente",
-};
-
 export default function Admin() {
-  const { isAdmin, role, loading: authLoading, user } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
@@ -96,8 +88,8 @@ export default function Admin() {
   };
 
   useEffect(() => {
-    if (isAdmin) load();
-  }, [isAdmin]);
+    load();
+  }, []);
 
   const nameOf = (id: string) =>
     profiles.find((p) => p.id === id)?.full_name || id.slice(0, 8);
@@ -138,17 +130,6 @@ export default function Admin() {
     toast({ title: "Ruolo aggiornato", description: `${nameOf(userId)} → ${ROLE_LABELS[newRole]}` });
     load();
   };
-
-  if (authLoading || (user && role === null)) {
-    return (
-      <div className="p-6 md:p-10 max-w-[1600px] mx-auto space-y-6">
-        <Skeleton className="h-12 w-72" />
-        <Skeleton className="h-[320px]" />
-      </div>
-    );
-  }
-
-  if (!isAdmin) return <Navigate to="/app" replace />;
 
   const totalVolume = logs.reduce((s, l) => s + (l.volume_kg ?? 0), 0);
 

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -8,10 +8,11 @@ import LegalLayout from "./components/LegalLayout";
 import CookieBanner from "./components/CookieBanner";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./hooks/useAuth";
+import type { AreaRole } from "./lib/roles";
 import Landing from "./pages/Landing";
 import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
-import Dashboard from "./pages/Dashboard";
+import Dashboard, { RoleHomeRedirect } from "./pages/Dashboard";
 import Atleti from "./pages/Atleti";
 import Schede from "./pages/Schede";
 import Nutrizione from "./pages/Nutrizione";
@@ -25,6 +26,12 @@ import Contatti from "./pages/Contatti";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
+
+const roleArea = (role: AreaRole) => (
+  <ProtectedRoute role={role}>
+    <Outlet />
+  </ProtectedRoute>
+);
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -45,13 +52,36 @@ const App = () => (
                 </ProtectedRoute>
               }
             >
-              <Route index element={<Dashboard />} />
-              <Route path="atleti" element={<Atleti />} />
-              <Route path="schede" element={<Schede />} />
-              <Route path="nutrizione" element={<Nutrizione />} />
-              <Route path="progressi" element={<Progressi />} />
-              <Route path="calendario" element={<Calendario />} />
-              <Route path="admin" element={<Admin />} />
+              <Route index element={<RoleHomeRedirect />} />
+              <Route path="coach" element={roleArea("coach")}>
+                <Route index element={<Dashboard />} />
+                <Route path="atleti" element={<Atleti />} />
+                <Route path="schede" element={<Schede />} />
+                <Route path="nutrizione" element={<Nutrizione />} />
+                <Route path="progressi" element={<Progressi />} />
+                <Route path="calendario" element={<Calendario />} />
+              </Route>
+              <Route path="nutrizione" element={roleArea("nutrizionista")}>
+                <Route index element={<Dashboard />} />
+                <Route path="atleti" element={<Atleti />} />
+                <Route path="piani" element={<Nutrizione />} />
+                <Route path="progressi" element={<Progressi />} />
+                <Route path="calendario" element={<Calendario />} />
+              </Route>
+              <Route path="atleta" element={roleArea("atleta")}>
+                <Route index element={<Dashboard />} />
+                <Route path="nutrizione" element={<Nutrizione />} />
+                <Route path="progressi" element={<Progressi />} />
+                <Route path="calendario" element={<Calendario />} />
+              </Route>
+              <Route path="admin" element={roleArea("admin")}>
+                <Route index element={<Admin />} />
+              </Route>
+              {/* Vecchi URL senza ruolo */}
+              <Route path="atleti" element={<RoleHomeRedirect page="atleti" />} />
+              <Route path="schede" element={<RoleHomeRedirect page="schede" />} />
+              <Route path="progressi" element={<RoleHomeRedirect page="progressi" />} />
+              <Route path="calendario" element={<RoleHomeRedirect page="calendario" />} />
             </Route>
             <Route element={<LegalLayout />}>
               <Route path="/privacy" element={<Privacy />} />

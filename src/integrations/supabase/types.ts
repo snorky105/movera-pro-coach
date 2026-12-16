@@ -14,6 +14,103 @@ export type Database = {
   }
   public: {
     Tables: {
+      assignment_invitations: {
+        Row: {
+          assignment_type: Database["public"]["Enums"]["assignment_type"]
+          created_at: string
+          created_by: string | null
+          email: string
+          expires_at: string
+          id: string
+          professional_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_type: Database["public"]["Enums"]["assignment_type"]
+          created_at?: string
+          created_by?: string | null
+          email: string
+          expires_at?: string
+          id?: string
+          professional_id: string
+          updated_at?: string
+        }
+        Update: {
+          assignment_type?: Database["public"]["Enums"]["assignment_type"]
+          created_at?: string
+          created_by?: string | null
+          email?: string
+          expires_at?: string
+          id?: string
+          professional_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignment_invitations_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      athlete_assignments: {
+        Row: {
+          assignment_type: Database["public"]["Enums"]["assignment_type"]
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          ended_at: string | null
+          id: string
+          professional_id: string
+          started_at: string
+          status: Database["public"]["Enums"]["assignment_status"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_type: Database["public"]["Enums"]["assignment_type"]
+          athlete_id: string
+          created_at?: string
+          created_by?: string | null
+          ended_at?: string | null
+          id?: string
+          professional_id: string
+          started_at?: string
+          status?: Database["public"]["Enums"]["assignment_status"]
+          updated_at?: string
+        }
+        Update: {
+          assignment_type?: Database["public"]["Enums"]["assignment_type"]
+          athlete_id?: string
+          created_at?: string
+          created_by?: string | null
+          ended_at?: string | null
+          id?: string
+          professional_id?: string
+          started_at?: string
+          status?: Database["public"]["Enums"]["assignment_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "athlete_assignments_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "athlete_assignments_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       athlete_daily_logs: {
         Row: {
           athlete_id: string
@@ -108,6 +205,195 @@ export type Database = {
         }
         Relationships: []
       }
+      body_measurements: {
+        Row: {
+          arm_cm: number | null
+          athlete_id: string
+          body_fat_pct: number | null
+          chest_cm: number | null
+          created_at: string
+          created_by: string | null
+          hips_cm: number | null
+          id: string
+          measured_at: string
+          muscle_mass_kg: number | null
+          notes: string | null
+          shared: boolean
+          thigh_cm: number | null
+          updated_at: string
+          waist_cm: number | null
+          weight_kg: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          arm_cm?: number | null
+          athlete_id: string
+          body_fat_pct?: number | null
+          chest_cm?: number | null
+          created_at?: string
+          created_by?: string | null
+          hips_cm?: number | null
+          id?: string
+          measured_at?: string
+          muscle_mass_kg?: number | null
+          notes?: string | null
+          shared?: boolean
+          thigh_cm?: number | null
+          updated_at?: string
+          waist_cm?: number | null
+          weight_kg?: number | null
+        }
+        Update: {
+          arm_cm?: number | null
+          athlete_id?: string
+          body_fat_pct?: number | null
+          chest_cm?: number | null
+          created_at?: string
+          created_by?: string | null
+          hips_cm?: number | null
+          id?: string
+          measured_at?: string
+          muscle_mass_kg?: number | null
+          notes?: string | null
+          shared?: boolean
+          thigh_cm?: number | null
+          updated_at?: string
+          waist_cm?: number | null
+          weight_kg?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "body_measurements_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      check_ins: {
+        Row: {
+          active_kcal: number | null
+          adherence_pct: number | null
+          athlete_id: string
+          checkin_date: string
+          created_at: string
+          created_by: string | null
+          energy_level: number | null
+          field_sources: Json
+          hrv_ms: number | null
+          hunger_level: number | null
+          id: string
+          notes: string | null
+          resting_hr: number | null
+          shared: boolean
+          sleep_hours: number | null
+          sleep_quality: number | null
+          soreness_level: number | null
+          source: Database["public"]["Enums"]["data_source"]
+          steps: number | null
+          stress_level: number | null
+          updated_at: string
+          water_liters: number | null
+          weight_kg: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          active_kcal?: number | null
+          adherence_pct?: number | null
+          athlete_id: string
+          checkin_date?: string
+          created_at?: string
+          created_by?: string | null
+          energy_level?: number | null
+          field_sources?: Json
+          hrv_ms?: number | null
+          hunger_level?: number | null
+          id?: string
+          notes?: string | null
+          resting_hr?: number | null
+          shared?: boolean
+          sleep_hours?: number | null
+          sleep_quality?: number | null
+          soreness_level?: number | null
+          source?: Database["public"]["Enums"]["data_source"]
+          steps?: number | null
+          stress_level?: number | null
+          updated_at?: string
+          water_liters?: number | null
+          weight_kg?: number | null
+        }
+        Update: {
+          active_kcal?: number | null
+          adherence_pct?: number | null
+          athlete_id?: string
+          checkin_date?: string
+          created_at?: string
+          created_by?: string | null
+          energy_level?: number | null
+          field_sources?: Json
+          hrv_ms?: number | null
+          hunger_level?: number | null
+          id?: string
+          notes?: string | null
+          resting_hr?: number | null
+          shared?: boolean
+          sleep_hours?: number | null
+          sleep_quality?: number | null
+          soreness_level?: number | null
+          source?: Database["public"]["Enums"]["data_source"]
+          steps?: number | null
+          stress_level?: number | null
+          updated_at?: string
+          water_liters?: number | null
+          weight_kg?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "check_ins_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      coaching_notes: {
+        Row: {
+          athlete_id: string
+          content: string
+          created_at: string
+          created_by: string | null
+          id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          content: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          content?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coaching_notes_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       custom_exercises: {
         Row: {
           created_at: string
@@ -136,27 +422,357 @@ export type Database = {
         }
         Relationships: []
       }
-      profiles: {
+      food_diary_entries: {
         Row: {
-          avatar_url: string | null
+          athlete_id: string
+          carbs_g: number | null
           created_at: string
-          full_name: string | null
+          created_by: string | null
+          description: string
+          entry_date: string
+          fat_g: number | null
+          id: string
+          kcal: number | null
+          meal_type: Database["public"]["Enums"]["meal_type"]
+          notes: string | null
+          protein_g: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          carbs_g?: number | null
+          created_at?: string
+          created_by?: string | null
+          description: string
+          entry_date?: string
+          fat_g?: number | null
+          id?: string
+          kcal?: number | null
+          meal_type?: Database["public"]["Enums"]["meal_type"]
+          notes?: string | null
+          protein_g?: number | null
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          carbs_g?: number | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          entry_date?: string
+          fat_g?: number | null
+          id?: string
+          kcal?: number | null
+          meal_type?: Database["public"]["Enums"]["meal_type"]
+          notes?: string | null
+          protein_g?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_diary_entries_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      journal_entries: {
+        Row: {
+          athlete_id: string
+          content: string
+          created_at: string
+          created_by: string | null
+          entry_date: string
+          id: string
+          mood: number | null
+          title: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          content: string
+          created_at?: string
+          created_by?: string | null
+          entry_date?: string
+          id?: string
+          mood?: number | null
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          content?: string
+          created_at?: string
+          created_by?: string | null
+          entry_date?: string
+          id?: string
+          mood?: number | null
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_entries_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nutrition_anamnesis: {
+        Row: {
+          allergies: string | null
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          food_preferences: string | null
+          id: string
+          intolerances: string | null
+          medical_conditions: string | null
+          medications: string | null
+          notes: string | null
+          recorded_at: string
+          supplements: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          allergies?: string | null
+          athlete_id: string
+          created_at?: string
+          created_by?: string | null
+          food_preferences?: string | null
+          id?: string
+          intolerances?: string | null
+          medical_conditions?: string | null
+          medications?: string | null
+          notes?: string | null
+          recorded_at?: string
+          supplements?: string | null
+          updated_at?: string
+        }
+        Update: {
+          allergies?: string | null
+          athlete_id?: string
+          created_at?: string
+          created_by?: string | null
+          food_preferences?: string | null
+          id?: string
+          intolerances?: string | null
+          medical_conditions?: string | null
+          medications?: string | null
+          notes?: string | null
+          recorded_at?: string
+          supplements?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nutrition_anamnesis_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nutrition_meals: {
+        Row: {
+          athlete_id: string
+          carbs_g: number | null
+          created_at: string
+          created_by: string | null
+          day_of_week: number | null
+          description: string | null
+          fat_g: number | null
+          id: string
+          kcal: number | null
+          meal_type: Database["public"]["Enums"]["meal_type"]
+          name: string
+          notes: string | null
+          plan_id: string
+          position: number
+          protein_g: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          carbs_g?: number | null
+          created_at?: string
+          created_by?: string | null
+          day_of_week?: number | null
+          description?: string | null
+          fat_g?: number | null
+          id?: string
+          kcal?: number | null
+          meal_type?: Database["public"]["Enums"]["meal_type"]
+          name: string
+          notes?: string | null
+          plan_id: string
+          position?: number
+          protein_g?: number | null
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          carbs_g?: number | null
+          created_at?: string
+          created_by?: string | null
+          day_of_week?: number | null
+          description?: string | null
+          fat_g?: number | null
+          id?: string
+          kcal?: number | null
+          meal_type?: Database["public"]["Enums"]["meal_type"]
+          name?: string
+          notes?: string | null
+          plan_id?: string
+          position?: number
+          protein_g?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nutrition_meals_plan_fk"
+            columns: ["plan_id", "athlete_id"]
+            isOneToOne: false
+            referencedRelation: "nutrition_plans"
+            referencedColumns: ["id", "athlete_id"]
+          },
+        ]
+      }
+      nutrition_notes: {
+        Row: {
+          athlete_id: string
+          content: string
+          created_at: string
+          created_by: string | null
           id: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          athlete_id: string
+          content: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          content?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nutrition_notes_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nutrition_plans: {
+        Row: {
+          athlete_id: string
+          carbs_g: number | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          end_date: string | null
+          fat_g: number | null
+          id: string
+          kcal_target: number | null
+          protein_g: number | null
+          start_date: string | null
+          status: Database["public"]["Enums"]["plan_status"]
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          carbs_g?: number | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_date?: string | null
+          fat_g?: number | null
+          id?: string
+          kcal_target?: number | null
+          protein_g?: number | null
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["plan_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          carbs_g?: number | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_date?: string | null
+          fat_g?: number | null
+          id?: string
+          kcal_target?: number | null
+          protein_g?: number | null
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["plan_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nutrition_plans_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          birth_date: string | null
+          created_at: string
+          full_name: string | null
+          height_cm: number | null
+          id: string
+          phone: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
           avatar_url?: string | null
+          birth_date?: string | null
           created_at?: string
           full_name?: string | null
+          height_cm?: number | null
           id: string
+          phone?: string | null
           updated_at?: string
         }
         Update: {
           avatar_url?: string | null
+          birth_date?: string | null
           created_at?: string
           full_name?: string | null
+          height_cm?: number | null
           id?: string
+          phone?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -164,24 +780,324 @@ export type Database = {
       user_roles: {
         Row: {
           created_at: string
+          created_by: string | null
           id: string
           role: Database["public"]["Enums"]["app_role"]
+          updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          created_by?: string | null
           id?: string
           role: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
+          created_by?: string | null
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
+      }
+      wearable_connections: {
+        Row: {
+          aggregator: string | null
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          external_user_id: string | null
+          id: string
+          last_error: string | null
+          last_synced_at: string | null
+          provider: Database["public"]["Enums"]["wearable_provider"]
+          scopes: string[]
+          status: Database["public"]["Enums"]["wearable_status"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          aggregator?: string | null
+          athlete_id: string
+          created_at?: string
+          created_by?: string | null
+          external_user_id?: string | null
+          id?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          provider: Database["public"]["Enums"]["wearable_provider"]
+          scopes?: string[]
+          status?: Database["public"]["Enums"]["wearable_status"]
+          updated_at?: string
+        }
+        Update: {
+          aggregator?: string | null
+          athlete_id?: string
+          created_at?: string
+          created_by?: string | null
+          external_user_id?: string | null
+          id?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          provider?: Database["public"]["Enums"]["wearable_provider"]
+          scopes?: string[]
+          status?: Database["public"]["Enums"]["wearable_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wearable_connections_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wearable_credentials: {
+        Row: {
+          connection_id: string
+          created_at: string
+          credentials: Json
+          expires_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          connection_id: string
+          created_at?: string
+          credentials?: Json
+          expires_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          connection_id?: string
+          created_at?: string
+          credentials?: Json
+          expires_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wearable_credentials_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: true
+            referencedRelation: "wearable_connections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wearable_sync_logs: {
+        Row: {
+          athlete_id: string
+          connection_id: string
+          created_at: string
+          error_message: string | null
+          finished_at: string | null
+          id: string
+          provider: Database["public"]["Enums"]["wearable_provider"]
+          records_processed: number
+          started_at: string
+          status: Database["public"]["Enums"]["sync_status"]
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          connection_id: string
+          created_at?: string
+          error_message?: string | null
+          finished_at?: string | null
+          id?: string
+          provider: Database["public"]["Enums"]["wearable_provider"]
+          records_processed?: number
+          started_at?: string
+          status: Database["public"]["Enums"]["sync_status"]
+        }
+        Update: {
+          athlete_id?: string
+          connection_id?: string
+          created_at?: string
+          error_message?: string | null
+          finished_at?: string | null
+          id?: string
+          provider?: Database["public"]["Enums"]["wearable_provider"]
+          records_processed?: number
+          started_at?: string
+          status?: Database["public"]["Enums"]["sync_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wearable_sync_logs_conn_fk"
+            columns: ["connection_id", "athlete_id"]
+            isOneToOne: false
+            referencedRelation: "wearable_connections"
+            referencedColumns: ["id", "athlete_id"]
+          },
+        ]
+      }
+      workout_blocks: {
+        Row: {
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          plan_id: string
+          position: number
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          plan_id: string
+          position?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          plan_id?: string
+          position?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workout_blocks_plan_fk"
+            columns: ["plan_id", "athlete_id"]
+            isOneToOne: false
+            referencedRelation: "workout_plans"
+            referencedColumns: ["id", "athlete_id"]
+          },
+        ]
+      }
+      workout_exercises: {
+        Row: {
+          athlete_id: string
+          block_id: string
+          created_at: string
+          created_by: string | null
+          exercise_name: string
+          id: string
+          load_kg: number | null
+          notes: string | null
+          position: number
+          reps: string | null
+          rest_seconds: number | null
+          rpe: number | null
+          sets: number | null
+          tempo: string | null
+          updated_at: string
+          video_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          block_id: string
+          created_at?: string
+          created_by?: string | null
+          exercise_name: string
+          id?: string
+          load_kg?: number | null
+          notes?: string | null
+          position?: number
+          reps?: string | null
+          rest_seconds?: number | null
+          rpe?: number | null
+          sets?: number | null
+          tempo?: string | null
+          updated_at?: string
+          video_url?: string | null
+        }
+        Update: {
+          athlete_id?: string
+          block_id?: string
+          created_at?: string
+          created_by?: string | null
+          exercise_name?: string
+          id?: string
+          load_kg?: number | null
+          notes?: string | null
+          position?: number
+          reps?: string | null
+          rest_seconds?: number | null
+          rpe?: number | null
+          sets?: number | null
+          tempo?: string | null
+          updated_at?: string
+          video_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workout_exercises_block_fk"
+            columns: ["block_id", "athlete_id"]
+            isOneToOne: false
+            referencedRelation: "workout_blocks"
+            referencedColumns: ["id", "athlete_id"]
+          },
+        ]
+      }
+      workout_plans: {
+        Row: {
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          end_date: string | null
+          id: string
+          start_date: string | null
+          status: Database["public"]["Enums"]["plan_status"]
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["plan_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["plan_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workout_plans_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -195,9 +1111,87 @@ export type Database = {
         }
         Returns: boolean
       }
+      invite_athlete: {
+        Args: {
+          _email: string
+          _type: Database["public"]["Enums"]["assignment_type"]
+        }
+        Returns: undefined
+      }
+      is_active_professional_for: {
+        Args: {
+          _athlete_id: string
+          _type?: Database["public"]["Enums"]["assignment_type"]
+        }
+        Returns: boolean
+      }
+      is_admin: {
+        Args: never
+        Returns: boolean
+      }
+      my_athlete_ids: {
+        Args: {
+          _type?: Database["public"]["Enums"]["assignment_type"]
+        }
+        Returns: string[]
+      }
+      my_professional_ids: {
+        Args: never
+        Returns: string[]
+      }
     }
     Enums: {
-      app_role: "admin" | "coach" | "user" | "atleta" | "nutrizionista"
+      app_role:
+        | "admin"
+        | "coach"
+        | "user"
+        | "atleta"
+        | "nutrizionista"
+      assignment_status:
+        | "pending"
+        | "active"
+        | "paused"
+        | "ended"
+      assignment_type:
+        | "coaching"
+        | "nutrition"
+      data_source:
+        | "manual"
+        | "garmin"
+        | "apple_health"
+        | "health_connect"
+        | "strava"
+        | "whoop"
+        | "oura"
+        | "other"
+      meal_type:
+        | "breakfast"
+        | "snack_am"
+        | "lunch"
+        | "snack_pm"
+        | "dinner"
+        | "pre_workout"
+        | "post_workout"
+        | "other"
+      plan_status:
+        | "draft"
+        | "active"
+        | "archived"
+      sync_status:
+        | "success"
+        | "partial"
+        | "error"
+      wearable_provider:
+        | "garmin"
+        | "apple_health"
+        | "health_connect"
+        | "strava"
+        | "whoop"
+        | "oura"
+      wearable_status:
+        | "connected"
+        | "disconnected"
+        | "error"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -325,7 +1319,66 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "coach", "user", "atleta", "nutrizionista"],
+      app_role: [
+        "admin",
+        "coach",
+        "user",
+        "atleta",
+        "nutrizionista",
+      ],
+      assignment_status: [
+        "pending",
+        "active",
+        "paused",
+        "ended",
+      ],
+      assignment_type: [
+        "coaching",
+        "nutrition",
+      ],
+      data_source: [
+        "manual",
+        "garmin",
+        "apple_health",
+        "health_connect",
+        "strava",
+        "whoop",
+        "oura",
+        "other",
+      ],
+      meal_type: [
+        "breakfast",
+        "snack_am",
+        "lunch",
+        "snack_pm",
+        "dinner",
+        "pre_workout",
+        "post_workout",
+        "other",
+      ],
+      plan_status: [
+        "draft",
+        "active",
+        "archived",
+      ],
+      sync_status: [
+        "success",
+        "partial",
+        "error",
+      ],
+      wearable_provider: [
+        "garmin",
+        "apple_health",
+        "health_connect",
+        "strava",
+        "whoop",
+        "oura",
+      ],
+      wearable_status: [
+        "connected",
+        "disconnected",
+        "error",
+      ],
     },
   },
 } as const
