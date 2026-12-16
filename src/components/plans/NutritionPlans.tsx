@@ -3,14 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { NutritionPlanEditor } from "@/components/plans/NutritionPlanEditor";
 import { NutritionPlanView } from "@/components/plans/NutritionPlanView";
-import { PlanCard, PlanStatusActions } from "@/components/plans/PlanCard";
+import { PlanActions, PlanCard } from "@/components/plans/PlanCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { fetchNutritionPlans, plansKey, type NutritionPlan } from "@/lib/plans";
+import { usePlanAccess } from "@/hooks/usePlanAccess";
+import { activeFirst, fetchNutritionPlans, plansKey, type NutritionPlan } from "@/lib/plans";
 
-/** `editable` solo per il nutrizionista; coach e atleta vedono soltanto il piano attivo. */
+/** Piani alimentari di un atleta. `editable` solo per il nutrizionista; l'atleta gestisce i propri. */
 export function NutritionPlans({ athleteId, editable = false }: { athleteId: string; editable?: boolean }) {
   const [editing, setEditing] = useState<NutritionPlan | "new" | null>(null);
+  const access = usePlanAccess("nutrition_plans", athleteId, editable);
   const { data, isPending, error } = useQuery({
     queryKey: plansKey("nutrition_plans", athleteId),
     queryFn: () => fetchNutritionPlans(athleteId),
@@ -18,13 +20,19 @@ export function NutritionPlans({ athleteId, editable = false }: { athleteId: str
 
   if (error) return <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>;
   if (isPending) return <Skeleton className="h-60" />;
-  const plans = editable ? data : data.filter((p) => p.status === "active");
+  const plans = activeFirst(access.visible(data));
+  // Attivare un piano proprio archivierebbe quello del nutrizionista: lo vieta anche il database.
+  const locked = access.own && access.followed !== false;
 
   return (
     <div className="space-y-5">
-      {editable && (
+      {access.canCreate && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">Attivare un piano archivia quello attivo in precedenza.</p>
+          <p className="text-sm text-muted-foreground">
+            {access.own && access.followed
+              ? "Sei seguito da un nutrizionista: puoi preparare bozze, ma il piano attivo resta il suo."
+              : "Attivare un piano archivia quello attivo in precedenza."}
+          </p>
           <Button className="gap-1.5" onClick={() => setEditing("new")}>
             <Plus className="h-4 w-4" /> Nuovo piano
           </Button>
@@ -32,20 +40,25 @@ export function NutritionPlans({ athleteId, editable = false }: { athleteId: str
       )}
       {plans.length === 0 && (
         <p className="py-10 text-center text-sm text-muted-foreground">
-          {editable ? "Nessun piano. Creane uno: resterà in bozza finché non lo attivi." : "Nessun piano alimentare attivo."}
+          {access.canCreate
+            ? "Nessun piano. Creane uno: resterà in bozza finché non lo attivi."
+            : "Nessun piano alimentare attivo."}
         </p>
       )}
       {plans.map((p) => (
         <PlanCard
           key={p.id}
           plan={p}
+          own={access.own}
           actions={
-            editable && (
-              <>
-                <Button size="sm" variant="outline" onClick={() => setEditing(p)}>Modifica</Button>
-                <PlanStatusActions table="nutrition_plans" plan={p} athleteId={athleteId} />
-              </>
-            )
+            <PlanActions
+              table="nutrition_plans"
+              plan={p}
+              athleteId={athleteId}
+              access={access}
+              activationLocked={locked}
+              onEdit={() => setEditing(p)}
+            />
           }
         >
           <NutritionPlanView plan={p} />

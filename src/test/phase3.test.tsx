@@ -89,7 +89,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const workout = (status: string) => ({
-  id: `w-${status}`, athlete_id: "ath", title: `Scheda ${status}`, description: null, status,
+  id: `w-${status}`, athlete_id: "ath", title: `Scheda ${status}`, description: null, status, owner: "professional",
   start_date: null, end_date: null,
   blocks: [{
     id: "b1", position: 0, title: "Giorno A", notes: null,
@@ -100,7 +100,7 @@ const workout = (status: string) => ({
   }],
 });
 const diet = (status: string) => ({
-  id: `n-${status}`, athlete_id: "ath", title: `Dieta ${status}`, description: null, status,
+  id: `n-${status}`, athlete_id: "ath", title: `Dieta ${status}`, description: null, status, owner: "professional",
   start_date: null, end_date: null, kcal_target: 2200, protein_g: 160, carbs_g: 240, fat_g: 60,
   meals: [{
     id: "m1", position: 0, day_of_week: null, meal_type: "lunch", name: "Pranzo", description: "Riso",
@@ -295,6 +295,7 @@ describe("scheda atleta", () => {
 describe("atleta: schede e piano", () => {
   it("registra le serie di oggi e non può modificare la scheda", async () => {
     open("/app/atleta/schede", ["atleta"], {
+      athlete_assignments: [{ ...linked("coaching"), athlete_id: "me" }],
       workout_plans: [{ ...workout("active"), athlete_id: "me" }, { ...workout("archived"), athlete_id: "me" }],
     });
     await screen.findByText("Scheda active");
@@ -309,10 +310,16 @@ describe("atleta: schede e piano", () => {
       set_number: 1, reps: 5, load_kg: 102.5,
     }]);
   });
-  it("vede il piano alimentare attivo in sola lettura", async () => {
-    open("/app/atleta/nutrizione", ["atleta"], { nutrition_plans: [{ ...diet("active"), athlete_id: "me" }] });
+  it("il piano del nutrizionista attivo è in sola lettura e non si può sostituire", async () => {
+    open("/app/atleta/nutrizione", ["atleta"], {
+      nutrition_plans: [{ ...diet("active"), athlete_id: "me" }, { ...diet("draft"), athlete_id: "me", owner: "athlete" }],
+      athlete_assignments: [{ ...linked("nutrition"), athlete_id: "me" }],
+    });
     await screen.findByText("Dieta active");
-    expect(screen.queryByRole("button", { name: /Modifica|Nuovo piano|Archivia/ })).toBeNull();
+    await screen.findByText(/Sei seguito da un nutrizionista/);
+    expect(screen.queryByRole("button", { name: "Archivia" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Modifica" })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Attiva" })).toBeDisabled();
   });
 });
 
@@ -514,5 +521,51 @@ describe("fase 3c: vetrina", () => {
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disattiva" }));
     await waitFor(() => expect(writes("update", "professional_profiles")).toHaveLength(2));
     expect(writes("update")[1].args[0]).toEqual({ is_sponsored: false, sponsored_until: null });
+  });
+});
+
+describe("fase 3d: atleta autonomo", () => {
+  const mine = (plan: object) => ({ ...plan, athlete_id: "me", owner: "athlete" });
+
+  it("crea una scheda propria e la salva per sé", async () => {
+    open("/app/atleta/schede", ["atleta"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Nuova scheda" }));
+    screen.getByText(/Le bozze le vedi solo tu/);
+    type("Titolo", "Full body");
+    click("Salva");
+    await waitFor(() => expect(writes("rpc")).toHaveLength(1));
+    expect(writes("rpc")[0]).toMatchObject({
+      table: "save_workout_plan", args: [{ _athlete_id: "me", _plan: { id: null, title: "Full body" } }],
+    });
+  });
+
+  it("attiva la propria bozza; le serie si registrano solo sulle schede attive", async () => {
+    open("/app/atleta/schede", ["atleta"], { workout_plans: [mine(workout("draft"))] });
+    fireEvent.click(await screen.findByRole("button", { name: "Attiva" }));
+    expect(screen.queryByRole("button", { name: "Salva serie" })).toBeNull();
+    await waitFor(() => expect(writes("update", "workout_plans")[0]?.args).toEqual([{ status: "active" }]));
+  });
+
+  it("senza coach archivia la vecchia scheda, dopo conferma", async () => {
+    open("/app/atleta/schede", ["atleta"], { workout_plans: [{ ...workout("active"), athlete_id: "me" }] });
+    fireEvent.click(await screen.findByRole("button", { name: "Archivia" }));
+    expect(screen.queryByRole("button", { name: "Modifica" })).toBeNull();
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Archivia" }));
+    await waitFor(() => expect(writes("rpc")).toHaveLength(1));
+    expect(writes("rpc")[0]).toMatchObject({
+      table: "archive_former_plan", args: [{ p_type: "coaching", p_plan_id: "w-active" }],
+    });
+  });
+
+  it("il coach legge la scheda dell'atleta senza poterla modificare", async () => {
+    open("/app/coach/schede?atleta=ath", ["coach"], {
+      athlete_assignments: [linked("coaching")],
+      workout_plans: [{ ...workout("active"), owner: "athlete" }, { ...workout("archived"), owner: "athlete" }],
+    });
+    await screen.findByText("Scheda active");
+    screen.getByText("Creato dall'atleta");
+    expect(screen.queryByText("Scheda archived")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Modifica|Archivia/ })).toBeNull();
+    screen.getByRole("button", { name: "Nuova scheda" });
   });
 });

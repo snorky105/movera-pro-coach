@@ -26,7 +26,8 @@ export function RosterPlans({ table, athletes, editable, onSelect }: Props) {
   if (error) return <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>;
   if (isPending) return <Skeleton className="h-60" />;
 
-  const visible = editable ? data : data.filter((p) => p.status === "active");
+  // Dei piani creati dall'atleta interessa solo quello che sta seguendo.
+  const visible = data.filter((p) => p.status === "active" || (editable && p.owner === "professional"));
   const rows = athletes.flatMap((athlete) => {
     const own = visible.filter((p) => p.athlete_id === athlete.id);
     return own.length ? own.map((plan) => ({ athlete, plan })) : [{ athlete, plan: null }];
@@ -51,6 +52,7 @@ export function RosterPlans({ table, athletes, editable, onSelect }: Props) {
               <TableCell className="font-medium">{athlete.name}</TableCell>
               <TableCell className={plan ? "" : "text-muted-foreground"}>
                 {plan?.title ?? (editable ? "Nessun piano" : "Nessun piano attivo")}
+                {plan?.owner === "athlete" && <span className="text-muted-foreground"> (creato dall'atleta)</span>}
               </TableCell>
               <TableCell>
                 {plan && (
