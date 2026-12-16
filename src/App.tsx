@@ -18,6 +18,7 @@ import Atleti from "./pages/Atleti";
 import Modelli from "./pages/Modelli";
 import Schede from "./pages/Schede";
 import Nutrizione from "./pages/Nutrizione";
+import AthleteDiary from "./pages/AthleteDiary";
 import AthleteNutrition from "./pages/AthleteNutrition";
 import AthleteProfile from "./pages/AthleteProfile";
 import AthleteProgress from "./pages/AthleteProgress";
@@ -97,6 +98,7 @@ const App = () => (
                 <Route path="team" element={<AthleteTeam />} />
                 <Route path="schede" element={<AthleteWorkouts />} />
                 <Route path="nutrizione" element={<AthleteNutrition />} />
+                <Route path="diario" element={<AthleteDiary />} />
                 <Route path="progressi" element={<AthleteProgress />} />
                 <Route path="calendario" element={<Calendario />} />
               </Route>

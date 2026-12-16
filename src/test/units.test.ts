@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildAlerts } from "@/lib/alerts";
 import { mergeDays } from "@/lib/linkedExport";
 import { extendSponsorship, filterDirectory, filterOptions, parseSpecialties } from "@/lib/directory";
+import { sumMacros } from "@/lib/macros";
 import { monthGrid, shiftMonth } from "@/lib/calendar";
 import { addDays } from "@/lib/dates";
 import { describePace, formatDistance, formatDuration, formatPace, paceToInput, parseDistance, parseDuration, parsePace } from "@/lib/effort";
@@ -142,15 +143,16 @@ describe("vetrina", () => {
 
 describe("report degli atleti collegati", () => {
   it("unisce check-in e serie dello stesso giorno, senza inventare il volume a corpo libero", () => {
-    const set = (athlete_id: string, log_date: string, reps: number | null, load_kg: number | null) => ({ athlete_id, log_date, reps, load_kg });
+    const set = (athlete_id: string, log_date: string, reps: number | null, load_kg: number | null) => ({ athlete_id, log_date, reps, load_kg, distance_m: null, duration_s: null });
+    const run = { ...set("b", "2026-12-02", null, null), distance_m: 400, duration_s: 100 };
     const days = mergeDays(
       [{ athlete_id: "a", checkin_date: "2026-12-02", weight_kg: 70, sleep_hours: 8, steps: 5000 }],
-      [set("a", "2026-12-02", 5, 100), set("a", "2026-12-02", 5, 80), set("a", "2026-12-01", 10, null), set("b", "2026-12-02", 1, 10)],
+      [set("a", "2026-12-02", 5, 100), set("a", "2026-12-02", 5, 80), set("a", "2026-12-01", 10, null), set("b", "2026-12-02", 1, 10), run, run],
     );
     expect(days).toHaveLength(3);
     expect(days[0]).toMatchObject({ athlete_id: "a", log_date: "2026-12-01", trained: true, volume_kg: null, weight_kg: null });
     expect(days[1]).toMatchObject({ athlete_id: "a", trained: true, volume_kg: 900, weight_kg: 70, steps: 5000 });
-    expect(days[2]).toMatchObject({ athlete_id: "b", volume_kg: 10, steps: null });
+    expect(days[2]).toMatchObject({ athlete_id: "b", volume_kg: 10, steps: null, distance_m: 800, duration_s: 200 });
   });
 });
 
@@ -204,5 +206,12 @@ describe("editor della scheda", () => {
   it("riaprire e salvare senza modifiche non cambia nulla", () => {
     const { blocks } = build({ distance: "1,5 km", duration: "6:45", pace: "4:30", rest: "90", rpe: "7,5", notes: "n" });
     expect(buildBlocks(toForm(blocks as unknown as BlockData[])).blocks).toEqual(blocks);
+  });
+});
+
+describe("diario alimentare", () => {
+  it("somma solo i valori indicati, senza inventare zeri", () => {
+    const row = (kcal: number | null, protein_g: number | null) => ({ kcal, protein_g, carbs_g: null, fat_g: null });
+    expect(sumMacros([row(500, 20), row(null, 10.5), row(0, null)])).toEqual({ kcal: 500, protein_g: 30.5, carbs_g: null, fat_g: null });
   });
 });

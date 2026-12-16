@@ -190,7 +190,7 @@ function DataSection() {
   return (
     <Section
       title="I tuoi dati"
-      description="Un file JSON con profilo, collaborazioni, check-in, misure, schede, piani e attività. Le foto progressi non sono incluse: le trovi in Progressi e misure."
+      description="Un file JSON con profilo, collaborazioni, check-in, misure, diario alimentare, schede, piani, note scritte da te e attività. Le foto progressi non sono incluse: le trovi in Progressi e misure."
     >
       <Button variant="outline" disabled={download.isPending} onClick={() => download.mutate()}>
         {download.isPending ? "Preparazione..." : "Scarica i miei dati"}
@@ -218,9 +218,9 @@ function DeleteSection() {
       <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-1">
         <li>Profilo, collaborazioni, inviti ed esercizi personali vengono eliminati.</li>
         {roles.includes("atleta") && (
-          <li>Check-in, misure, foto, anamnesi, schede e piani alimentari vengono eliminati, anche per i tuoi professionisti.</li>
+          <li>Check-in, misure, foto, diario, anamnesi, schede e piani alimentari vengono eliminati, anche per i tuoi professionisti.</li>
         )}
-        {isPro && <li>Esci dalla vetrina e perdi l'accesso ai tuoi atleti, che conservano le schede e i piani ricevuti.</li>}
+        {isPro && <li>Esci dalla vetrina e perdi l'accesso ai tuoi atleti, che conservano le schede e i piani ricevuti. Le tue note private e i tuoi modelli vengono eliminati.</li>}
       </ul>
       <AlertDialog onOpenChange={() => setWord("")}>
         <AlertDialogTrigger asChild>

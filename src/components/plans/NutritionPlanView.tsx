@@ -1,22 +1,6 @@
 import { DAY_LABELS, MEAL_LABELS, type NutritionPlan } from "@/lib/plans";
+import { macroText } from "@/lib/macros";
 import { formatNumber } from "@/lib/numbers";
-
-type Macros = {
-  kcal: number | null;
-  protein_g: number | null;
-  carbs_g: number | null;
-  fat_g: number | null;
-};
-
-const macroText = (m: Macros) =>
-  [
-    m.kcal !== null && `${formatNumber(m.kcal)} kcal`,
-    m.protein_g !== null && `P ${formatNumber(m.protein_g)} g`,
-    m.carbs_g !== null && `C ${formatNumber(m.carbs_g)} g`,
-    m.fat_g !== null && `G ${formatNumber(m.fat_g)} g`,
-  ]
-    .filter(Boolean)
-    .join(", ");
 
 /** Macro target e pasti, sempre in sola lettura. */
 export function NutritionPlanView({ plan }: { plan: NutritionPlan }) {

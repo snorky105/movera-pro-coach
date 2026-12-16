@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Field, PlanFields } from "@/components/plans/PlanFields";
+import { MacroFields } from "@/components/plans/MacroFields";
 import { PlanEditorDialog } from "@/components/plans/PlanEditorDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { parseNumber, rangeError, toInput } from "@/lib/numbers";
+import { macroForm, parseMacros, type MacroForm } from "@/lib/macros";
 import { headerError, headerOf, headerPayload, visibilityNote } from "@/lib/planForm";
 import { DAY_LABELS, MEAL_LABELS, plansKey, saveNutritionPlan, type MealType, type NutritionPlan } from "@/lib/plans";
 
-type MacroForm = { kcal: string; protein_g: string; carbs_g: string; fat_g: string };
 type MealForm = MacroForm & {
   key: string;
   name: string;
@@ -21,39 +21,6 @@ type MealForm = MacroForm & {
   /** Non modificabile qui, ma va riportato: salvando i pasti vengono ricreati. */
   notes: string | null;
 };
-
-const MACROS: [keyof MacroForm, string][] = [
-  ["kcal", "Calorie"],
-  ["protein_g", "Proteine (g)"],
-  ["carbs_g", "Carboidrati (g)"],
-  ["fat_g", "Grassi (g)"],
-];
-
-const macroForm = (
-  kcal?: number | null,
-  m?: { protein_g: number | null; carbs_g: number | null; fat_g: number | null },
-): MacroForm => ({
-  kcal: toInput(kcal),
-  protein_g: toInput(m?.protein_g),
-  carbs_g: toInput(m?.carbs_g),
-  fat_g: toInput(m?.fat_g),
-});
-
-function parseMacros(form: MacroForm, label: string) {
-  const values = {
-    kcal: parseNumber(form.kcal),
-    protein_g: parseNumber(form.protein_g),
-    carbs_g: parseNumber(form.carbs_g),
-    fat_g: parseNumber(form.fat_g),
-  };
-  const error = rangeError(
-    MACROS.map(([k, name]) => [
-      values[k],
-      { label: `${label}, ${name.toLowerCase()}`, min: 0, max: k === "kcal" ? 20000 : 5000, integer: k === "kcal" },
-    ]),
-  );
-  return { values, error };
-}
 
 export function NutritionPlanEditor({ athleteId, plan, onClose }: {
   athleteId: string;
@@ -167,15 +134,5 @@ export function NutritionPlanEditor({ athleteId, plan, onClose }: {
         <Plus className="h-4 w-4" /> Aggiungi pasto
       </Button>
     </PlanEditorDialog>
-  );
-}
-
-function MacroFields({ value, onChange }: { value: MacroForm; onChange: (patch: Partial<MacroForm>) => void }) {
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-      {MACROS.map(([k, label]) => (
-        <Field key={k} label={label} inputMode="decimal" value={value[k]} onChange={(v) => onChange({ [k]: v })} />
-      ))}
-    </div>
   );
 }

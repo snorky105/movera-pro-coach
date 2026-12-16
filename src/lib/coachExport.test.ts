@@ -57,6 +57,8 @@ describe("export coach", () => {
       loggedDays: 3,
       trainedDays: 2,
       totalVolume: 2200,
+      totalDistance: 0,
+      totalDuration: 0,
       averageWeight: 79.75,
       latestWeight: 79.5,
       weightDelta: -0.5,
@@ -69,7 +71,7 @@ describe("export coach", () => {
     const csv = buildSummaryCsv([athlete], logs);
     expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(csv).toContain('"Lorenzo; Ricci";"lorenzo@example.com"');
-    expect(csv).toContain('"3";"2";"2200";"79,75";"79,5";"-0,5";"8";"9000"');
+    expect(csv).toContain('"3";"2";"2200";"";"";"79,75";"79,5";"-0,5";"8";"9000"');
     expect(csv).toContain('"Controllo ""settimanale"""');
   });
 
@@ -77,9 +79,16 @@ describe("export coach", () => {
     const csv = buildDailyCsv([athlete], logs);
     const lines = csv.split("\r\n");
     expect(lines).toHaveLength(4);
-    expect(lines[1]).toContain('"14/12/2026";"Sì";"1000";"80";"7";"8000";"Ottima; sessione"');
-    expect(lines[2]).toContain('"15/12/2026";"No";"500";"79,5";"";"10000";""');
-    expect(lines[3]).toContain('"16/12/2026";"Sì";"1200";"";"9";"";""');
+    expect(lines[1]).toContain('"14/12/2026";"Sì";"1000";"";"";"80";"7";"8000";"Ottima; sessione"');
+    expect(lines[2]).toContain('"15/12/2026";"No";"500";"";"";"79,5";"";"10000";""');
+    expect(lines[3]).toContain('"16/12/2026";"Sì";"1200";"";"";"";"9";"";""');
+  });
+
+  it("riporta distanza e tempo in km e minuti", () => {
+    const run = { ...logs[2], volume_kg: null, distance_m: 10400, duration_s: 3150 };
+    expect(calculateAthleteStats([run, run])).toMatchObject({ totalDistance: 20800, totalDuration: 6300 });
+    expect(buildSummaryCsv([athlete], [run, run])).toContain('"2";"2";"0";"20,8";"105"');
+    expect(buildDailyCsv([athlete], [run])).toContain('"Sì";"";"10,4";"52,5"');
   });
 
   it("considera sette giorni incluso quello finale senza errori di fuso orario", () => {
