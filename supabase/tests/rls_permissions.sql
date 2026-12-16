@@ -10,6 +10,8 @@
 \set ON_ERROR_STOP on
 \set alice '''a0000000-0000-0000-0000-000000000001'''
 \set bob   '''a0000000-0000-0000-0000-000000000002'''
+\set frank '''a0000000-0000-0000-0000-000000000003'''
+\set gina  '''a0000000-0000-0000-0000-000000000004'''
 \set carl  '''c0000000-0000-0000-0000-000000000001'''
 \set eve   '''c0000000-0000-0000-0000-000000000002'''
 \set nina  '''d0000000-0000-0000-0000-000000000001'''
@@ -226,6 +228,54 @@ select pg_temp.ok(pg_temp.chk($q$select status = 'ended' from athlete_assignment
 select pg_temp.ok(pg_temp.denied(:bob, $q$update athlete_assignments set status='pending'$q$), 'ended è terminale per i client');
 select pg_temp.ok(pg_temp.rows(:adm, $q$update athlete_assignments set status='pending' where athlete_id='a0000000-0000-0000-0000-000000000002'$q$) = 1, 'admin può riaprire');
 select pg_temp.ok(pg_temp.rows(:adm, $q$select 1 from athlete_assignments$q$) >= 3 and pg_temp.rows(:adm, 'select 1 from workout_plans') = 0, 'admin gestisce assegnamenti ma non legge dati sanitari');
+
+-- ------------------------------- 9. inviti via email (non registrati) -------
+select pg_temp.ok(pg_temp.rows(:eve, $q$select 1 from assignment_invitations where email in ('nessuno@x','carl@x')$q$) = 2, 'email non registrata / non-atleta: invito salvato');
+select pg_temp.ok(pg_temp.chk($q$select count(*) = 0 from assignment_invitations where email = 'alice@x'$q$), 'atleta registrato: nessun invito via email, solo assegnamento');
+select pg_temp.ok(pg_temp.denied(:eve, $q$select invite_athlete('non-una-email','coaching')$q$)
+              and pg_temp.denied(:eve, $q$select invite_athlete(null,'coaching')$q$), 'email non valida rifiutata');
+select pg_temp.ok(pg_temp.denied(:alice, $q$select invite_athlete('frank@x','coaching')$q$), 'un atleta non può invitare');
+select pg_temp.ok(pg_temp.try(:carl, $q$select invite_athlete('carl@x','coaching')$q$) like 'OK:%'
+              and pg_temp.rows(:carl, $q$select 1 from assignment_invitations$q$) = 0, 'auto-invito ignorato');
+-- normalizzazione + re-invito
+select pg_temp.ok(pg_temp.try(:carl, $q$select invite_athlete('  Frank@X ','coaching')$q$) like 'OK:%'
+              and pg_temp.rows(:carl, $q$select 1 from assignment_invitations where email='frank@x'$q$) = 1, 'email normalizzata (spazi e maiuscole)');
+select pg_temp.as_backend();
+update assignment_invitations set expires_at = now() - interval '1 day' where email = 'frank@x';
+select pg_temp.ok(pg_temp.try(:carl, $q$select invite_athlete('frank@x','coaching')$q$) like 'OK:%'
+              and pg_temp.chk($q$select count(*) = 1 and bool_and(expires_at > now()) from assignment_invitations where email='frank@x'$q$), 're-invito: una sola riga, scadenza rinnovata');
+-- RLS
+select pg_temp.ok(pg_temp.rows(:eve,   $q$select 1 from assignment_invitations where email='frank@x'$q$) = 0
+              and pg_temp.rows(:alice, 'select 1 from assignment_invitations') = 0
+              and pg_temp.rows(:adm,   $q$select 1 from assignment_invitations where email='frank@x'$q$) = 1, 'inviti visibili solo a chi li ha creati e all''admin');
+select pg_temp.ok(pg_temp.denied(:carl, $q$insert into assignment_invitations(email,professional_id,assignment_type) values ('z@x','c0000000-0000-0000-0000-000000000001','coaching')$q$)
+              and pg_temp.denied(:carl, $q$update assignment_invitations set expires_at = now() + interval '10 years'$q$), 'il client non crea né modifica inviti direttamente');
+select pg_temp.ok(pg_temp.rows(:eve,  $q$delete from assignment_invitations where email='frank@x'$q$) = 0
+              and pg_temp.rows(:eve,  $q$delete from assignment_invitations where email='nessuno@x'$q$) = 1, 'si annullano solo i propri inviti');
+-- registrazione: valido (carl, nina), scaduto (eve)
+select pg_temp.ok(pg_temp.try(:nina, $q$select invite_athlete('frank@x','nutrition')$q$) like 'OK:%'
+              and pg_temp.try(:eve,  $q$select invite_athlete('frank@x','coaching')$q$) like 'OK:%', 'più professionisti invitano la stessa email');
+select pg_temp.as_backend();
+update assignment_invitations set expires_at = now() - interval '1 day' where email = 'frank@x' and professional_id = :eve;
+insert into auth.users (id, email, raw_user_meta_data) values (:frank, 'frank@x', '{"role":"atleta"}');
+select pg_temp.ok(pg_temp.chk($q$select count(*) = 2 and bool_and(status = 'pending') and bool_and(professional_id <> 'c0000000-0000-0000-0000-000000000002')
+         from athlete_assignments where athlete_id = 'a0000000-0000-0000-0000-000000000003'$q$), 'registrazione: inviti validi -> pending, scaduti ignorati');
+select pg_temp.ok(pg_temp.chk($q$select count(*) = 0 from assignment_invitations where email = 'frank@x'$q$), 'inviti consumati: email eliminata dalla tabella');
+select pg_temp.ok(pg_temp.rows(:carl, $q$select 1 from profiles where id='a0000000-0000-0000-0000-000000000003'$q$) = 0, 'invito convertito NON sblocca il profilo');
+select pg_temp.ok(pg_temp.rows(:frank, $q$update athlete_assignments set status='active' where professional_id='c0000000-0000-0000-0000-000000000001'$q$) = 1
+              and pg_temp.rows(:carl, $q$select 1 from profiles where id='a0000000-0000-0000-0000-000000000003'$q$) = 1, 'il nuovo atleta accetta -> professionista collegato');
+-- professionista che nel frattempo ha perso il ruolo: la registrazione non si blocca
+select pg_temp.ok(pg_temp.try(:eve, $q$select invite_athlete('gina@x','coaching')$q$) like 'OK:%', 'invito per gina');
+select pg_temp.as_backend();
+delete from public.user_roles where user_id = :eve and role = 'coach';
+insert into auth.users (id, email, raw_user_meta_data) values (:gina, 'gina@x', '{"role":"atleta"}');
+select pg_temp.ok(pg_temp.chk($q$select count(*) = 0 from athlete_assignments where athlete_id = 'a0000000-0000-0000-0000-000000000004'$q$)
+              and pg_temp.chk($q$select count(*) = 1 from user_roles where user_id = 'a0000000-0000-0000-0000-000000000004' and role = 'atleta'$q$), 'ex-coach: invito ignorato, registrazione ok');
+-- ruolo 'atleta' aggiunto dopo dall'admin (utente multi-ruolo)
+select pg_temp.ok(pg_temp.try(:carl, $q$select invite_athlete('nina@x','coaching')$q$) like 'OK:%'
+              and pg_temp.rows(:adm, $q$insert into user_roles(user_id,role) values ('d0000000-0000-0000-0000-000000000001','atleta')$q$) = 1
+              and pg_temp.chk($q$select status = 'pending' from athlete_assignments where athlete_id = 'd0000000-0000-0000-0000-000000000001' and professional_id = 'c0000000-0000-0000-0000-000000000001'$q$),
+  'ruolo atleta aggiunto dall''admin: invito convertito');
 
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='

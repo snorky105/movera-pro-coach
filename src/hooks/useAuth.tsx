@@ -1,20 +1,41 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  readStoredRole,
+  resolveActiveRole,
+  storeRole,
+  type AppRole,
+  type AreaRole,
+} from "@/lib/roles";
 
-export type AppRole = "admin" | "coach" | "user" | "atleta" | "nutrizionista";
+export type { AppRole } from "@/lib/roles";
 
 type AuthContextValue = {
   user: User | null;
   session: Session | null;
   loading: boolean;
-  role: AppRole | null;
+  /** Tutti i ruoli dell'utente. */
   roles: AppRole[];
+  /** Ruolo con cui l'utente sta usando l'app (persistito in localStorage). */
+  activeRole: AreaRole | null;
+  /** Ignorato se l'utente non possiede il ruolo. */
+  setActiveRole: (role: AreaRole) => void;
+  /** Alias di activeRole. */
+  role: AreaRole | null;
   roleLoading: boolean;
   isAdmin: boolean;
   fullName: string | null;
   avatarUrl: string | null;
   signOut: () => Promise<void>;
+};
+
+type Account = {
+  userId: string;
+  roles: AppRole[];
+  preferredRole: string | null;
+  fullName: string | null;
+  avatarUrl: string | null;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -23,11 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [role, setRole] = useState<AppRole | null>(null);
-  const [roles, setRoles] = useState<AppRole[]>([]);
-  const [roleLoading, setRoleLoading] = useState(true);
-  const [fullName, setFullName] = useState<string | null>(null);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [loadedAccount, setLoadedAccount] = useState<Account | null>(null);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
@@ -44,41 +61,74 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  // Supabase emette un nuovo `user` anche al refresh del token: in quel caso i dati
+  // si aggiornano in background, senza tornare in roleLoading (smonterebbe la pagina).
   useEffect(() => {
     if (!user) {
-      setRoleLoading(false);
-      setRole(null);
-      setRoles([]);
-      setFullName(null);
-      setAvatarUrl(null);
+      setLoadedAccount(null);
       return;
     }
     let cancelled = false;
-    setRoleLoading(true);
     (async () => {
-      const [{ data: roleData }, { data: profileData }] = await Promise.all([
+      const [rolesRes, profileRes] = await Promise.all([
         supabase.from("user_roles").select("role").eq("user_id", user.id),
         supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).maybeSingle(),
       ]);
       if (cancelled) return;
-      const list = ((roleData ?? []) as { role: AppRole }[]).map((r) => r.role);
-      setRoles(list);
-      setRole(list.includes("admin") ? "admin" : list[0] ?? null);
-      setFullName(profileData?.full_name ?? null);
-      setAvatarUrl(profileData?.avatar_url ?? null);
-      setRoleLoading(false);
+      setLoadedAccount((prev) => {
+        const known = prev?.userId === user.id ? prev : null;
+        // Un errore di rete durante il refresh non deve far perdere i ruoli già noti.
+        if (rolesRes.error && known) return known;
+        return {
+          userId: user.id,
+          roles: (rolesRes.data ?? []).map((r) => r.role),
+          preferredRole: known ? known.preferredRole : readStoredRole(user.id),
+          fullName: profileRes.data?.full_name ?? null,
+          avatarUrl: profileRes.data?.avatar_url ?? null,
+        };
+      });
     })();
     return () => {
       cancelled = true;
     };
   }, [user]);
 
+  // Derivato, non in stato: così non esiste un render con l'utente nuovo e i ruoli
+  // vecchi o vuoti, che farebbe scattare redirect sbagliati in ProtectedRoute.
+  const account = user && loadedAccount?.userId === user.id ? loadedAccount : null;
+  const roles = account?.roles ?? [];
+  const activeRole = resolveActiveRole(roles, account?.preferredRole ?? null);
+
+  const setActiveRole = useCallback(
+    (next: AreaRole) => {
+      if (!account?.roles.includes(next)) return;
+      storeRole(account.userId, next);
+      setLoadedAccount({ ...account, preferredRole: next });
+    },
+    [account],
+  );
+
   const signOut = async () => {
     await supabase.auth.signOut();
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, role, roles, roleLoading, isAdmin: roles.includes("admin"), fullName, avatarUrl, signOut }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        session,
+        loading,
+        roles,
+        activeRole,
+        setActiveRole,
+        role: activeRole,
+        roleLoading: !!user && !account,
+        isAdmin: roles.includes("admin"),
+        fullName: account?.fullName ?? null,
+        avatarUrl: account?.avatarUrl ?? null,
+        signOut,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

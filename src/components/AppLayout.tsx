@@ -2,6 +2,7 @@ import { Outlet } from "react-router-dom";
 import { Search, Bell, Plus } from "lucide-react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
+import RoleSwitcher from "@/components/RoleSwitcher";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -25,6 +26,7 @@ export default function AppLayout() {
             </div>
 
             <div className="flex items-center gap-2">
+              <RoleSwitcher />
               <Button variant="ghost" size="icon" className="relative h-9 w-9">
                 <Bell className="h-4 w-4" />
                 <span className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-accent animate-pulse-soft" />

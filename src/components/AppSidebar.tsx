@@ -8,6 +8,7 @@ import {
   CalendarDays,
   LogOut,
   Shield,
+  type LucideIcon,
 } from "lucide-react";
 import {
   Sidebar,
@@ -26,36 +27,79 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { ROLE_HOME, ROLE_LABELS, type AreaRole } from "@/lib/roles";
 
-const ROLE_LABELS: Record<string, string> = {
-  coach: "Coach",
-  atleta: "Atleta",
-  nutrizionista: "Nutrizionista",
-  admin: "Admin",
-  user: "Utente",
+type NavGroup = {
+  label: string;
+  items: { title: string; url: string; icon: LucideIcon }[];
 };
 
-const mainItems = [
-  { title: "Dashboard", url: "/app", icon: LayoutDashboard },
-  { title: "Atleti", url: "/app/atleti", icon: Users },
-];
-
-const coachingItems = [
-  { title: "Schede allenamento", url: "/app/schede", icon: Dumbbell },
-  { title: "Piani nutrizionali", url: "/app/nutrizione", icon: Apple },
-  { title: "Progressi e misure", url: "/app/progressi", icon: LineChart },
-  { title: "Calendario", url: "/app/calendario", icon: CalendarDays },
-];
+const NAV: Record<AreaRole, NavGroup[]> = {
+  coach: [
+    {
+      label: "Generale",
+      items: [
+        { title: "Dashboard", url: "/app/coach", icon: LayoutDashboard },
+        { title: "Atleti", url: "/app/coach/atleti", icon: Users },
+      ],
+    },
+    {
+      label: "Coaching",
+      items: [
+        { title: "Schede allenamento", url: "/app/coach/schede", icon: Dumbbell },
+        { title: "Piani nutrizionali", url: "/app/coach/nutrizione", icon: Apple },
+        { title: "Progressi e misure", url: "/app/coach/progressi", icon: LineChart },
+        { title: "Calendario", url: "/app/coach/calendario", icon: CalendarDays },
+      ],
+    },
+  ],
+  nutrizionista: [
+    {
+      label: "Generale",
+      items: [
+        { title: "Dashboard", url: "/app/nutrizione", icon: LayoutDashboard },
+        { title: "Atleti", url: "/app/nutrizione/atleti", icon: Users },
+      ],
+    },
+    {
+      label: "Nutrizione",
+      items: [
+        { title: "Piani nutrizionali", url: "/app/nutrizione/piani", icon: Apple },
+        { title: "Progressi e misure", url: "/app/nutrizione/progressi", icon: LineChart },
+        { title: "Calendario", url: "/app/nutrizione/calendario", icon: CalendarDays },
+      ],
+    },
+  ],
+  atleta: [
+    {
+      label: "Il mio percorso",
+      items: [
+        { title: "Dashboard", url: "/app/atleta", icon: LayoutDashboard },
+        { title: "Piano nutrizionale", url: "/app/atleta/nutrizione", icon: Apple },
+        { title: "Progressi e misure", url: "/app/atleta/progressi", icon: LineChart },
+        { title: "Calendario", url: "/app/atleta/calendario", icon: CalendarDays },
+      ],
+    },
+  ],
+  admin: [
+    {
+      label: "Amministrazione",
+      items: [{ title: "Pannello admin", url: "/app/admin", icon: Shield }],
+    },
+  ],
+};
 
 export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user, role, isAdmin, fullName, signOut } = useAuth();
+  const { user, activeRole, fullName, signOut } = useAuth();
   const { toast } = useToast();
+  const groups = activeRole ? NAV[activeRole] : [];
+  // La home dell'area è prefisso di tutte le sue pagine: confronto esatto.
   const isActive = (path: string) =>
-    path === "/app" ? pathname === "/app" : pathname.startsWith(path);
+    activeRole && path === ROLE_HOME[activeRole] ? pathname === path : pathname.startsWith(path);
 
   const displayName =
     fullName ||
@@ -100,82 +144,33 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="px-2">
-        <SidebarGroup>
-          {!collapsed && (
-            <SidebarGroupLabel className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium px-3">
-              Generale
-            </SidebarGroupLabel>
-          )}
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {mainItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive(item.url)}
-                    className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-primary data-[active=true]:font-medium rounded-lg h-10"
-                  >
-                    <NavLink to={item.url} className="flex items-center gap-3">
-                      <item.icon className="h-[18px] w-[18px] shrink-0" />
-                      {!collapsed && <span>{item.title}</span>}
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup>
-          {!collapsed && (
-            <SidebarGroupLabel className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium px-3">
-              Coaching
-            </SidebarGroupLabel>
-          )}
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {coachingItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive(item.url)}
-                    className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-primary data-[active=true]:font-medium rounded-lg h-10"
-                  >
-                    <NavLink to={item.url} className="flex items-center gap-3">
-                      <item.icon className="h-[18px] w-[18px] shrink-0" />
-                      {!collapsed && <span>{item.title}</span>}
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-        {isAdmin && (
-          <SidebarGroup>
+        {groups.map((group) => (
+          <SidebarGroup key={group.label}>
             {!collapsed && (
               <SidebarGroupLabel className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium px-3">
-                Amministrazione
+                {group.label}
               </SidebarGroupLabel>
             )}
             <SidebarGroupContent>
               <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive("/app/admin")}
-                    className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-primary data-[active=true]:font-medium rounded-lg h-10"
-                  >
-                    <NavLink to="/app/admin" className="flex items-center gap-3">
-                      <Shield className="h-[18px] w-[18px] shrink-0" />
-                      {!collapsed && <span>Pannello admin</span>}
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
+                {group.items.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={isActive(item.url)}
+                      className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-primary data-[active=true]:font-medium rounded-lg h-10"
+                    >
+                      <NavLink to={item.url} className="flex items-center gap-3">
+                        <item.icon className="h-[18px] w-[18px] shrink-0" />
+                        {!collapsed && <span>{item.title}</span>}
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-        )}
+        ))}
       </SidebarContent>
 
       <SidebarFooter className="p-3 border-t border-sidebar-border">
@@ -189,12 +184,12 @@ export function AppSidebar() {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5">
                 <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
-                {role && (
+                {activeRole && (
                   <Badge
                     variant="outline"
                     className="h-4 px-1.5 text-[9px] uppercase tracking-wider border-primary/40 text-primary bg-primary-soft/40 shrink-0"
                   >
-                    {ROLE_LABELS[role] ?? role}
+                    {ROLE_LABELS[activeRole]}
                   </Badge>
                 )}
               </div>
