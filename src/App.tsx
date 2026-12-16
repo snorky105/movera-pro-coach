@@ -16,6 +16,11 @@ import Dashboard, { RoleHomeRedirect } from "./pages/Dashboard";
 import Atleti from "./pages/Atleti";
 import Schede from "./pages/Schede";
 import Nutrizione from "./pages/Nutrizione";
+import AthleteNutrition from "./pages/AthleteNutrition";
+import AthleteProfile from "./pages/AthleteProfile";
+import AthleteProgress from "./pages/AthleteProgress";
+import AthleteTeam from "./pages/AthleteTeam";
+import AthleteWorkouts from "./pages/AthleteWorkouts";
 import Progressi from "./pages/Progressi";
 import Calendario from "./pages/Calendario";
 import Admin from "./pages/Admin";
@@ -56,6 +61,7 @@ const App = () => (
               <Route path="coach" element={roleArea("coach")}>
                 <Route index element={<Dashboard />} />
                 <Route path="atleti" element={<Atleti />} />
+                <Route path="atleti/:athleteId" element={<AthleteProfile />} />
                 <Route path="schede" element={<Schede />} />
                 <Route path="nutrizione" element={<Nutrizione />} />
                 <Route path="progressi" element={<Progressi />} />
@@ -64,14 +70,17 @@ const App = () => (
               <Route path="nutrizione" element={roleArea("nutrizionista")}>
                 <Route index element={<Dashboard />} />
                 <Route path="atleti" element={<Atleti />} />
+                <Route path="atleti/:athleteId" element={<AthleteProfile />} />
                 <Route path="piani" element={<Nutrizione />} />
                 <Route path="progressi" element={<Progressi />} />
                 <Route path="calendario" element={<Calendario />} />
               </Route>
               <Route path="atleta" element={roleArea("atleta")}>
                 <Route index element={<Dashboard />} />
-                <Route path="nutrizione" element={<Nutrizione />} />
-                <Route path="progressi" element={<Progressi />} />
+                <Route path="team" element={<AthleteTeam />} />
+                <Route path="schede" element={<AthleteWorkouts />} />
+                <Route path="nutrizione" element={<AthleteNutrition />} />
+                <Route path="progressi" element={<AthleteProgress />} />
                 <Route path="calendario" element={<Calendario />} />
               </Route>
               <Route path="admin" element={roleArea("admin")}>

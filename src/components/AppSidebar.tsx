@@ -75,9 +75,11 @@ const NAV: Record<AreaRole, NavGroup[]> = {
       label: "Il mio percorso",
       items: [
         { title: "Dashboard", url: "/app/atleta", icon: LayoutDashboard },
+        { title: "Le mie schede", url: "/app/atleta/schede", icon: Dumbbell },
         { title: "Piano nutrizionale", url: "/app/atleta/nutrizione", icon: Apple },
         { title: "Progressi e misure", url: "/app/atleta/progressi", icon: LineChart },
         { title: "Calendario", url: "/app/atleta/calendario", icon: CalendarDays },
+        { title: "Il mio Team & Inviti", url: "/app/atleta/team", icon: Users },
       ],
     },
   ],

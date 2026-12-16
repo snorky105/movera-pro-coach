@@ -1,0 +1,37 @@
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import type { PlanHeader } from "@/lib/planForm";
+
+export function Field({ label, value, onChange, className, ...input }: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+} & Omit<React.ComponentProps<typeof Input>, "value" | "onChange">) {
+  return (
+    <label className={`block space-y-1.5 ${className ?? ""}`}>
+      <span className="text-xs font-medium">{label}</span>
+      <Input {...input} value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+export function PlanFields({ value, onChange }: { value: PlanHeader; onChange: (next: PlanHeader) => void }) {
+  const set = (patch: Partial<PlanHeader>) => onChange({ ...value, ...patch });
+  return (
+    <div className="grid sm:grid-cols-3 gap-4">
+      <Field label="Titolo" value={value.title} onChange={(title) => set({ title })} maxLength={120} />
+      <Field label="Inizio" type="date" value={value.start_date} onChange={(start_date) => set({ start_date })} />
+      <Field label="Fine" type="date" value={value.end_date} onChange={(end_date) => set({ end_date })} />
+      <div className="sm:col-span-3 space-y-1.5">
+        <Label htmlFor="plan-description" className="text-xs">Descrizione</Label>
+        <Textarea
+          id="plan-description"
+          rows={2}
+          value={value.description}
+          onChange={(e) => set({ description: e.target.value })}
+        />
+      </div>
+    </div>
+  );
+}

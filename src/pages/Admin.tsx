@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Users, Shield, Dumbbell, Activity, Search, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { ROLE_LABELS, type AppRole } from "@/lib/roles";
+import type { AppRole } from "@/lib/roles";
+import { UserRolesEditor } from "@/components/UserRolesEditor";
 import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/StatCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,14 +20,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { useToast } from "@/hooks/use-toast";
 
 type ProfileRow = { id: string; full_name: string | null; created_at: string };
 type RoleRow = { id: string; user_id: string; role: AppRole };
@@ -53,11 +46,8 @@ type LogRow = {
   steps: number | null;
 };
 
-const ROLE_OPTIONS: AppRole[] = ["admin", "coach", "atleta", "nutrizionista", "user"];
-
 export default function Admin() {
-  const { user } = useAuth();
-  const { toast } = useToast();
+  const { user, refreshAccount } = useAuth();
   const [loading, setLoading] = useState(true);
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
   const [roles, setRoles] = useState<RoleRow[]>([]);
@@ -106,29 +96,10 @@ export default function Admin() {
     return profiles.filter((p) => (p.full_name ?? "").toLowerCase().includes(q));
   }, [profiles, query]);
 
-  const changeRole = async (userId: string, newRole: AppRole) => {
-    const current = rolesByUser.get(userId) ?? [];
-    const keepAdmin = current.filter((r) => r.role === "admin" && userId !== user?.id);
-    const toDelete = current.filter((r) => r.role !== newRole && !keepAdmin.includes(r));
-    if (toDelete.length) {
-      const { error } = await supabase
-        .from("user_roles")
-        .delete()
-        .in("id", toDelete.map((r) => r.id));
-      if (error) {
-        toast({ title: "Errore", description: error.message, variant: "destructive" });
-        return;
-      }
-    }
-    if (!current.some((r) => r.role === newRole)) {
-      const { error } = await supabase.from("user_roles").insert({ user_id: userId, role: newRole });
-      if (error) {
-        toast({ title: "Errore", description: error.message, variant: "destructive" });
-        return;
-      }
-    }
-    toast({ title: "Ruolo aggiornato", description: `${nameOf(userId)} → ${ROLE_LABELS[newRole]}` });
-    load();
+  const handleRolesChanged = async (userId: string) => {
+    const { data } = await supabase.from("user_roles").select("id, user_id, role");
+    if (data) setRoles(data);
+    if (userId === user?.id) refreshAccount(); // aggiorna subito il proprio RoleSwitcher
   };
 
   const totalVolume = logs.reduce((s, l) => s + (l.volume_kg ?? 0), 0);
@@ -186,14 +157,11 @@ export default function Admin() {
                     <TableHead>Nome</TableHead>
                     <TableHead>Ruoli</TableHead>
                     <TableHead>Registrato</TableHead>
-                    <TableHead className="text-right">Cambia ruolo</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredUsers.map((p) => {
                     const userRoles = rolesByUser.get(p.id) ?? [];
-                    const primary =
-                      userRoles.find((r) => r.role !== "admin")?.role ?? userRoles[0]?.role;
                     return (
                       <TableRow key={p.id}>
                         <TableCell className="font-medium">
@@ -203,40 +171,16 @@ export default function Admin() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <div className="flex gap-1.5 flex-wrap">
-                            {userRoles.length === 0 && (
-                              <span className="text-muted-foreground text-sm">—</span>
-                            )}
-                            {userRoles.map((r) => (
-                              <Badge
-                                key={r.id}
-                                variant="outline"
-                                className="border-primary/40 text-primary bg-primary/10"
-                              >
-                                {ROLE_LABELS[r.role] ?? r.role}
-                              </Badge>
-                            ))}
-                          </div>
+                          <UserRolesEditor
+                            userId={p.id}
+                            userName={nameOf(p.id)}
+                            roles={userRoles.map((r) => r.role)}
+                            isSelf={p.id === user?.id}
+                            onChanged={() => handleRolesChanged(p.id)}
+                          />
                         </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
                           {new Date(p.created_at).toLocaleDateString("it-IT")}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Select
-                            value={primary}
-                            onValueChange={(v) => changeRole(p.id, v as AppRole)}
-                          >
-                            <SelectTrigger className="w-[170px] ml-auto">
-                              <SelectValue placeholder="Seleziona" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {ROLE_OPTIONS.map((r) => (
-                                <SelectItem key={r} value={r}>
-                                  {ROLE_LABELS[r]}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
                         </TableCell>
                       </TableRow>
                     );
