@@ -590,6 +590,38 @@ select pg_temp.as_backend();
 delete from auth.users where id = :hana;
 select pg_temp.ok(pg_temp.chk($q$select count(*) > 0 from activity_log where action = 'assignment.accepted' and actor_id is null$q$), 'account eliminato: attività anonime');
 
+-- ----------------------- 17. accessi ed errori (fase 5b) --------------------
+select pg_temp.as_backend();
+delete from activity_log;
+update auth.users set last_sign_in_at = now() where id = :ivan;
+update auth.users set raw_user_meta_data = raw_user_meta_data, last_sign_in_at = last_sign_in_at where id = :ivan;
+update auth.users set encrypted_password = 'x' where id = :ivan;
+select pg_temp.ok(pg_temp.log(:ivan, $q$p_category => 'access'$q$) = 'access.login|Ivan|-|-,access.password|Ivan|-|-'
+              and pg_temp.log(:adm, $q$true, 'access'$q$) = 'access.login|Ivan|-|-,access.password|Ivan|-|-'
+              and pg_temp.log(:eve) = '', 'accessi visibili solo all''interessato e all''admin');
+select pg_temp.as_backend();
+alter table activity_log add constraint broken check (action <> 'access.login') not valid;
+update auth.users set last_sign_in_at = now() + interval '1 hour' where id = :ivan;
+select pg_temp.ok(pg_temp.chk($q$select last_sign_in_at > now() from auth.users where email='ivan@x'$q$), 'se il registro si rompe il login funziona lo stesso');
+alter table activity_log drop constraint broken;
+
+select pg_temp.ok(pg_temp.try(:ivan, $q$select report_error('query','Boom','stack','/app')$q$) like 'OK:%'
+              and pg_temp.try(:eve, $q$select report_error('query',' Boom ','altro','/app')$q$) like 'OK:%'
+              and pg_temp.try(:eve, $q$select report_error('query','  ')$q$) like 'OK:%'
+              and pg_temp.chk($q$select count(*) = 1 and bool_and(occurrences = 2 and stack = 'stack' and last_user_id = 'c0000000-0000-0000-0000-000000000002') from app_errors$q$), 'errori uguali raggruppati, vuoti ignorati');
+select pg_temp.ok(pg_temp.denied(:ivan, $q$insert into app_errors(fingerprint,source,message,is_anonymous) values ('x','query','x',false)$q$)
+              and pg_temp.denied(:ivan, $q$select report_error('inventata','x')$q$)
+              and pg_temp.rows(:ivan, 'select 1 from app_errors') = 0 and pg_temp.rows(:ivan, 'delete from app_errors') = 0
+              and pg_temp.rows(:adm, 'select 1 from app_errors') = 1, 'errori leggibili solo dall''admin');
+select pg_temp.as_backend();
+set local role anon;
+select report_error('script', 'anonimo ' || n) from generate_series(1, 30) n;
+reset role;
+select pg_temp.ok((select count(*) from app_errors where is_anonymous) = 20, 'chi non è registrato crea al massimo 20 errori nuovi all''ora');
+select pg_temp.ok(pg_temp.try(:ivan, $q$select report_error('script','reale')$q$) like 'OK:%'
+              and pg_temp.chk($q$select count(*) = 1 from app_errors where message='reale'$q$), 'il limite degli anonimi non blocca gli utenti');
+select pg_temp.ok(pg_temp.rows(:adm, $q$delete from app_errors where message='reale'$q$) = 1, 'l''admin elimina gli errori risolti');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

@@ -651,3 +651,22 @@ describe("fase 5: multisport e registro attività", () => {
     db.rpc = {};
   });
 });
+
+describe("fase 5b: errori dell'app", () => {
+  it("admin: legge gli errori e li segna come risolti dopo conferma", async () => {
+    open("/app/admin", ["admin"], {
+      app_errors: [{
+        fingerprint: "f1", source: "render", message: "Boom", stack: "at X", path: "/app/coach", user_agent: "UA",
+        occurrences: 3, first_seen: "2026-12-15T10:00:00Z", last_seen: "2026-12-16T10:00:00Z", user: null,
+      }],
+    });
+    await openTab(/Errori app/);
+    const item = within(await screen.findByRole("list", { name: "Errori" }));
+    item.getByText("Pagina bloccata");
+    item.getByText("3 volte");
+    fireEvent.click(item.getByRole("button", { name: "Risolto: Boom" }));
+    expect(writes("delete")).toHaveLength(0);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Risolto" }));
+    await waitFor(() => expect(writes("delete", "app_errors")[0]?.filters).toEqual([["eq", "fingerprint", "f1"]]));
+  });
+});

@@ -16,6 +16,7 @@ export const CATEGORIES: Record<string, string> = {
   Collaborazioni: "assignment,invitation",
   "Profilo e vetrina": "profile,sponsorship",
   Ruoli: "role",
+  Accessi: "access",
 };
 
 const LABELS: Record<string, string> = {
@@ -40,6 +41,8 @@ const LABELS: Record<string, string> = {
   "assignment.reopened": "Invito riaperto",
   "invitation.sent": "Invito inviato via email",
   "invitation.cancelled": "Invito via email annullato",
+  "access.login": "Accesso effettuato",
+  "access.password": "Password modificata",
   "role.added": "Ruolo assegnato",
   "role.removed": "Ruolo rimosso",
   "profile.updated": "Profilo vetrina modificato",
