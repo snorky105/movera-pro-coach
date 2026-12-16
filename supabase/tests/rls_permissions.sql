@@ -15,6 +15,9 @@
 \set carl  '''c0000000-0000-0000-0000-000000000001'''
 \set eve   '''c0000000-0000-0000-0000-000000000002'''
 \set nina  '''d0000000-0000-0000-0000-000000000001'''
+\set hana  '''a0000000-0000-0000-0000-000000000009'''
+\set ivan  '''c0000000-0000-0000-0000-000000000009'''
+\set lara  '''d0000000-0000-0000-0000-000000000009'''
 \set adm   '''f0000000-0000-0000-0000-000000000001'''
 begin;
 
@@ -344,6 +347,78 @@ select pg_temp.ok(pg_temp.rows(:adm, $q$update athlete_assignments set status='p
               and pg_temp.rows(:nina, 'select 1 from check_ins') = 0, 'riaperto in pending: nessun dato finché l''atleta non accetta');
 select pg_temp.ok(pg_temp.rows(:alice, $q$update athlete_assignments set status='active' where professional_id='d0000000-0000-0000-0000-000000000001'$q$) = 1
               and pg_temp.rows(:nina, 'select 1 from check_ins') > 0, 'l''atleta accetta di nuovo');
+
+-- -------------------- 12. vetrina, sponsorizzazioni, richieste (3c) ----------
+-- hana: atleta free; ivan: coach; lara: nutrizionista
+select pg_temp.as_backend();
+insert into auth.users (id, email, raw_user_meta_data) values
+  (:hana, 'hana@x', '{"role":"atleta","full_name":"Hana"}'), (:ivan, 'ivan@x', '{"role":"coach"}'), (:lara, 'lara@x', '{"role":"nutrizionista"}');
+insert into check_ins (athlete_id, checkin_date, weight_kg, shared) values (:hana, current_date, 60, true);
+select pg_temp.ok(pg_temp.rows(:ivan, $q$insert into professional_profiles(user_id,role_type,display_name) values ('c0000000-0000-0000-0000-000000000009','coach','Ivan')$q$) = 1, 'il professionista crea il proprio profilo');
+select pg_temp.ok(pg_temp.denied(:ivan, $q$insert into professional_profiles(user_id,role_type,display_name) values ('c0000000-0000-0000-0000-000000000009','nutrizionista','x')$q$)
+              and pg_temp.denied(:ivan, $q$insert into professional_profiles(user_id,role_type,display_name) values ('d0000000-0000-0000-0000-000000000009','nutrizionista','x')$q$)
+              and pg_temp.denied(:hana, $q$insert into professional_profiles(user_id,role_type,display_name) values ('a0000000-0000-0000-0000-000000000009','coach','x')$q$)
+              and pg_temp.denied(:adm,  $q$insert into professional_profiles(user_id,role_type,display_name) values ('f0000000-0000-0000-0000-000000000001','admin','x')$q$), 'profilo solo per sé e per un ruolo posseduto');
+select pg_temp.ok(pg_temp.denied(:lara, $q$insert into professional_profiles(user_id,role_type,display_name,is_sponsored,sponsored_until) values ('d0000000-0000-0000-0000-000000000009','nutrizionista','Lara',true,now()+interval '30 days')$q$)
+              and pg_temp.denied(:lara, $q$insert into professional_profiles(user_id,role_type,display_name,sponsored_until) values ('d0000000-0000-0000-0000-000000000009','nutrizionista','Lara',now()+interval '30 days')$q$), 'nessuno nasce sponsorizzato da solo');
+select pg_temp.ok(pg_temp.rows(:hana, 'select 1 from professional_profiles') = 0 and pg_temp.rows(:ivan, 'select 1 from professional_profiles') = 1
+              and pg_temp.rows(:adm, 'select 1 from professional_profiles') = 1 and pg_temp.denied(null, 'select public.request_professional(null,null)'), 'profilo nascosto: lo vedono solo il titolare e l''admin');
+select pg_temp.ok(pg_temp.denied(:hana, $q$select request_professional('c0000000-0000-0000-0000-000000000009','coaching')$q$), 'nessuna richiesta a chi non è in vetrina');
+select pg_temp.ok(pg_temp.denied(:ivan, $q$update professional_profiles set is_listed=true, works_online=false$q$)
+              and pg_temp.denied(:ivan, $q$update professional_profiles set avatar_url='http://x'$q$)
+              and pg_temp.denied(:ivan, $q$update professional_profiles set user_id='c0000000-0000-0000-0000-000000000002'$q$)
+              and pg_temp.rows(:ivan, $q$update professional_profiles set is_listed=true, specialties='{Forza}'$q$) = 1, 'messa in vetrina e vincoli');
+select pg_temp.ok(pg_temp.rows(:hana, 'select 1 from professional_profiles') = 1 and pg_temp.rows(:hana, $q$update professional_profiles set bio='x'$q$) = 0
+              and pg_temp.rows(:eve, $q$update professional_profiles set bio='x'$q$) = 0 and pg_temp.denied(:ivan, 'delete from professional_profiles'), 'in vetrina: visibile a tutti, modificabile solo dal titolare');
+-- sponsorizzazione
+select pg_temp.ok(pg_temp.denied(:ivan, $q$update professional_profiles set is_sponsored=true, sponsored_until=now()+interval '1 day'$q$)
+              and pg_temp.denied(:ivan, $q$update professional_profiles set sponsored_until=now()+interval '1 year'$q$), 'il professionista non si sponsorizza');
+select pg_temp.ok(pg_temp.rows(:adm, $q$update professional_profiles set is_sponsored=true, sponsored_until=now()+interval '30 days'$q$) = 1
+              and pg_temp.denied(:ivan, $q$update professional_profiles set sponsored_until=now()+interval '1 year'$q$)
+              and pg_temp.denied(:ivan, $q$update professional_profiles set is_sponsored=false$q$)
+              and pg_temp.rows(:ivan, $q$update professional_profiles set bio='Nuova bio'$q$) = 1
+              and pg_temp.chk($q$select is_sponsored and sponsored_until > now() from professional_profiles$q$), 'l''admin sponsorizza; il titolare modifica il resto senza toccarla');
+select pg_temp.as_backend();
+update professional_profiles set sponsored_until = now() + interval '60 days';
+select pg_temp.ok(pg_temp.chk($q$select sponsored_until > now() + interval '59 days' from professional_profiles$q$), 'il backend aggiorna la sponsorizzazione');
+-- richieste
+select pg_temp.ok(pg_temp.denied(:ivan, $q$select request_professional('c0000000-0000-0000-0000-000000000009','coaching')$q$)
+              and pg_temp.denied(:eve,  $q$select request_professional('c0000000-0000-0000-0000-000000000009','coaching')$q$)
+              and pg_temp.denied(:hana, $q$select request_professional('c0000000-0000-0000-0000-000000000009','nutrition')$q$)
+              and pg_temp.denied(:hana, $q$insert into athlete_assignments(athlete_id,professional_id,assignment_type,initiated_by) values ('a0000000-0000-0000-0000-000000000009','c0000000-0000-0000-0000-000000000009','coaching','athlete')$q$), 'solo un atleta richiede, solo via RPC e per il tipo in vetrina');
+select pg_temp.ok(pg_temp.rows(:hana, $q$select request_professional('c0000000-0000-0000-0000-000000000009','coaching')$q$) = 1
+              and pg_temp.rows(:hana, $q$select request_professional('c0000000-0000-0000-0000-000000000009','coaching')$q$) = 1
+              and pg_temp.chk($q$select count(*) = 1 and bool_and(status = 'pending' and initiated_by = 'athlete') from athlete_assignments where athlete_id='a0000000-0000-0000-0000-000000000009'$q$), 'richiesta creata una volta sola');
+select pg_temp.ok(pg_temp.rows(:ivan, $q$select 1 from profiles where full_name='Hana'$q$) = 1 and pg_temp.rows(:eve, $q$select 1 from profiles where full_name='Hana'$q$) = 0
+              and pg_temp.rows(:ivan, 'select 1 from check_ins') = 0, 'in attesa il professionista vede il nome, non i dati');
+select pg_temp.ok(pg_temp.denied(:hana, $q$update athlete_assignments set status='active'$q$)
+              and pg_temp.denied(:ivan, $q$update athlete_assignments set status='paused'$q$)
+              and pg_temp.denied(:ivan, $q$update athlete_assignments set initiated_by='professional'$q$), 'l''atleta non accetta la propria richiesta');
+select pg_temp.ok(pg_temp.rows(:ivan, $q$update athlete_assignments set status='active'$q$) = 1 and pg_temp.rows(:ivan, 'select 1 from check_ins') = 1
+              and pg_temp.denied(:hana, $q$select request_professional('c0000000-0000-0000-0000-000000000009','coaching')$q$), 'il professionista accetta; nessun duplicato se attivo');
+-- l'atleta revoca, l'admin riapre: deve accettare l'atleta, non il professionista
+select pg_temp.ok(pg_temp.rows(:hana, $q$update athlete_assignments set status='ended'$q$) = 1
+              and pg_temp.denied(:ivan, $q$update athlete_assignments set status='active'$q$)
+              and pg_temp.rows(:adm, $q$update athlete_assignments set status='pending' where athlete_id='a0000000-0000-0000-0000-000000000009'$q$) = 1
+              and pg_temp.denied(:ivan, $q$update athlete_assignments set status='active'$q$)
+              and pg_temp.rows(:ivan, 'select 1 from check_ins') = 0
+              and pg_temp.denied(:hana, $q$select request_professional('c0000000-0000-0000-0000-000000000009','coaching')$q$), 'riaperto dall''admin: serve di nuovo il consenso dell''atleta');
+select pg_temp.ok(pg_temp.rows(:hana, $q$update athlete_assignments set status='ended'$q$) = 1
+              and pg_temp.rows(:hana, $q$select request_professional('c0000000-0000-0000-0000-000000000009','coaching')$q$) = 1
+              and pg_temp.rows(:ivan, $q$update athlete_assignments set status='ended'$q$) = 1
+              and pg_temp.rows(:ivan, $q$select 1 from profiles where full_name='Hana'$q$) = 0
+              and pg_temp.rows(:hana, $q$select request_professional('c0000000-0000-0000-0000-000000000009','coaching')$q$) = 1
+              and pg_temp.rows(:hana, $q$update athlete_assignments set status='ended'$q$) = 1
+              and pg_temp.chk($q$select count(*) = 1 from athlete_assignments where athlete_id='a0000000-0000-0000-0000-000000000009'$q$), 'rifiuto, nuova richiesta e annullamento');
+-- gli inviti del professionista funzionano come prima
+select pg_temp.ok(pg_temp.try(:carl, $q$select invite_athlete('hana@x','coaching')$q$) like 'OK:%'
+              and pg_temp.denied(:carl, $q$update athlete_assignments set status='active' where athlete_id='a0000000-0000-0000-0000-000000000009'$q$)
+              and pg_temp.rows(:carl, $q$select 1 from profiles where full_name='Hana'$q$) = 0
+              and pg_temp.rows(:hana, $q$update athlete_assignments set status='active' where professional_id='c0000000-0000-0000-0000-000000000001'$q$) = 1, 'invito del professionista: accetta solo l''atleta');
+-- perdita del ruolo
+select pg_temp.ok(pg_temp.rows(:adm, $q$delete from user_roles where user_id='c0000000-0000-0000-0000-000000000009' and role='coach'$q$) = 1
+              and pg_temp.rows(:hana, 'select 1 from professional_profiles') = 0
+              and pg_temp.rows(:ivan, 'update professional_profiles set is_listed=true') = 0, 'senza ruolo si esce dalla vetrina');
 
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='

@@ -64,6 +64,7 @@ export type Database = {
           created_by: string | null
           ended_at: string | null
           id: string
+          initiated_by: Database["public"]["Enums"]["assignment_initiator"]
           invited_email: string | null
           professional_id: string
           started_at: string
@@ -78,6 +79,7 @@ export type Database = {
           created_by?: string | null
           ended_at?: string | null
           id?: string
+          initiated_by?: Database["public"]["Enums"]["assignment_initiator"]
           invited_email?: string | null
           professional_id: string
           started_at?: string
@@ -91,6 +93,7 @@ export type Database = {
           created_by?: string | null
           ended_at?: string | null
           id?: string
+          initiated_by?: Database["public"]["Enums"]["assignment_initiator"]
           invited_email?: string | null
           professional_id?: string
           started_at?: string
@@ -746,6 +749,69 @@ export type Database = {
           },
         ]
       }
+      professional_profiles: {
+        Row: {
+          avatar_url: string | null
+          bio: string | null
+          city: string | null
+          created_at: string
+          display_name: string
+          headline: string | null
+          id: string
+          is_listed: boolean
+          is_sponsored: boolean
+          role_type: Database["public"]["Enums"]["app_role"]
+          specialties: string[]
+          sponsored_until: string | null
+          updated_at: string
+          user_id: string
+          works_online: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          bio?: string | null
+          city?: string | null
+          created_at?: string
+          display_name: string
+          headline?: string | null
+          id?: string
+          is_listed?: boolean
+          is_sponsored?: boolean
+          role_type: Database["public"]["Enums"]["app_role"]
+          specialties?: string[]
+          sponsored_until?: string | null
+          updated_at?: string
+          user_id: string
+          works_online?: boolean
+        }
+        Update: {
+          avatar_url?: string | null
+          bio?: string | null
+          city?: string | null
+          created_at?: string
+          display_name?: string
+          headline?: string | null
+          id?: string
+          is_listed?: boolean
+          is_sponsored?: boolean
+          role_type?: Database["public"]["Enums"]["app_role"]
+          specialties?: string[]
+          sponsored_until?: string | null
+          updated_at?: string
+          user_id?: string
+          works_online?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professional_profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -1200,6 +1266,17 @@ export type Database = {
         Args: never
         Returns: string[]
       }
+      my_requester_ids: {
+        Args: never
+        Returns: string[]
+      }
+      request_professional: {
+        Args: {
+          p_professional_id: string
+          p_type: Database["public"]["Enums"]["assignment_type"]
+        }
+        Returns: string
+      }
       save_nutrition_plan: {
         Args: {
           _athlete_id: string
@@ -1222,6 +1299,9 @@ export type Database = {
         | "user"
         | "atleta"
         | "nutrizionista"
+      assignment_initiator:
+        | "professional"
+        | "athlete"
       assignment_status:
         | "pending"
         | "active"
@@ -1400,6 +1480,10 @@ export const Constants = {
         "user",
         "atleta",
         "nutrizionista",
+      ],
+      assignment_initiator: [
+        "professional",
+        "athlete",
       ],
       assignment_status: [
         "pending",

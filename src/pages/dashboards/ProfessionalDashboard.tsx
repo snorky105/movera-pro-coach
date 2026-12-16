@@ -77,6 +77,17 @@ export function ProfessionalDashboard({ greetingName }: { greetingName: string }
         <Skeleton className="h-96" />
       ) : (
         <>
+          {linked.data.requests > 0 && (
+            <Card className="p-4 mb-6 flex flex-wrap items-center gap-3 border-primary/40 bg-primary-soft/40">
+              <Users className="h-5 w-5 text-primary" />
+              <p className="text-sm flex-1">
+                {linked.data.requests === 1
+                  ? "Un atleta ti ha chiesto di seguirlo."
+                  : `${linked.data.requests} atleti ti hanno chiesto di seguirli.`}
+              </p>
+              <Button size="sm" asChild><Link to={`${base}/vetrina`}>Rispondi</Link></Button>
+            </Card>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             <StatCard label="Atleti attivi" value={String(athletes.length)} icon={Users} />
             <StatCard

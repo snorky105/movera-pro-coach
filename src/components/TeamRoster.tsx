@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AthleteRequests } from "@/components/AthleteRequests";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { InviteAthleteDialog } from "@/components/InviteAthleteDialog";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +19,7 @@ async function fetchTeam(professionalId: string, type: AssignmentType) {
     supabase
       .from("athlete_assignments")
       .select(
-        "id, status, created_at, invited_email, athlete_id, athlete:profiles!athlete_assignments_athlete_id_fkey(full_name)",
+        "id, status, created_at, initiated_by, invited_email, athlete_id, athlete:profiles!athlete_assignments_athlete_id_fkey(full_name)",
       )
       .eq("professional_id", professionalId)
       .eq("assignment_type", type)
@@ -66,7 +67,8 @@ export function TeamRoster({ type, basePath }: { type: AssignmentType; basePath:
 
   const byStatus = (...s: string[]) => data.assignments.filter((a) => s.includes(a.status));
   const active = byStatus("active");
-  const pending = byStatus("pending");
+  // Le richieste arrivate dagli atleti stanno in AthleteRequests.
+  const pending = byStatus("pending").filter((a) => a.initiated_by === "professional");
   const closed = byStatus("paused", "ended");
 
   return (
@@ -74,6 +76,8 @@ export function TeamRoster({ type, basePath }: { type: AssignmentType; basePath:
       <div className="flex justify-end">
         <InviteAthleteDialog type={type} onInvited={refresh} />
       </div>
+
+      <AthleteRequests type={type} />
 
       <Section title="Attivi" count={active.length} empty="Nessun atleta collegato. Invitane uno per iniziare.">
         {active.map((a) => (
@@ -140,7 +144,7 @@ export function TeamRoster({ type, basePath }: { type: AssignmentType; basePath:
               detail={
                 a.status === "paused"
                   ? "Condivisione in pausa: può riattivarla solo l'atleta"
-                  : "Rifiutato o chiuso: può riaprirlo solo un amministratore"
+                  : "Rifiutato o chiuso: può riaprirlo un amministratore, o l'atleta con una richiesta dalla vetrina"
               }
             >
               <Badge variant="outline">{a.status === "paused" ? "In pausa" : "Chiuso"}</Badge>
