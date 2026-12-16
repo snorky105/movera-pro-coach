@@ -2,9 +2,8 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { ROLE_HOME } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
-import { CoachDashboard } from "./dashboards/CoachDashboard";
 import { AthleteDashboard } from "./dashboards/AthleteDashboard";
-import { NutritionistDashboard } from "./dashboards/NutritionistDashboard";
+import { ProfessionalDashboard } from "./dashboards/ProfessionalDashboard";
 
 /** Dashboard dell'area corrente (montata sotto una rotta protetta per ruolo). */
 export default function Dashboard() {
@@ -16,8 +15,7 @@ export default function Dashboard() {
     "";
 
   if (activeRole === "atleta") return <AthleteDashboard greetingName={greetingName} />;
-  if (activeRole === "nutrizionista") return <NutritionistDashboard greetingName={greetingName} />;
-  return <CoachDashboard greetingName={greetingName} />;
+  return <ProfessionalDashboard key={activeRole} greetingName={greetingName} />;
 }
 
 /**

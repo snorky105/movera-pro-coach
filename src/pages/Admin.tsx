@@ -3,6 +3,7 @@ import { Users, Shield, Dumbbell, Activity, Search, RefreshCw } from "lucide-rea
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import type { AppRole } from "@/lib/roles";
+import { ClosedAssignments } from "@/components/ClosedAssignments";
 import { UserRolesEditor } from "@/components/UserRolesEditor";
 import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/StatCard";
@@ -134,7 +135,12 @@ export default function Admin() {
           <TabsTrigger value="atleti">Atleti</TabsTrigger>
           <TabsTrigger value="esercizi">Esercizi</TabsTrigger>
           <TabsTrigger value="log">Log allenamenti</TabsTrigger>
+          <TabsTrigger value="inviti">Inviti chiusi</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="inviti" className="mt-6">
+          <ClosedAssignments />
+        </TabsContent>
 
         <TabsContent value="utenti" className="mt-6">
           <Card>
