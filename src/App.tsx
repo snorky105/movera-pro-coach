@@ -15,6 +15,7 @@ import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
 import Dashboard, { RoleHomeRedirect } from "./pages/Dashboard";
 import Atleti from "./pages/Atleti";
+import Modelli from "./pages/Modelli";
 import Schede from "./pages/Schede";
 import Nutrizione from "./pages/Nutrizione";
 import AthleteNutrition from "./pages/AthleteNutrition";
@@ -74,6 +75,7 @@ const App = () => (
                 <Route path="vetrina" element={<Showcase />} />
                 <Route path="attivita" element={<Activity />} />
                 <Route path="schede" element={<Schede />} />
+                <Route path="modelli" element={<Modelli />} />
                 <Route path="nutrizione" element={<Nutrizione />} />
                 <Route path="progressi" element={<Progressi />} />
                 <Route path="calendario" element={<Calendario />} />

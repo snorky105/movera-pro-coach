@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { PlanActions, PlanCard } from "@/components/plans/PlanCard";
+import { TemplatePicker } from "@/components/plans/TemplatePicker";
 import { WorkoutPlanEditor } from "@/components/plans/WorkoutPlanEditor";
 import { WorkoutPlanView } from "@/components/plans/WorkoutPlanView";
 import { SetLogger } from "@/components/SetLogger";
@@ -9,14 +10,18 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePlanAccess } from "@/hooks/usePlanAccess";
 import { useToday } from "@/hooks/useToday";
+import { toast } from "@/hooks/use-toast";
 import { addDays, formatDate } from "@/lib/dates";
 import { activeFirst, fetchWorkoutPlans, plansKey, type WorkoutPlan } from "@/lib/plans";
 import { describeSets, fetchSetLogs, lastSession, setLogsKey } from "@/lib/setLogs";
+import { saveTemplate, type WorkoutTemplate } from "@/lib/templates";
 
 /** Schede di un atleta. `editable` solo per il coach; l'atleta gestisce le proprie e registra le serie. */
 export function WorkoutPlans({ athleteId, editable = false }: { athleteId: string; editable?: boolean }) {
-  const [editing, setEditing] = useState<WorkoutPlan | "new" | null>(null);
+  const [editing, setEditing] = useState<{ plan?: WorkoutPlan; from?: WorkoutTemplate } | null>(null);
   const access = usePlanAccess("workout_plans", athleteId, editable);
+  // I modelli sono del coach: l'atleta gestisce solo le proprie schede.
+  const withTemplates = access.canCreate && !access.own;
   const today = useToday();
   const since = addDays(today, -60);
   const { data, isPending, error } = useQuery({
@@ -35,8 +40,9 @@ export function WorkoutPlans({ athleteId, editable = false }: { athleteId: strin
   return (
     <div className="space-y-5">
       {access.canCreate && (
-        <div className="flex justify-end">
-          <Button className="gap-1.5" onClick={() => setEditing("new")}>
+        <div className="flex flex-wrap justify-end gap-2">
+          {withTemplates && <TemplatePicker onPick={(from) => setEditing({ from })} />}
+          <Button className="gap-1.5" onClick={() => setEditing({})}>
             <Plus className="h-4 w-4" /> Nuova scheda
           </Button>
         </div>
@@ -55,7 +61,16 @@ export function WorkoutPlans({ athleteId, editable = false }: { athleteId: strin
           plan={p}
           own={access.own}
           actions={
-            <PlanActions table="workout_plans" plan={p} athleteId={athleteId} access={access} onEdit={() => setEditing(p)} />
+            <>
+              <PlanActions
+                table="workout_plans"
+                plan={p}
+                athleteId={athleteId}
+                access={access}
+                onEdit={() => setEditing({ plan: p })}
+              />
+              {withTemplates && access.canEdit(p) && <SaveAsTemplate plan={p} />}
+            </>
           }
         >
           <WorkoutPlanView
@@ -67,7 +82,7 @@ export function WorkoutPlans({ athleteId, editable = false }: { athleteId: strin
               return (
                 sets.length > 0 && (
                   <p className="text-xs text-primary mt-1">
-                    Eseguito il {formatDate(sets[0].log_date)}: {describeSets(sets)}
+                    Eseguito il {formatDate(sets[0].log_date)}: {describeSets(sets, e.kind)}
                   </p>
                 )
               );
@@ -76,12 +91,23 @@ export function WorkoutPlans({ athleteId, editable = false }: { athleteId: strin
         </PlanCard>
       ))}
       {editing && (
-        <WorkoutPlanEditor
-          athleteId={athleteId}
-          plan={editing === "new" ? undefined : editing}
-          onClose={() => setEditing(null)}
-        />
+        <WorkoutPlanEditor athleteId={athleteId} {...editing} onClose={() => setEditing(null)} />
       )}
     </div>
+  );
+}
+
+function SaveAsTemplate({ plan }: { plan: WorkoutPlan }) {
+  const queryClient = useQueryClient();
+  const save = useMutation({
+    mutationFn: () => saveTemplate(null, plan),
+    onSuccess: () => toast({ title: "Modello salvato", description: "Lo trovi in Modelli di scheda." }),
+    onError: (e) => toast({ title: "Modello non salvato", description: e.message, variant: "destructive" }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["workout-templates"] }),
+  });
+  return (
+    <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate()}>
+      Salva come modello
+    </Button>
   );
 }

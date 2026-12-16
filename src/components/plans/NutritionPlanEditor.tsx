@@ -7,8 +7,8 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { parseNumber, rangeError, toInput } from "@/lib/numbers";
-import { headerError, headerOf, headerPayload } from "@/lib/planForm";
-import { DAY_LABELS, MEAL_LABELS, saveNutritionPlan, type MealType, type NutritionPlan } from "@/lib/plans";
+import { headerError, headerOf, headerPayload, visibilityNote } from "@/lib/planForm";
+import { DAY_LABELS, MEAL_LABELS, plansKey, saveNutritionPlan, type MealType, type NutritionPlan } from "@/lib/plans";
 
 type MacroForm = { kcal: string; protein_g: string; carbs_g: string; fat_g: string };
 type MealForm = MacroForm & {
@@ -98,17 +98,17 @@ export function NutritionPlanEditor({ athleteId, plan, onClose }: {
       });
     }
     const { kcal, ...macros } = target.values;
-    return { plan: { id: plan?.id ?? null, ...headerPayload(header), kcal_target: kcal, ...macros, meals: out } };
+    return { value: { id: plan?.id ?? null, ...headerPayload(header), kcal_target: kcal, ...macros, meals: out } };
   };
 
   return (
     <PlanEditorDialog
       title={plan ? "Modifica piano alimentare" : "Nuovo piano alimentare"}
-      table="nutrition_plans"
-      athleteId={athleteId}
-      status={plan?.status}
+      // Solo il professionista scrive piani alimentari.
+      description={visibilityNote(false, plan?.status)}
+      queryKey={plansKey("nutrition_plans", athleteId)}
       build={build}
-      save={saveNutritionPlan}
+      save={(value) => saveNutritionPlan(athleteId, value)}
       onClose={onClose}
     >
       <PlanFields value={header} onChange={setHeader} />

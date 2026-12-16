@@ -1,6 +1,7 @@
 import {
   LayoutDashboard,
   Users,
+  Copy,
   Dumbbell,
   History,
   Apple,
@@ -34,6 +35,7 @@ export const NAV: Record<AreaRole, NavGroup[]> = {
       label: "Coaching",
       items: [
         { title: "Schede allenamento", url: "/app/coach/schede", icon: Dumbbell },
+        { title: "Modelli di scheda", url: "/app/coach/modelli", icon: Copy },
         { title: "Piani nutrizionali", url: "/app/coach/nutrizione", icon: Apple },
         { title: "Progressi e misure", url: "/app/coach/progressi", icon: LineChart },
         { title: "Calendario", url: "/app/coach/calendario", icon: CalendarDays },

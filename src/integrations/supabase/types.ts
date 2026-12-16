@@ -1041,15 +1041,18 @@ export type Database = {
       }
       sports: {
         Row: {
+          default_kind: Database["public"]["Enums"]["exercise_kind"]
           id: string
           name: string
         }
         ComputedFields: never
         Insert: {
+          default_kind?: Database["public"]["Enums"]["exercise_kind"]
           id: string
           name: string
         }
         Update: {
+          default_kind?: Database["public"]["Enums"]["exercise_kind"]
           id?: string
           name?: string
         }
@@ -1269,10 +1272,14 @@ export type Database = {
           block_id: string
           created_at: string
           created_by: string | null
+          distance_m: number | null
+          duration_s: number | null
           exercise_name: string
           id: string
+          kind: Database["public"]["Enums"]["exercise_kind"]
           load_kg: number | null
           notes: string | null
+          pace_s_km: number | null
           position: number
           reps: string | null
           rest_seconds: number | null
@@ -1288,10 +1295,14 @@ export type Database = {
           block_id: string
           created_at?: string
           created_by?: string | null
+          distance_m?: number | null
+          duration_s?: number | null
           exercise_name: string
           id?: string
+          kind?: Database["public"]["Enums"]["exercise_kind"]
           load_kg?: number | null
           notes?: string | null
+          pace_s_km?: number | null
           position?: number
           reps?: string | null
           rest_seconds?: number | null
@@ -1306,10 +1317,14 @@ export type Database = {
           block_id?: string
           created_at?: string
           created_by?: string | null
+          distance_m?: number | null
+          duration_s?: number | null
           exercise_name?: string
           id?: string
+          kind?: Database["public"]["Enums"]["exercise_kind"]
           load_kg?: number | null
           notes?: string | null
+          pace_s_km?: number | null
           position?: number
           reps?: string | null
           rest_seconds?: number | null
@@ -1395,6 +1410,8 @@ export type Database = {
           athlete_id: string
           created_at: string
           created_by: string | null
+          distance_m: number | null
+          duration_s: number | null
           exercise_name: string
           id: string
           load_kg: number | null
@@ -1409,6 +1426,8 @@ export type Database = {
           athlete_id: string
           created_at?: string
           created_by?: string | null
+          distance_m?: number | null
+          duration_s?: number | null
           exercise_name: string
           id?: string
           load_kg?: number | null
@@ -1422,6 +1441,8 @@ export type Database = {
           athlete_id?: string
           created_at?: string
           created_by?: string | null
+          distance_m?: number | null
+          duration_s?: number | null
           exercise_name?: string
           id?: string
           load_kg?: number | null
@@ -1445,6 +1466,48 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "workout_exercises"
             referencedColumns: ["id", "athlete_id"]
+          },
+        ]
+      }
+      workout_templates: {
+        Row: {
+          blocks: Json
+          created_at: string
+          created_by: string
+          description: string | null
+          id: string
+          sport: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocks?: Json
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          id?: string
+          sport?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          blocks?: Json
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          id?: string
+          sport?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workout_templates_sport_fkey"
+            columns: ["sport"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1628,6 +1691,12 @@ export type Database = {
         | "whoop"
         | "oura"
         | "other"
+      exercise_kind:
+        | "load"
+        | "run"
+        | "swim"
+        | "bike"
+        | "time"
       meal_type:
         | "breakfast"
         | "snack_am"
@@ -1816,6 +1885,13 @@ export const Constants = {
         "whoop",
         "oura",
         "other",
+      ],
+      exercise_kind: [
+        "load",
+        "run",
+        "swim",
+        "bike",
+        "time",
       ],
       meal_type: [
         "breakfast",

@@ -1,3 +1,13 @@
+import type { PlanStatus } from "@/lib/plans";
+
+/** Chi vedrà il piano di un atleta una volta salvato. */
+export const visibilityNote = (own: boolean, status?: PlanStatus) =>
+  own
+    ? "Le bozze le vedi solo tu. I professionisti attivi del tuo team vedono i piani che attivi."
+    : status === "active"
+      ? "Il piano è attivo: l'atleta vedrà subito le modifiche."
+      : "L'atleta vedrà il piano solo quando lo attiverai.";
+
 /** Campi comuni alle testate di schede e piani alimentari, come stringhe da form. */
 export type PlanHeader = { title: string; description: string; start_date: string; end_date: string };
 
