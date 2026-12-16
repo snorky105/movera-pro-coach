@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { AnamnesisForm } from "@/components/AnamnesisForm";
+import { FoodDiary } from "@/components/FoodDiary";
 import { MetricsPanel } from "@/components/MetricsPanel";
 import { PageHeader } from "@/components/PageHeader";
+import { PrivateNotes } from "@/components/PrivateNotes";
 import { NutritionPlans } from "@/components/plans/NutritionPlans";
 import { WorkoutPlans } from "@/components/plans/WorkoutPlans";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -63,12 +65,16 @@ export default function AthleteProfile() {
               <TabsTrigger value="andamento">Andamento</TabsTrigger>
               <TabsTrigger value="allenamento">Allenamento{!isCoach && " (sola lettura)"}</TabsTrigger>
               <TabsTrigger value="nutrizione">Nutrizione{isCoach && " (sola lettura)"}</TabsTrigger>
+              <TabsTrigger value="diario">Diario alimentare</TabsTrigger>
               {!isCoach && <TabsTrigger value="anamnesi">Anamnesi</TabsTrigger>}
+              <TabsTrigger value="note">Note private</TabsTrigger>
             </TabsList>
             <TabsContent value="andamento"><MetricsPanel athleteId={athleteId} /></TabsContent>
             <TabsContent value="allenamento"><WorkoutPlans athleteId={athleteId} editable={isCoach} /></TabsContent>
             <TabsContent value="nutrizione"><NutritionPlans athleteId={athleteId} editable={!isCoach} /></TabsContent>
+            <TabsContent value="diario"><FoodDiary athleteId={athleteId} /></TabsContent>
             {!isCoach && <TabsContent value="anamnesi"><AnamnesisForm athleteId={athleteId} /></TabsContent>}
+            <TabsContent value="note"><PrivateNotes athleteId={athleteId} type={type} /></TabsContent>
           </Tabs>
         </>
       )}

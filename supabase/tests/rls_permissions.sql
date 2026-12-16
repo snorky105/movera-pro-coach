@@ -81,7 +81,7 @@ insert into public.workout_exercises (block_id, athlete_id, exercise_name) value
 insert into public.nutrition_plans (id, athlete_id, title) values ('22222222-2222-2222-2222-222222222222', :alice, 'Dieta');
 insert into public.nutrition_meals (plan_id, athlete_id, name) values ('22222222-2222-2222-2222-222222222222', :alice, 'Colazione');
 insert into public.nutrition_anamnesis (athlete_id, allergies) values (:alice, 'noci');
-insert into public.coaching_notes (athlete_id, content) values (:alice, 'nota');
+insert into public.coaching_notes (athlete_id, content, created_by) values (:alice, 'nota', :carl);
 
 -- ------------------------------------------------- 1. visibilità dati --------
 select pg_temp.ok(pg_temp.rows(:alice, 'select 1 from check_ins') = 2,        'atleta vede tutti i propri check-in');
@@ -701,6 +701,46 @@ select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000000cc', $q$inse
 select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000000cc', $q$select 1 where jsonb_array_length(export_my_data()->'workout_templates') = 1$q$) = 1, 'i modelli sono nella copia dei dati');
 select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000000cc', 'select delete_my_account()') like 'OK:%'
               and pg_temp.chk($q$select not exists (select 1 from workout_templates)$q$), 'i modelli si cancellano con l''account');
+
+-- ---------------- 20. note private e diario alimentare (fase 8) -------------
+select pg_temp.as_backend();
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a0000000-0000-0000-0000-0000000000ee', 'zoe-f8@x', '{"role":"atleta","full_name":"Zoe"}'),
+  ('c0000000-0000-0000-0000-0000000000ee', 'leo-f8@x', '{"role":"coach","full_name":"Leo"}'),
+  ('c0000000-0000-0000-0000-0000000000ff', 'kim-f8@x', '{"role":"coach","full_name":"Kim"}'),
+  ('d0000000-0000-0000-0000-0000000000ee', 'nut-f8@x', '{"role":"nutrizionista","full_name":"Nut"}');
+insert into athlete_assignments(athlete_id,professional_id,assignment_type,status) values
+  ('a0000000-0000-0000-0000-0000000000ee','c0000000-0000-0000-0000-0000000000ee','coaching','active'),
+  ('a0000000-0000-0000-0000-0000000000ee','d0000000-0000-0000-0000-0000000000ee','nutrition','active');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000000ee', $q$insert into coaching_notes(athlete_id,content) values ('a0000000-0000-0000-0000-0000000000ee','di Leo')$q$) = 1
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000000ee', $q$insert into nutrition_notes(athlete_id,content) values ('a0000000-0000-0000-0000-0000000000ee','di Nut')$q$) = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000ee', $q$update coaching_notes set content='di Leo 2'$q$) = 1, 'ogni professionista scrive le proprie note');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000000ee', 'select 1 from coaching_notes') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000000ee', 'select 1 from nutrition_notes') = 0
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000000ee', 'select 1 from coaching_notes') = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000ee', 'select 1 from nutrition_notes') = 0
+              and pg_temp.rows(:adm, 'select 1 from coaching_notes') = 0, 'note invisibili ad atleta, altro professionista e admin');
+select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000000ff', $q$insert into coaching_notes(athlete_id,content) values ('a0000000-0000-0000-0000-0000000000ee','x')$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000000ee', $q$insert into coaching_notes(athlete_id,content) values ('a0000000-0000-0000-0000-0000000000ee','  ')$q$), 'note solo sui propri atleti e non vuote');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000000ee', $q$select 1 where jsonb_array_length(export_my_data()->'coaching_notes') = 1$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000000ee', $q$select 1 where export_my_data()->'coaching_notes' = '[]'$q$) = 1, 'le note sono nella copia dei dati di chi le scrive');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000000ee', $q$insert into food_diary_entries(athlete_id,meal_type,description,kcal) values ('a0000000-0000-0000-0000-0000000000ee','lunch','Riso',500)$q$) = 1
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000000ee', $q$insert into food_diary_entries(athlete_id,description) values ('a0000000-0000-0000-0000-0000000000ee',' ')$q$)
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000ee', 'select 1 from food_diary_entries') = 1
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000000ee', 'select 1 from food_diary_entries') = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000ff', 'select 1 from food_diary_entries') = 0, 'diario alimentare: scrive l''atleta, leggono i suoi professionisti');
+select pg_temp.ok(pg_temp.rows('d0000000-0000-0000-0000-0000000000ee', $q$update food_diary_entries set kcal=1$q$) = 0
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000000ee', 'delete from food_diary_entries') = 0
+              and pg_temp.denied('d0000000-0000-0000-0000-0000000000ee', $q$insert into food_diary_entries(athlete_id,description) values ('a0000000-0000-0000-0000-0000000000ee','x')$q$), 'i professionisti non scrivono nel diario');
+select pg_temp.as_backend();
+update athlete_assignments set status='ended' where professional_id='c0000000-0000-0000-0000-0000000000ee';
+insert into athlete_assignments(athlete_id,professional_id,assignment_type,status) values
+  ('a0000000-0000-0000-0000-0000000000ee','c0000000-0000-0000-0000-0000000000ff','coaching','active');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000000ff', 'select 1 from coaching_notes') = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000ff', 'delete from coaching_notes') = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000ee', 'select 1 from coaching_notes') = 0, 'chi subentra non legge le note del collega, chi smette perde l''accesso');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000000ee', 'select delete_my_account()') like 'OK:%'
+              and pg_temp.chk($q$select not exists (select 1 from coaching_notes where content like 'di Leo%')$q$), 'le note si cancellano con l''autore');
 
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='

@@ -12,7 +12,14 @@ type CheckIn = {
   sleep_hours: number | null;
   steps: number | null;
 };
-type SetLog = { athlete_id: string; log_date: string; reps: number | null; load_kg: number | null };
+type SetLog = {
+  athlete_id: string;
+  log_date: string;
+  reps: number | null;
+  load_kg: number | null;
+  distance_m: number | null;
+  duration_s: number | null;
+};
 
 /** Una riga per atleta e giorno: i check-in condivisi più gli allenamenti registrati. */
 export function mergeDays(checkIns: CheckIn[], sets: SetLog[]): CoachDailyLog[] {
@@ -25,6 +32,8 @@ export function mergeDays(checkIns: CheckIn[], sets: SetLog[]): CoachDailyLog[] 
         log_date,
         trained: false,
         volume_kg: null,
+        distance_m: null,
+        duration_s: null,
         session_result: null,
         sleep_hours: null,
         steps: null,
@@ -39,6 +48,8 @@ export function mergeDays(checkIns: CheckIn[], sets: SetLog[]): CoachDailyLog[] 
     d.trained = true;
     // A corpo libero il volume resta vuoto, non zero.
     if (s.reps !== null && s.load_kg !== null) d.volume_kg = (d.volume_kg ?? 0) + s.reps * s.load_kg;
+    if (s.distance_m !== null) d.distance_m = (d.distance_m ?? 0) + s.distance_m;
+    if (s.duration_s !== null) d.duration_s = (d.duration_s ?? 0) + s.duration_s;
   }
   return [...days.values()].sort((a, b) => a.log_date.localeCompare(b.log_date));
 }
@@ -60,7 +71,7 @@ export async function fetchLinkedLogs(ids: string[], start: string | null, end: 
     fetchAll((a, b) =>
       supabase
         .from("workout_set_logs")
-        .select("athlete_id, log_date, reps, load_kg")
+        .select("athlete_id, log_date, reps, load_kg, distance_m, duration_s")
         .in("athlete_id", ids)
         .gte("log_date", from)
         .lte("log_date", to)

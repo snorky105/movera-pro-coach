@@ -856,3 +856,69 @@ describe("fase 7: modelli e allenamenti per sport", () => {
     expect(writes("upsert")[0].args[0]).toMatchObject([{ set_number: 1, reps: null, load_kg: null, distance_m: 400, duration_s: 104 }, { distance_m: 300, duration_s: null }]);
   });
 });
+
+describe("fase 8: note private e diario alimentare", () => {
+  const meal = (over = {}) => ({
+    id: "f1", athlete_id: "me", entry_date: today, meal_type: "lunch", description: "Riso e pollo",
+    kcal: 600, protein_g: 40, carbs_g: null, fat_g: null, ...over,
+  });
+
+  it("l'atleta annota un pasto di oggi e vede totale e obiettivo", async () => {
+    open("/app/atleta/diario", ["atleta"], {
+      food_diary_entries: [meal(), meal({ id: "f2", meal_type: "breakfast", description: "Latte", kcal: null, protein_g: 8 })],
+      nutrition_plans: [{ ...diet("active"), athlete_id: "me" }],
+    });
+    await screen.findByText("600 kcal, P 48 g");
+    screen.getByText("1 pasto senza calorie");
+    await screen.findByText(/Obiettivo: 2\.?200 kcal/);
+    const meals = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(meals.findIndex((t) => t?.includes("Latte"))).toBeLessThan(meals.findIndex((t) => t?.includes("Riso")));
+    expect(screen.getByRole("button", { name: "Giorno successivo" })).toBeDisabled();
+
+    click("Aggiungi pasto");
+    click("Salva pasto");
+    await screen.findByText("Scrivi cosa hai mangiato.");
+    type("Cosa hai mangiato", " Yogurt ");
+    type("Calorie", "150");
+    click("Salva pasto");
+    await waitFor(() => expect(writes("insert", "food_diary_entries")).toHaveLength(1));
+    expect(writes("insert")[0].args[0]).toEqual({
+      athlete_id: "me", entry_date: today, meal_type: "breakfast", description: "Yogurt",
+      kcal: 150, protein_g: null, carbs_g: null, fat_g: null,
+    });
+  });
+
+  it("il coach legge il diario della settimana senza poterlo modificare", async () => {
+    open("/app/coach/atleti/ath", ["coach"], {
+      athlete_assignments: [linked("coaching")], food_diary_entries: [meal({ athlete_id: "ath" })],
+    });
+    await openTab(/Diario alimentare/);
+    await screen.findByText("Riso e pollo");
+    const names = within(screen.getByRole("tabpanel")).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual(["Settimana precedente", "Settimana successiva"]);
+  });
+
+  it.each([
+    ["coach", "/app/coach", "coaching", "coaching_notes"],
+    ["nutrizionista", "/app/nutrizione", "nutrition", "nutrition_notes"],
+  ])("note private del %s: aggiunge, modifica ed elimina", async (role, base, kind, table) => {
+    open(`${base}/atleti/ath`, [role], {
+      athlete_assignments: [linked(kind)],
+      [table]: [{ id: "n1", athlete_id: "ath", content: "Ginocchio delicato", created_at: "2026-12-01T08:00:00Z" }],
+    });
+    await openTab(/Note private/);
+    await screen.findByText("Ginocchio delicato");
+    expect(screen.getByRole("button", { name: "Aggiungi nota" })).toBeDisabled();
+    type("Nuova nota", "Preferisce la mattina");
+    click("Aggiungi nota");
+    await waitFor(() => expect(writes("insert", table)[0]?.args).toEqual([{ athlete_id: "ath", content: "Preferisce la mattina" }]));
+    click("Modifica");
+    type(/^Nota del/, "Ginocchio a posto");
+    click("Salva nota");
+    await waitFor(() => expect(writes("update", table)[0]?.args).toEqual([{ content: "Ginocchio a posto" }]));
+    fireEvent.click(await screen.findByRole("button", { name: "Elimina" }));
+    expect(writes("delete")).toHaveLength(0);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Elimina" }));
+    await waitFor(() => expect(writes("delete", table)[0]?.filters).toEqual([["eq", "id", "n1"]]));
+  });
+});

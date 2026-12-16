@@ -1,9 +1,11 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { formatDuration } from "@/lib/effort";
 import {
   calculateAthleteStats,
   formatDateIt,
   formatNumber,
+  toKm,
   type CoachAthlete,
   type CoachDailyLog,
 } from "./coachExport";
@@ -135,6 +137,7 @@ function drawWeightChart(
     const previous = coordinates[index];
     doc.line(previous.x, previous.y, point.x, point.y);
   });
+  doc.setLineWidth(0.2); // altrimenti resta spesso per tutto il resto del documento
   doc.setFillColor(...PURPLE);
   coordinates.forEach((point) => doc.circle(point.x, point.y, 1, "F"));
 
@@ -145,7 +148,8 @@ function drawWeightChart(
   });
 }
 
-function drawVolumeChart(
+/** Volume per chi lavora con i carichi, chilometri per chi registra solo distanze. */
+function drawTrainingChart(
   doc: jsPDF,
   logs: CoachDailyLog[],
   x: number,
@@ -153,16 +157,18 @@ function drawVolumeChart(
   width: number,
   height: number,
 ) {
-  chartFrame(doc, "Volume allenamento (kg)", x, y, width, height);
-  const points = logs
-    .filter((log) => log.trained && typeof log.volume_kg === "number")
-    .sort((a, b) => a.log_date.localeCompare(b.log_date));
+  const trained = logs.filter((log) => log.trained).sort((a, b) => a.log_date.localeCompare(b.log_date));
+  const byDistance = trained.every((log) => log.volume_kg === null) && trained.some((log) => log.distance_m);
+  const points = trained
+    .map((log) => ({ log_date: log.log_date, value: byDistance ? toKm(log.distance_m) : log.volume_kg }))
+    .filter((point): point is { log_date: string; value: number } => typeof point.value === "number");
+  chartFrame(doc, byDistance ? "Distanza percorsa (km)" : "Volume allenamento (kg)", x, y, width, height);
   if (!points.length) {
     emptyChart(doc, x, y + 4, width, height - 4);
     return;
   }
 
-  const values = points.map((point) => point.volume_kg as number);
+  const values = points.map((point) => point.value);
   const max = Math.max(...values, 1);
   const left = x + 9;
   const right = x + width - 5;
@@ -178,12 +184,12 @@ function drawVolumeChart(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6);
   doc.setTextColor(...MUTED);
-  doc.text(formatNumber(max, 0), x + 2, top + 1);
+  doc.text(formatNumber(max, byDistance ? 1 : 0), x + 2, top + 1);
   doc.text("0", x + 5, bottom + 1);
 
   doc.setFillColor(...LIME);
   points.forEach((point, index) => {
-    const barHeight = ((point.volume_kg as number) / max) * plotHeight;
+    const barHeight = (point.value / max) * plotHeight;
     doc.rect(left + index * step + (step - barWidth) / 2, bottom - barHeight, barWidth, barHeight, "F");
   });
 
@@ -201,6 +207,8 @@ function dailyRows(logs: CoachDailyLog[]) {
       formatDateIt(log.log_date),
       log.trained ? "Sì" : "No",
       formatNumber(log.volume_kg, 0) || "-",
+      formatNumber(toKm(log.distance_m), 2) || "-",
+      log.duration_s ? formatDuration(log.duration_s) : "-",
       formatNumber(log.weight_kg) || "-",
       formatNumber(log.sleep_hours) || "-",
       formatNumber(log.steps, 0) || "-",
@@ -215,7 +223,7 @@ export function buildSummaryPdf(
 ) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const generated = new Date().toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
-  addHeader(doc, "Report statistiche roster", rangeLabel);
+  addHeader(doc, "Report statistiche atleti", rangeLabel);
 
   const totalVolume = logs.reduce(
     (sum, log) => sum + (log.trained && typeof log.volume_kg === "number" ? log.volume_kg : 0),
@@ -240,7 +248,7 @@ export function buildSummaryPdf(
 
   autoTable(doc, {
     startY: 76,
-    head: [["Atleta", "Stato", "Allenamenti", "Volume kg", "Peso medio", "Ultimo peso", "Sonno h", "Passi medi"]],
+    head: [["Atleta", "Stato", "Allenamenti", "Volume kg", "Km", "Tempo", "Peso medio", "Ultimo peso", "Sonno h", "Passi medi"]],
     body: athletes.map((athlete) => {
       const stats = calculateAthleteStats(logs.filter((log) => log.athlete_id === athlete.id));
       return [
@@ -248,6 +256,8 @@ export function buildSummaryPdf(
         athlete.status,
         String(stats.trainedDays),
         formatNumber(stats.totalVolume, 0),
+        formatNumber(toKm(stats.totalDistance), 2) || "-",
+        stats.totalDuration ? formatDuration(stats.totalDuration) : "-",
         formatNumber(stats.averageWeight) || "-",
         formatNumber(stats.latestWeight) || "-",
         formatNumber(stats.averageSleep) || "-",
@@ -274,16 +284,21 @@ export function buildSummaryPdf(
     doc.text(details || "Nessuna informazione aggiuntiva", 14, 38, { maxWidth: 182 });
     if (athlete.notes) doc.text(`Note: ${athlete.notes}`, 14, 44, { maxWidth: 182 });
 
-    const boxWidth = 58;
-    metricBox(doc, 14, 51, boxWidth, "Giorni allenati", String(stats.trainedDays));
-    metricBox(doc, 76, 51, boxWidth, "Volume totale", `${formatNumber(stats.totalVolume, 0)} kg`);
-    metricBox(doc, 138, 51, boxWidth, "Peso medio", stats.averageWeight === null ? "-" : `${formatNumber(stats.averageWeight)} kg`);
-    metricBox(doc, 14, 72, boxWidth, "Variazione peso", stats.weightDelta === null ? "-" : `${stats.weightDelta > 0 ? "+" : ""}${formatNumber(stats.weightDelta)} kg`);
-    metricBox(doc, 76, 72, boxWidth, "Sonno medio", stats.averageSleep === null ? "-" : `${formatNumber(stats.averageSleep)} h`);
-    metricBox(doc, 138, 72, boxWidth, "Passi medi", stats.averageSteps === null ? "-" : formatNumber(stats.averageSteps, 0));
+    const km = toKm(stats.totalDistance);
+    const boxes: [string, string][] = [
+      ["Giorni allenati", String(stats.trainedDays)],
+      ["Volume totale", `${formatNumber(stats.totalVolume, 0)} kg`],
+      ["Distanza totale", km === null ? "-" : `${formatNumber(km, 2)} km`],
+      ["Tempo registrato", stats.totalDuration ? formatDuration(stats.totalDuration) : "-"],
+      ["Peso medio", stats.averageWeight === null ? "-" : `${formatNumber(stats.averageWeight)} kg`],
+      ["Variazione peso", stats.weightDelta === null ? "-" : `${stats.weightDelta > 0 ? "+" : ""}${formatNumber(stats.weightDelta)} kg`],
+      ["Sonno medio", stats.averageSleep === null ? "-" : `${formatNumber(stats.averageSleep)} h`],
+      ["Passi medi", stats.averageSteps === null ? "-" : formatNumber(stats.averageSteps, 0)],
+    ];
+    boxes.forEach(([label, value], i) => metricBox(doc, 14 + (i % 4) * 46, 51 + Math.floor(i / 4) * 21, 44, label, value));
 
     drawWeightChart(doc, athleteLogs, 14, 99, 88, 53);
-    drawVolumeChart(doc, athleteLogs, 108, 99, 88, 53);
+    drawTrainingChart(doc, athleteLogs, 108, 99, 88, 53);
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
@@ -291,7 +306,7 @@ export function buildSummaryPdf(
     doc.text("Dati giornalieri", 14, 162);
     autoTable(doc, {
       startY: 166,
-      head: [["Data", "Allenato", "Volume kg", "Peso kg", "Sonno h", "Passi", "Risultato sessione"]],
+      head: [["Data", "Allenato", "Volume kg", "Km", "Tempo", "Peso kg", "Sonno h", "Passi", "Risultato sessione"]],
       body: dailyRows(athleteLogs),
       theme: "grid",
       styles: { font: "helvetica", fontSize: 7, cellPadding: 1.8, textColor: INK, lineColor: BORDER },
@@ -301,10 +316,12 @@ export function buildSummaryPdf(
         0: { cellWidth: 20 },
         1: { cellWidth: 16 },
         2: { cellWidth: 20 },
-        3: { cellWidth: 18 },
+        3: { cellWidth: 15 },
         4: { cellWidth: 17 },
-        5: { cellWidth: 19 },
-        6: { cellWidth: 72 },
+        5: { cellWidth: 18 },
+        6: { cellWidth: 17 },
+        7: { cellWidth: 19 },
+        8: { cellWidth: 40 },
       },
       margin: { left: 14, right: 14, bottom: 18 },
     });
@@ -330,12 +347,14 @@ export function buildDailyPdf(
 
   autoTable(doc, {
     startY: 37,
-    head: [["Atleta", "Data", "Allenato", "Volume kg", "Peso kg", "Sonno h", "Passi", "Risultato sessione"]],
+    head: [["Atleta", "Data", "Allenato", "Volume kg", "Km", "Tempo", "Peso kg", "Sonno h", "Passi", "Risultato sessione"]],
     body: sortedLogs.map((log) => [
       athleteById.get(log.athlete_id)?.full_name ?? "Atleta rimosso",
       formatDateIt(log.log_date),
       log.trained ? "Sì" : "No",
       formatNumber(log.volume_kg, 0) || "-",
+      formatNumber(toKm(log.distance_m), 2) || "-",
+      log.duration_s ? formatDuration(log.duration_s) : "-",
       formatNumber(log.weight_kg) || "-",
       formatNumber(log.sleep_hours) || "-",
       formatNumber(log.steps, 0) || "-",
@@ -345,7 +364,7 @@ export function buildDailyPdf(
     styles: { font: "helvetica", fontSize: 8, cellPadding: 2, textColor: INK, lineColor: BORDER },
     headStyles: { fillColor: INK, textColor: WHITE, fontStyle: "bold" },
     alternateRowStyles: { fillColor: LIGHT },
-    columnStyles: { 0: { cellWidth: 42 }, 7: { cellWidth: 88 } },
+    columnStyles: { 0: { cellWidth: 42 }, 9: { cellWidth: 62 } },
     margin: { left: 14, right: 14, bottom: 18 },
   });
 

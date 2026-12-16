@@ -13,6 +13,9 @@ export type CoachDailyLog = {
   log_date: string;
   trained: boolean;
   volume_kg: number | null;
+  /** Solo dagli allenamenti registrati dagli atleti collegati. */
+  distance_m?: number | null;
+  duration_s?: number | null;
   session_result: string | null;
   sleep_hours: number | null;
   steps: number | null;
@@ -25,6 +28,8 @@ export type AthleteStats = {
   loggedDays: number;
   trainedDays: number;
   totalVolume: number;
+  totalDistance: number;
+  totalDuration: number;
   averageWeight: number | null;
   latestWeight: number | null;
   weightDelta: number | null;
@@ -59,6 +64,8 @@ export function calculateAthleteStats(logs: CoachDailyLog[]): AthleteStats {
       (sum, log) => sum + (log.trained && typeof log.volume_kg === "number" ? log.volume_kg : 0),
       0,
     ),
+    totalDistance: logs.reduce((sum, log) => sum + (log.distance_m ?? 0), 0),
+    totalDuration: logs.reduce((sum, log) => sum + (log.duration_s ?? 0), 0),
     averageWeight: average(numericValues(logs, "weight_kg")),
     latestWeight,
     weightDelta: firstWeight !== null && latestWeight !== null ? latestWeight - firstWeight : null,
@@ -66,6 +73,10 @@ export function calculateAthleteStats(logs: CoachDailyLog[]): AthleteStats {
     averageSteps: average(numericValues(logs, "steps")),
   };
 }
+
+/** Metri in km e secondi in minuti; null se non c'è nulla da riportare. */
+export const toKm = (meters?: number | null) => (meters ? Math.round(meters / 10) / 100 : null);
+export const toMinutes = (seconds?: number | null) => (seconds ? Math.round(seconds / 6) / 10 : null);
 
 export function toLocalIsoDate(date: Date) {
   const year = date.getFullYear();
@@ -119,6 +130,8 @@ export function buildSummaryCsv(athletes: CoachAthlete[], logs: CoachDailyLog[])
     "Giorni con dati",
     "Giorni allenati",
     "Volume totale (kg)",
+    "Distanza totale (km)",
+    "Tempo registrato (min)",
     "Peso medio (kg)",
     "Ultimo peso (kg)",
     "Variazione peso (kg)",
@@ -138,6 +151,8 @@ export function buildSummaryCsv(athletes: CoachAthlete[], logs: CoachDailyLog[])
       stats.loggedDays,
       stats.trainedDays,
       stats.totalVolume,
+      toKm(stats.totalDistance),
+      toMinutes(stats.totalDuration),
       stats.averageWeight,
       stats.latestWeight,
       stats.weightDelta,
@@ -158,6 +173,8 @@ export function buildDailyCsv(athletes: CoachAthlete[], logs: CoachDailyLog[]) {
     "Data",
     "Allenato",
     "Volume (kg)",
+    "Distanza (km)",
+    "Tempo (min)",
     "Peso (kg)",
     "Sonno (h)",
     "Passi",
@@ -178,6 +195,8 @@ export function buildDailyCsv(athletes: CoachAthlete[], logs: CoachDailyLog[]) {
         formatDateIt(log.log_date),
         log.trained ? "Sì" : "No",
         log.volume_kg,
+        toKm(log.distance_m),
+        toMinutes(log.duration_s),
         log.weight_kg,
         log.sleep_hours,
         log.steps,
