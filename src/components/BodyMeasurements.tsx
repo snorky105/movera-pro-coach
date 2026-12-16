@@ -35,7 +35,7 @@ export function BodyMeasurements({ athleteId, own }: { athleteId: string; own: b
   return (
     <Card className="p-6 border-border/60">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h2 className="font-display text-xl font-semibold">Misure corporee</h2>
+        <h2 className="font-display text-xl font-bold">Misure corporee</h2>
         <Button variant="outline" className="gap-1.5" data-html2canvas-ignore onClick={() => setEditing("new")}>
           <Plus className="h-4 w-4" /> Nuove misure
         </Button>

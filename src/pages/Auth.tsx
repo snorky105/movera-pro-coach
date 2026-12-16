@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { ArrowLeft, Loader2, Mail, Lock, User as UserIcon, Briefcase } from "lucide-react";
+import { Loader2, Mail, Lock, User as UserIcon, Briefcase } from "lucide-react";
+import { AuthLayout } from "@/components/AuthLayout";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -211,54 +211,17 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background relative overflow-hidden flex flex-col">
-      <div
-        className="absolute -top-40 -left-40 h-[500px] w-[500px] rounded-full opacity-20 blur-3xl pointer-events-none"
-        style={{ background: "hsl(var(--primary))" }}
-      />
-      <div
-        className="absolute -bottom-40 -right-40 h-[500px] w-[500px] rounded-full opacity-15 blur-3xl pointer-events-none"
-        style={{ background: "hsl(var(--accent))" }}
-      />
-
-      <header className="relative container py-6">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-base"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Torna al sito
-        </Link>
-      </header>
-
-      <main className="relative flex-1 flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md space-y-6">
-          <div className="text-center space-y-3">
-            <Link to="/" className="inline-flex items-center gap-2.5">
-              <div className="h-11 w-11 rounded-xl bg-gradient-primary flex items-center justify-center shadow-soft">
-                <span className="font-display text-primary-foreground text-xl font-semibold leading-none">
-                  M
-                </span>
-              </div>
-              <span className="font-display text-2xl font-semibold tracking-tight">Movera</span>
-            </Link>
-            <h1 className="font-display text-3xl font-semibold tracking-tight">
-              {forgotMode
-                ? "Recupera password"
-                : tab === "login"
-                  ? "Bentornato"
-                  : "Crea il tuo account"}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {forgotMode
-                ? "Ti invieremo un link per reimpostare la password."
-                : tab === "login"
-                  ? "Accedi per gestire i tuoi atleti."
-                  : "Inizia gratis, nessuna carta richiesta."}
-            </p>
-          </div>
-
-          <Card className="p-6 border-border/60 bg-card/80 backdrop-blur-xl shadow-elevated">
+    <AuthLayout
+      title={forgotMode ? "Recupera la password" : tab === "login" ? "Accedi a Movera" : "Crea il tuo account"}
+      description={
+        forgotMode
+          ? "Ti inviamo un link per sceglierne una nuova."
+          : tab === "login"
+            ? "Coach, nutrizionisti e atleti entrano da qui."
+            : "È gratis e non serve una carta."
+      }
+      back={{ to: "/", label: "Torna al sito" }}
+    >
             {forgotMode ? (
               forgotSent ? (
                 <div className="space-y-5 text-center py-2">
@@ -266,7 +229,7 @@ export default function AuthPage() {
                     <Mail className="h-5 w-5" />
                   </div>
                   <div className="space-y-1.5">
-                    <h2 className="font-display text-lg font-semibold">Controlla la tua email</h2>
+                    <h2 className="font-display text-lg font-bold">Controlla la tua email</h2>
                     <p className="text-sm text-muted-foreground">
                       Se l'indirizzo <span className="text-foreground font-medium">{forgotEmail}</span> è
                       registrato, riceverai un link per reimpostare la password. Controlla anche lo spam.
@@ -338,8 +301,8 @@ export default function AuthPage() {
                 <div className="absolute inset-0 flex items-center">
                   <span className="w-full border-t border-border/60" />
                 </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-card px-2 text-muted-foreground tracking-wider">
+                <div className="relative flex justify-center text-sm">
+                  <span className="bg-background px-3 text-muted-foreground">
                     oppure
                   </span>
                 </div>
@@ -484,9 +447,7 @@ export default function AuthPage() {
               </TabsContent>
             </Tabs>
             )}
-          </Card>
-
-          <p className="text-center text-xs text-muted-foreground">
+          <p className="mt-6 text-sm text-muted-foreground">
             Continuando accetti i nostri{" "}
             <Link to="/termini" className="text-foreground hover:underline">
               Termini
@@ -497,9 +458,7 @@ export default function AuthPage() {
             </Link>
             .
           </p>
-        </div>
-      </main>
-    </div>
+    </AuthLayout>
   );
 }
 

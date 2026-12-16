@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { ArrowLeft, Loader2, Lock, CheckCircle2 } from "lucide-react";
+import { Loader2, Lock, CheckCircle2 } from "lucide-react";
+import { AuthLayout } from "@/components/AuthLayout";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -103,34 +103,11 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="min-h-screen bg-background relative overflow-hidden flex flex-col">
-      <div
-        className="absolute -top-40 -left-40 h-[500px] w-[500px] rounded-full opacity-20 blur-3xl pointer-events-none"
-        style={{ background: "hsl(var(--primary))" }}
-      />
-
-      <header className="relative container py-6">
-        <Link
-          to="/auth"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-base"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Torna al login
-        </Link>
-      </header>
-
-      <main className="relative flex-1 flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md space-y-6">
-          <div className="text-center space-y-2">
-            <h1 className="font-display text-3xl font-semibold tracking-tight">
-              Imposta nuova password
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Scegli una password sicura: almeno 8 caratteri.
-            </p>
-          </div>
-
-          <Card className="p-6 border-border/60 bg-card/80 backdrop-blur-xl shadow-elevated">
+    <AuthLayout
+      title="Scegli una nuova password"
+      description="Usa almeno 8 caratteri."
+      back={{ to: "/auth", label: "Torna all'accesso" }}
+    >
             {done ? (
               <div className="flex flex-col items-center text-center gap-3 py-4">
                 <CheckCircle2 className="h-10 w-10 text-primary" />
@@ -187,9 +164,6 @@ export default function ResetPassword() {
                 </Button>
               </form>
             )}
-          </Card>
-        </div>
-      </main>
-    </div>
+    </AuthLayout>
   );
 }

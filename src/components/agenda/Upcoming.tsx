@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { WeekLanes, type LaneEvent } from "@/components/agenda/WeekLanes";
 import { useAuth } from "@/hooks/useAuth";
 import { useToday } from "@/hooks/useToday";
 import { CALENDAR_KEY, fetchAppointments, fetchPlanned, isCurrent, plannedTitle } from "@/lib/agenda";
@@ -10,25 +11,26 @@ import { ROLE_HOME } from "@/lib/roles";
 
 const MAX = 6;
 
-/** Allenamenti (solo atleta) e appuntamenti da oggi ai prossimi 7 giorni. Vuoto: non occupa spazio. */
+/** Da oggi ai prossimi 7 giorni: corsie per l'atleta, elenco degli appuntamenti per il professionista. */
 export function Upcoming() {
   const { user, activeRole } = useAuth();
   const today = useToday();
   const isAthlete = activeRole === "atleta";
   const to = addDays(today, 6);
-  const { data = [], error } = useQuery({
+  const { data = [], error, isSuccess } = useQuery({
     queryKey: [...CALENDAR_KEY, "upcoming", user?.id, isAthlete, today],
-    queryFn: async () => {
+    queryFn: async (): Promise<LaneEvent[]> => {
       const [planned, appointments] = await Promise.all([
         isAthlete ? fetchPlanned([user!.id], today, to) : [],
         fetchAppointments(isAthlete ? "athlete_id" : "professional_id", user!.id, today, to),
       ]);
       return [
-        ...planned.filter((p) => isCurrent(p, today)).map((p) => ({ id: p.id, day: p.day, time: "", label: plannedTitle(p) })),
+        ...planned.filter((p) => isCurrent(p, today)).map((p) => ({ id: p.id, day: p.day, time: "", label: plannedTitle(p), kind: "planned" as const })),
         ...appointments
           .filter((a) => !a.cancelled_at)
           .map((a) => ({
             id: a.id,
+            kind: "appointment" as const,
             day: toDay(new Date(a.starts_at)),
             time: formatDate(a.starts_at, "HH:mm"),
             label: [a.title, (isAthlete ? a.professional : a.athlete)?.full_name].filter(Boolean).join(", con "),
@@ -38,13 +40,15 @@ export function Upcoming() {
     enabled: !!user && !!activeRole,
   });
   if (error) return <p className="text-sm text-destructive mb-6">Agenda non disponibile: {error.message}</p>;
-  if (!data.length || !activeRole) return null;
+  if (!isSuccess || !activeRole) return null;
   const base = `${ROLE_HOME[activeRole]}/calendario`;
+  if (isAthlete) return <WeekLanes today={today} events={data} calendar={base} />;
+  if (!data.length) return null;
 
   return (
     <Card className="p-6 mb-6 border-border/60" role="region" aria-label="Prossimi 7 giorni">
       <div className="flex items-center justify-between gap-3 mb-3">
-        <h2 className="font-display text-lg font-semibold">Prossimi 7 giorni</h2>
+        <h2 className="font-display text-lg font-bold">Prossimi 7 giorni</h2>
         <Button size="sm" variant="outline" asChild><Link to={base}>Calendario</Link></Button>
       </div>
       <ul className="divide-y divide-border/60">

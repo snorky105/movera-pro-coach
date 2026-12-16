@@ -32,7 +32,7 @@ export function WorkoutPlanView({ plan, renderExercise }: {
     <div className="space-y-6">
       {plan.blocks.map((b, bi) => (
         <section key={b.id ?? bi}>
-          <h4 className="font-display font-semibold mb-1">{b.title}</h4>
+          <h4 className="font-display font-bold mb-1">{b.title}</h4>
           {b.notes && <p className="text-sm text-muted-foreground mb-2 whitespace-pre-line">{b.notes}</p>}
           <ul className="divide-y divide-border/60 border-y border-border/60">
             {b.exercises.map((e, ei) => (

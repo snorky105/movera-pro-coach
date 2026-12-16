@@ -7,7 +7,6 @@ export default function AthleteDiary() {
   return (
     <div className="p-6 md:p-10 max-w-3xl mx-auto">
       <PageHeader
-        eyebrow="Nutrizione"
         title="Diario alimentare"
         description="Annota cosa mangi ogni giorno. Lo leggono anche il coach e il nutrizionista che ti seguono."
       />

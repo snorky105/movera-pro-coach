@@ -28,7 +28,7 @@ export function RoleHomeRedirect({ page }: { page?: "atleti" | "schede" | "progr
   if (!activeRole) {
     return (
       <div className="p-6 md:p-10 max-w-xl mx-auto text-center space-y-4">
-        <h1 className="font-display text-2xl font-semibold text-foreground">Nessuna area disponibile</h1>
+        <h1 className="font-display text-2xl font-bold text-foreground">Nessuna area disponibile</h1>
         <p className="text-muted-foreground">
           Non risulta un ruolo attivo per il tuo account. Riprova; se il problema continua,
           contatta un amministratore.

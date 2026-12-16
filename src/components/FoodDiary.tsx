@@ -85,7 +85,7 @@ export function FoodDiary({ athleteId, editable = false }: { athleteId: string; 
             <section key={day} aria-label={formatDate(day)}>
               <Card className="p-6 border-border/60">
                 <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 mb-3">
-                  <h3 className="font-display font-semibold first-letter:uppercase">{formatDate(day, "EEEE d MMMM")}</h3>
+                  <h3 className="font-display font-bold first-letter:uppercase">{formatDate(day, "EEEE d MMMM")}</h3>
                   <div className="text-sm tabular-nums sm:text-right">
                     <p>{macroText(sumMacros(entries)) || "Calorie non indicate"}</p>
                     {uncounted > 0 && uncounted < entries.length && (

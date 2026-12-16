@@ -48,7 +48,7 @@ export function PlanCard({ plan, own, actions, children }: Props) {
     <Card className="p-6 border-border/60">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
         <div>
-          <h3 className="font-display text-xl font-semibold flex flex-wrap items-center gap-2.5">
+          <h3 className="font-display text-xl font-bold flex flex-wrap items-center gap-2.5">
             {plan.title}
             <Badge variant={plan.status === "active" ? "default" : "outline"}>{STATUS_LABELS[plan.status]}</Badge>
             {plan.sport && <Badge variant="secondary">{nameOf(plan.sport)}</Badge>}

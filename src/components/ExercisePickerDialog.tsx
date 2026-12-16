@@ -96,7 +96,7 @@ export function ExercisePickerDialog({ trigger, onPick }: Props) {
               {grouped.map(({ group, items }) => (
                 <div key={group}>
                   <div className="flex items-center justify-between mb-2">
-                    <h4 className="font-display text-sm font-semibold text-foreground uppercase tracking-wider">
+                    <h4 className="font-display text-sm font-bold text-foreground">
                       {group}
                     </h4>
                     <Badge variant="secondary" className="bg-primary-soft text-primary border-0">

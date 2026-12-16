@@ -7,7 +7,6 @@ export default function AthleteWorkouts() {
   return (
     <div className="p-6 md:p-10 max-w-5xl mx-auto">
       <PageHeader
-        eyebrow="Allenamento"
         title="Le mie schede"
         description="Crea le tue schede o segui quelle del coach, e registra l'allenamento di oggi."
       />

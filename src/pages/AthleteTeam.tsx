@@ -58,7 +58,6 @@ export default function AthleteTeam() {
   return (
     <div className="p-6 md:p-10 max-w-4xl mx-auto">
       <PageHeader
-        eyebrow="Condivisione"
         title="Il mio Team & Inviti"
         description="Decidi chi può vedere i tuoi dati. Puoi sospendere la condivisione in qualsiasi momento."
       >
@@ -76,7 +75,7 @@ export default function AthleteTeam() {
       {data && (
         <div className="space-y-8">
           <section aria-label="Inviti ricevuti">
-            <h2 className="font-display text-xl font-semibold mb-3">Inviti ricevuti ({invites.length})</h2>
+            <h2 className="font-display text-xl font-bold mb-3">Inviti ricevuti ({invites.length})</h2>
             <Card className="border-border/60 divide-y divide-border/60">
               {invites.length === 0 && <p className="px-5 py-6 text-sm text-muted-foreground">Nessun invito in attesa.</p>}
               {invites.map((a) => (
@@ -110,7 +109,7 @@ export default function AthleteTeam() {
 
           {requests.length > 0 && (
             <section aria-label="Richieste inviate">
-              <h2 className="font-display text-xl font-semibold mb-3">Richieste inviate ({requests.length})</h2>
+              <h2 className="font-display text-xl font-bold mb-3">Richieste inviate ({requests.length})</h2>
               <Card className="border-border/60 divide-y divide-border/60">
                 {requests.map((a) => (
                   <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
@@ -135,7 +134,7 @@ export default function AthleteTeam() {
           )}
 
           <section aria-label="Il mio team">
-            <h2 className="font-display text-xl font-semibold mb-3">Il mio team ({team.length})</h2>
+            <h2 className="font-display text-xl font-bold mb-3">Il mio team ({team.length})</h2>
             <Card className="border-border/60 divide-y divide-border/60">
               {team.length === 0 && <p className="px-5 py-6 text-sm text-muted-foreground">Nessun professionista collegato.</p>}
               {team.map((a) => {

@@ -1,16 +1,15 @@
 export default function Cookie() {
   return (
-    <article className="space-y-10 animate-fade-in-up">
+    <article className="space-y-10">
       <header className="space-y-3">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent font-medium">Legale</p>
-        <h1 className="font-display text-4xl md:text-5xl font-semibold tracking-tight">
+        <h1 className="font-display text-4xl md:text-5xl font-bold tracking-tight">
           Cookie Policy
         </h1>
         <p className="text-sm text-muted-foreground">Ultimo aggiornamento: 29 aprile 2026</p>
       </header>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-semibold">1. Cosa sono i cookie</h2>
+        <h2 className="font-display text-2xl font-bold">1. Cosa sono i cookie</h2>
         <p className="text-muted-foreground leading-relaxed">
           I cookie sono piccoli file di testo che i siti web salvano sul tuo dispositivo durante la
           navigazione, per memorizzare informazioni utili al funzionamento o all'analisi del servizio.
@@ -18,12 +17,12 @@ export default function Cookie() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-semibold">2. Tipologie di cookie utilizzati</h2>
+        <h2 className="font-display text-2xl font-bold">2. Tipologie di cookie utilizzati</h2>
 
         <div className="space-y-4">
-          <div className="rounded-xl border border-border/60 bg-card/60 p-5">
+          <div className="rounded-xl border border-border/60 bg-card p-5">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="font-display text-lg font-semibold">Cookie tecnici</h3>
+              <h3 className="font-display text-lg font-bold">Cookie tecnici</h3>
               <span className="text-xs px-2 py-0.5 rounded-full bg-primary-soft text-primary font-medium">
                 Sempre attivi
               </span>
@@ -34,10 +33,10 @@ export default function Cookie() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-border/60 bg-card/60 p-5">
+          <div className="rounded-xl border border-border/60 bg-card p-5">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="font-display text-lg font-semibold">Cookie analitici</h3>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-accent-soft text-accent font-medium">
+              <h3 className="font-display text-lg font-bold">Cookie analitici</h3>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-foreground font-medium">
                 Opzionali
               </span>
             </div>
@@ -47,10 +46,10 @@ export default function Cookie() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-border/60 bg-card/60 p-5">
+          <div className="rounded-xl border border-border/60 bg-card p-5">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="font-display text-lg font-semibold">Cookie di terze parti</h3>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-accent-soft text-accent font-medium">
+              <h3 className="font-display text-lg font-bold">Cookie di terze parti</h3>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-foreground font-medium">
                 Opzionali
               </span>
             </div>
@@ -63,7 +62,7 @@ export default function Cookie() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-semibold">3. Tabella cookie</h2>
+        <h2 className="font-display text-2xl font-bold">3. Tabella cookie</h2>
         <div className="overflow-x-auto rounded-xl border border-border/60">
           <table className="w-full text-sm">
             <thead className="bg-muted/50">
@@ -95,7 +94,7 @@ export default function Cookie() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-semibold">4. Gestione del consenso</h2>
+        <h2 className="font-display text-2xl font-bold">4. Gestione del consenso</h2>
         <p className="text-muted-foreground leading-relaxed">
           Al primo accesso ti viene mostrato un banner che permette di accettare o rifiutare i
           cookie non essenziali. Puoi modificare le tue preferenze in qualsiasi momento dalle
@@ -104,7 +103,7 @@ export default function Cookie() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-semibold">5. Disabilitazione dei cookie</h2>
+        <h2 className="font-display text-2xl font-bold">5. Disabilitazione dei cookie</h2>
         <p className="text-muted-foreground leading-relaxed">
           Puoi disabilitare i cookie tramite le impostazioni del tuo browser. Tieni presente che
           la disabilitazione dei cookie tecnici potrebbe compromettere il corretto funzionamento
@@ -113,7 +112,7 @@ export default function Cookie() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-semibold">6. Contatti</h2>
+        <h2 className="font-display text-2xl font-bold">6. Contatti</h2>
         <p className="text-muted-foreground leading-relaxed">
           Per qualsiasi domanda relativa ai cookie scrivi a
           <a href="mailto:privacy@movera.app" className="text-primary hover:underline"> privacy@movera.app</a>.

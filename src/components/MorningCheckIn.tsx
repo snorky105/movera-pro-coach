@@ -49,10 +49,10 @@ export function MorningCheckIn({ athleteId }: { athleteId: string }) {
   });
 
   return (
-    <Card className="p-6 shadow-soft border-border/60">
+    <Card className="p-6 border-border/60">
       <div className="flex items-center gap-2 mb-5">
         <Sun className="h-5 w-5 text-primary" />
-        <h2 className="font-display text-xl font-semibold">Check-in Mattutino</h2>
+        <h2 className="font-display text-xl font-bold">Check-in del mattino</h2>
         <span className="text-sm text-muted-foreground ml-auto">{formatDate(today)}</span>
       </div>
       {error ? (

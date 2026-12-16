@@ -18,7 +18,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     if (!this.state.failed) return this.props.children;
     return (
       <div role="alert" className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
-        <h1 className="font-display text-2xl font-semibold">Qualcosa è andato storto</h1>
+        <h1 className="font-display text-2xl font-bold">Qualcosa è andato storto</h1>
         <p className="text-sm text-muted-foreground max-w-md">
           Abbiamo registrato l'errore. I dati già salvati sono al sicuro: ricarica la pagina per continuare.
         </p>

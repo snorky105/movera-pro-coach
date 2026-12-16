@@ -1,26 +1,19 @@
 import { Link, Outlet, NavLink } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { Wordmark } from "@/components/Wordmark";
 import { Button } from "@/components/ui/button";
 
 export default function LegalLayout() {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 bg-primary text-primary-foreground">
         <div className="container flex h-16 items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="h-9 w-9 rounded-xl bg-gradient-primary flex items-center justify-center shadow-soft transition-base group-hover:scale-105">
-              <span className="font-display text-primary-foreground text-lg font-semibold leading-none">
-                M
-              </span>
-            </div>
-            <span className="font-display text-xl font-semibold tracking-tight">Movera</span>
-          </Link>
+          <Link to="/"><Wordmark className="text-xl" /></Link>
 
           <nav className="hidden md:flex items-center gap-6 text-sm">
             <NavLink
               to="/privacy"
               className={({ isActive }) =>
-                `transition-base ${isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`
+                `transition-base ${isActive ? "font-semibold underline underline-offset-8 decoration-2" : "hover:underline underline-offset-8"}`
               }
             >
               Privacy
@@ -28,7 +21,7 @@ export default function LegalLayout() {
             <NavLink
               to="/termini"
               className={({ isActive }) =>
-                `transition-base ${isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`
+                `transition-base ${isActive ? "font-semibold underline underline-offset-8 decoration-2" : "hover:underline underline-offset-8"}`
               }
             >
               Termini
@@ -36,7 +29,7 @@ export default function LegalLayout() {
             <NavLink
               to="/cookie"
               className={({ isActive }) =>
-                `transition-base ${isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`
+                `transition-base ${isActive ? "font-semibold underline underline-offset-8 decoration-2" : "hover:underline underline-offset-8"}`
               }
             >
               Cookie
@@ -44,17 +37,16 @@ export default function LegalLayout() {
             <NavLink
               to="/contatti"
               className={({ isActive }) =>
-                `transition-base ${isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`
+                `transition-base ${isActive ? "font-semibold underline underline-offset-8 decoration-2" : "hover:underline underline-offset-8"}`
               }
             >
               Contatti
             </NavLink>
           </nav>
 
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild size="sm" className="bg-lane-yellow text-foreground hover:bg-white">
             <Link to="/">
-              <ArrowLeft className="h-4 w-4" />
-              Home
+              Torna al sito
             </Link>
           </Button>
         </div>
@@ -64,14 +56,14 @@ export default function LegalLayout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-border/60">
-        <div className="container py-10 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
+      <footer className="bg-primary text-primary-foreground">
+        <div className="container py-10 flex flex-col md:flex-row items-center justify-between gap-4 text-sm">
           <span>© {new Date().getFullYear()} Movera</span>
           <div className="flex items-center gap-6">
-            <Link to="/privacy" className="hover:text-foreground transition-base">Privacy</Link>
-            <Link to="/termini" className="hover:text-foreground transition-base">Termini</Link>
-            <Link to="/cookie" className="hover:text-foreground transition-base">Cookie</Link>
-            <Link to="/contatti" className="hover:text-foreground transition-base">Contatti</Link>
+            <Link to="/privacy" className="hover:underline underline-offset-4">Privacy</Link>
+            <Link to="/termini" className="hover:underline underline-offset-4">Termini</Link>
+            <Link to="/cookie" className="hover:underline underline-offset-4">Cookie</Link>
+            <Link to="/contatti" className="hover:underline underline-offset-4">Contatti</Link>
           </div>
         </div>
       </footer>

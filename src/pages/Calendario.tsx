@@ -23,13 +23,14 @@ import { ROLE_HOME } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 const WEEKDAYS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
-const KINDS: Record<EventKind, { label: string; dot: string }> = {
-  planned: { label: "Allenamenti in programma", dot: "border-2 border-primary" },
-  appointment: { label: "Appuntamenti", dot: "bg-amber-400" },
-  workout: { label: "Allenamenti svolti", dot: "bg-primary" },
-  "check-in": { label: "Check-in", dot: "bg-accent" },
-  measure: { label: "Misure", dot: "bg-sky-400" },
-  plan: { label: "Inizio e fine piani", dot: "bg-foreground" },
+/** Stessi colori della pagina iniziale; il testo è sempre scuro su chiaro o bianco sul verde. */
+const KINDS: Record<EventKind, { label: string; fill: string }> = {
+  planned: { label: "Allenamenti in programma", fill: "bg-lane-yellow text-foreground" },
+  appointment: { label: "Appuntamenti", fill: "bg-lane-pink text-foreground" },
+  workout: { label: "Allenamenti svolti", fill: "bg-primary text-primary-foreground" },
+  "check-in": { label: "Check-in", fill: "bg-lane-sky text-foreground" },
+  measure: { label: "Misure", fill: "bg-secondary text-foreground" },
+  plan: { label: "Inizio e fine piani", fill: "bg-card text-foreground ring-1 ring-inset ring-input" },
 };
 const MAX_IN_CELL = 2;
 
@@ -113,7 +114,6 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow="Agenda"
         title="Calendario"
         description={
           isAthlete
@@ -145,7 +145,7 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
             <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Mese successivo" onClick={() => goTo(shiftMonth(month, 1))}>
               <ChevronRight className="h-4 w-4" />
             </Button>
-            <h2 className="font-display text-xl font-semibold capitalize ml-2" aria-live="polite">
+            <h2 className="font-display text-base sm:text-xl font-bold capitalize whitespace-nowrap ml-1 sm:ml-2" aria-live="polite">
               {formatDate(`${month}-01`, "MMMM yyyy")}
             </h2>
             <Button variant="outline" size="sm" className="ml-auto" onClick={() => goTo(today.slice(0, 7))}>Oggi</Button>
@@ -169,16 +169,15 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
                     day === selected && "bg-muted/50 ring-1 ring-inset ring-primary",
                   )}
                 >
-                  <span className={cn("text-sm tabular-nums", day === today && "font-semibold text-primary")}>
+                  <span className={cn("text-sm tabular-nums", day === today && "self-start grid place-items-center min-w-6 h-6 px-1 rounded bg-primary text-primary-foreground font-bold")}>
                     {Number(day.slice(8))}
                   </span>
                   <span className="flex md:hidden flex-wrap gap-1">
                     {list.slice(0, 4).map((e, i) => <Dot key={i} kind={e.kind} />)}
                   </span>
                   {list.slice(0, MAX_IN_CELL).map((e, i) => (
-                    <span key={i} className="hidden md:flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
-                      <Dot kind={e.kind} />
-                      <span className="truncate">{describe(e)}</span>
+                    <span key={i} className={cn("hidden md:line-clamp-2 break-words w-full rounded-sm leading-snug px-1.5 py-0.5 text-xs font-medium", KINDS[e.kind].fill)}>
+                      {describe(e)}
                     </span>
                   ))}
                   {list.length > MAX_IN_CELL && (
@@ -191,7 +190,7 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
         </Card>
 
         <Card className="p-5 border-border/60" role="region" aria-label="Eventi del giorno">
-          <h2 className="font-display text-lg font-semibold mb-3">{formatDate(selected, "d MMMM yyyy")}</h2>
+          <h2 className="font-display text-lg font-bold mb-3">{formatDate(selected, "d MMMM yyyy")}</h2>
           {loading ? (
             <p className="text-sm text-muted-foreground">Caricamento...</p>
           ) : (
@@ -268,5 +267,5 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
 }
 
 function Dot({ kind }: { kind: EventKind }) {
-  return <span className={cn("block h-2 w-2 rounded-full shrink-0", KINDS[kind].dot)} />;
+  return <span className={cn("block h-2.5 w-2.5 rounded-[2px] shrink-0 ring-1 ring-foreground/60", KINDS[kind].fill)} />;
 }

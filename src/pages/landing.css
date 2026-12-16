@@ -1,28 +1,4 @@
-/* Pagina iniziale: pavimento da palestra e corsie. I token valgono anche per banner e
-   finestre, perché la classe sta su <html> finché la pagina è aperta (vedi Landing.tsx). */
-html.theme-pista {
-  --background: 156 26% 96%;
-  --foreground: 168 64% 11%;
-  --card: 0 0% 100%;
-  --card-foreground: 168 64% 11%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 168 64% 11%;
-  --primary: 167 79% 20%;
-  --primary-foreground: 0 0% 100%;
-  --primary-soft: 160 35% 88%;
-  --secondary: 158 24% 90%;
-  --secondary-foreground: 168 64% 11%;
-  --accent: 160 35% 88%;
-  --accent-foreground: 168 64% 11%;
-  --muted: 158 24% 90%;
-  --muted-foreground: 166 22% 30%;
-  --border: 160 20% 80%;
-  --input: 160 16% 62%;
-  --ring: 167 79% 20%;
-  --radius: 0.5rem;
-  scroll-behavior: smooth;
-}
-
+/* Pagina iniziale: pavimento da palestra e corsie. I colori base sono in index.css. */
 .pista {
   --floor: #0b5d4b;
   --ink: #0a2e27;
@@ -126,6 +102,5 @@ html.theme-pista {
 .pista .sport-list li { break-inside: avoid; }
 
 @media (prefers-reduced-motion: reduce) {
-  html.theme-pista { scroll-behavior: auto; }
   .pista .session, .pista .floor-fade { animation: none; }
 }

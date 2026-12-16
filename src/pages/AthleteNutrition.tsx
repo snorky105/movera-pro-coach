@@ -7,7 +7,6 @@ export default function AthleteNutrition() {
   return (
     <div className="p-6 md:p-10 max-w-5xl mx-auto">
       <PageHeader
-        eyebrow="Nutrizione"
         title="Il mio piano alimentare"
         description="Macro e pasti impostati dal tuo nutrizionista."
       />

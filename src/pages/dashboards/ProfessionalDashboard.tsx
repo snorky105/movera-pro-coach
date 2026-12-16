@@ -60,7 +60,7 @@ export function ProfessionalDashboard({ greetingName }: { greetingName: string }
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow={`Ciao, ${greetingName}`}
+        greeting={`Ciao, ${greetingName}`}
         title={isCoach ? "Dashboard Coach" : "Dashboard Nutrizionista"}
         description="I tuoi atleti collegati, i loro ultimi check-in e cosa richiede attenzione."
       >
@@ -78,7 +78,7 @@ export function ProfessionalDashboard({ greetingName }: { greetingName: string }
       ) : (
         <>
           {linked.data.requests > 0 && (
-            <Card className="p-4 mb-6 flex flex-wrap items-center gap-3 border-primary/40 bg-primary-soft/40">
+            <Card className="p-4 mb-6 flex flex-wrap items-center gap-3 border-primary/40 bg-primary-soft">
               <Users className="h-5 w-5 text-primary" />
               <p className="text-sm flex-1">
                 {linked.data.requests === 1
@@ -139,7 +139,7 @@ export function ProfessionalDashboard({ greetingName }: { greetingName: string }
 function ListCard({ title, empty, children }: { title: string; empty: string; children: React.ReactNode[] }) {
   return (
     <section aria-label={title}>
-      <h2 className="font-display text-xl font-semibold mb-3">{title}</h2>
+      <h2 className="font-display text-xl font-bold mb-3">{title}</h2>
       <Card className="border-border/60 divide-y divide-border/60 overflow-hidden max-h-[560px] overflow-y-auto">
         {children.length ? children : <p className="px-5 py-6 text-sm text-muted-foreground">{empty}</p>}
       </Card>

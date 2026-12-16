@@ -14,18 +14,18 @@ interface StatCardProps {
 export function StatCard({ label, value, delta, icon: Icon, accent = "primary" }: StatCardProps) {
   const accentClasses = {
     primary: "bg-primary-soft text-primary",
-    accent: "bg-accent-soft text-accent",
+    accent: "bg-secondary text-foreground",
     success: "bg-primary-soft text-success",
   };
 
   return (
-    <Card className="p-5 shadow-soft hover:shadow-card transition-base border-border/60 animate-fade-in-up">
+    <Card className="p-5 transition-base border-border/60">
       <div className="flex items-start justify-between">
         <div className="space-y-1">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
+          <p className="text-xs text-muted-foreground font-medium">
             {label}
           </p>
-          <p className="font-display text-3xl font-semibold tracking-tight text-foreground">
+          <p className="font-display text-3xl font-bold tracking-tight text-foreground">
             {value}
           </p>
         </div>
