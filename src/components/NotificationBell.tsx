@@ -63,14 +63,14 @@ export function NotificationBell() {
         >
           <Bell className="h-4 w-4" />
           {count > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-accent text-accent-foreground text-[10px] leading-4 text-center">
+            <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-lane-yellow text-foreground font-semibold text-[10px] leading-4 text-center">
               {list.length === MAX_NOTIFICATIONS && unread === MAX_NOTIFICATIONS ? `${count}+` : count}
             </span>
           )}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] p-0" aria-label="Notifiche">
-        <h2 className="px-4 py-3 font-display font-semibold border-b border-border/60">Notifiche</h2>
+        <h2 className="px-4 py-3 font-display font-bold border-b border-border/60">Notifiche</h2>
         <div className="max-h-[60vh] overflow-y-auto divide-y divide-border/60">
           {toAnswer > 0 && (
             <Link
@@ -89,7 +89,7 @@ export function NotificationBell() {
             const { label, detail, to } = describeNotification(n, home);
             return (
               <Link key={n.id} to={to} onClick={() => change(false)} className="flex gap-3 px-4 py-3 hover:bg-muted/50">
-                <span className={cn("mt-1.5 h-2 w-2 rounded-full shrink-0", !n.read_at && "bg-accent")} />
+                <span className={cn("mt-1.5 h-2 w-2 rounded-full shrink-0", !n.read_at && "bg-primary")} />
                 <span className="min-w-0">
                   <span className={cn("block text-sm", !n.read_at && "font-medium")}>
                     {label}{!n.read_at && <span className="sr-only"> (nuova)</span>}

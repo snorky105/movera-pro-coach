@@ -296,7 +296,7 @@ export function CoachExportDialog({ open, onOpenChange, source }: CoachExportDia
               <RadioGroup value={format} onValueChange={(value) => setFormat(value as ExportFormat)} className="grid grid-cols-2 gap-3">
                 <Label htmlFor="export-pdf" className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-card p-3 font-normal">
                   <RadioGroupItem id="export-pdf" value="pdf" />
-                  <FileText className="h-5 w-5 text-accent" />
+                  <FileText className="h-5 w-5 text-primary" />
                   <span><span className="block text-sm font-medium">PDF</span><span className="text-xs text-muted-foreground">Report da condividere</span></span>
                 </Label>
                 <Label htmlFor="export-csv" className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-card p-3 font-normal">
@@ -312,7 +312,7 @@ export function CoachExportDialog({ open, onOpenChange, source }: CoachExportDia
             </div>
 
             {prepared && (
-              <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary-soft/40 p-4 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary-soft p-4 sm:flex-row sm:items-center">
                 <CheckCircle2 className="h-6 w-6 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">Il tuo {prepared.format.toUpperCase()} è pronto</p>

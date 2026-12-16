@@ -39,7 +39,7 @@ export function MetricsPanel({ athleteId, own = false }: { athleteId: string; ow
     <div className="space-y-6">
       <WeightTrend athleteId={athleteId} />
       <Card className="p-6 border-border/60">
-        <h2 className="font-display text-xl font-semibold mb-4">Check-in degli ultimi 30 giorni</h2>
+        <h2 className="font-display text-xl font-bold mb-4">Check-in degli ultimi 30 giorni</h2>
         {checkIns.error ? (
           <p className="text-sm text-destructive">Errore caricamento: {checkIns.error.message}</p>
         ) : checkIns.isPending ? (

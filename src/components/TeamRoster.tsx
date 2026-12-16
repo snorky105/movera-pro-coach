@@ -164,7 +164,7 @@ function Section({ title, count, empty, children }: {
 }) {
   return (
     <section aria-label={title}>
-      <h2 className="font-display text-lg font-semibold mb-3">
+      <h2 className="font-display text-lg font-bold mb-3">
         {title} <span className="text-muted-foreground font-normal">({count})</span>
       </h2>
       <Card className="border-border/60 divide-y divide-border/60 overflow-hidden">

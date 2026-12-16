@@ -20,7 +20,7 @@ export function NutritionPlanView({ plan }: { plan: NutritionPlan }) {
         {targets.map(([label, value, unit]) => (
           <div key={label}>
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="font-display text-2xl font-semibold">
+            <dd className="font-display text-2xl font-bold">
               {value === null ? "n/d" : `${formatNumber(value)} ${unit}`}
             </dd>
           </div>
@@ -29,7 +29,7 @@ export function NutritionPlanView({ plan }: { plan: NutritionPlan }) {
       {days.length === 0 && <p className="text-sm text-muted-foreground">Nessun pasto inserito.</p>}
       {days.map(({ day, meals }) => (
         <section key={day ?? "all"}>
-          <h4 className="font-display font-semibold mb-1">{day === null ? "Ogni giorno" : DAY_LABELS[day - 1]}</h4>
+          <h4 className="font-display font-bold mb-1">{day === null ? "Ogni giorno" : DAY_LABELS[day - 1]}</h4>
           <ul className="divide-y divide-border/60 border-y border-border/60">
             {meals.map((m) => (
               <li key={m.id} className="py-3">

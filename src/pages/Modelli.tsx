@@ -36,7 +36,6 @@ export default function Modelli() {
   return (
     <div className="p-6 md:p-10 max-w-5xl mx-auto">
       <PageHeader
-        eyebrow="Programmazione"
         title="Modelli di scheda"
         description="Prepara una scheda una volta sola e assegnala a tutti gli atleti che vuoi."
       >
@@ -58,7 +57,7 @@ export default function Modelli() {
             <Card key={t.id} role="article" aria-label={t.title} className="p-6 border-border/60">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="font-display text-xl font-semibold flex flex-wrap items-center gap-2.5">
+                  <h2 className="font-display text-xl font-bold flex flex-wrap items-center gap-2.5">
                     {t.title}
                     {t.sport && <Badge variant="secondary">{nameOf(t.sport)}</Badge>}
                   </h2>

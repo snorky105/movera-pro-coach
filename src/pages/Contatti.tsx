@@ -65,10 +65,9 @@ export default function Contatti() {
   };
 
   return (
-    <article className="space-y-12 animate-fade-in-up">
+    <article className="space-y-12">
       <header className="space-y-3">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent font-medium">Contatti</p>
-        <h1 className="font-display text-4xl md:text-5xl font-semibold tracking-tight">
+        <h1 className="font-display text-4xl md:text-5xl font-bold tracking-tight">
           Parliamo del tuo studio.
         </h1>
         <p className="text-muted-foreground max-w-xl">
@@ -83,13 +82,13 @@ export default function Contatti() {
           { icon: MessageCircle, label: "Supporto", value: "support@movera.app", href: "mailto:support@movera.app" },
           { icon: MapPin, label: "Sede", value: "Milano, Italia" },
         ].map((c) => (
-          <Card key={c.label} className="p-5 border-border/60 bg-card/60">
+          <Card key={c.label} className="p-5 border-border/60 bg-card">
             <div className="flex items-start gap-3">
               <div className="h-10 w-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
                 <c.icon className="h-5 w-5" />
               </div>
               <div className="space-y-0.5">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {c.label}
                 </p>
                 {c.href ? (
@@ -105,7 +104,7 @@ export default function Contatti() {
         ))}
       </div>
 
-      <Card className="p-6 md:p-8 border-border/60 bg-card/60">
+      <Card className="p-6 md:p-8 border-border/60 bg-card">
         <form onSubmit={handleSubmit} className="space-y-5" noValidate>
           <div className="grid md:grid-cols-2 gap-5">
             <div className="space-y-2">

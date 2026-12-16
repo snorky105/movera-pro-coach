@@ -26,23 +26,23 @@ export function WeightTrend({ athleteId }: { athleteId: string }) {
   const change = weeklyChange(weighed, today);
 
   return (
-    <Card className="p-6 shadow-soft border-border/60">
+    <Card className="p-6 border-border/60">
       <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
         <div>
-          <h2 className="font-display text-xl font-semibold">Andamento peso</h2>
+          <h2 className="font-display text-xl font-bold">Andamento peso</h2>
           <p className="text-sm text-muted-foreground mt-0.5">Ultimi {DAYS} giorni, in kg</p>
         </div>
         {latest && (
           <dl className="flex gap-8">
             <div>
               <dt className="text-xs text-muted-foreground">Ultimo peso</dt>
-              <dd className="font-display text-2xl font-semibold">{formatNumber(latest.weight_kg!)} kg</dd>
+              <dd className="font-display text-2xl font-bold">{formatNumber(latest.weight_kg!)} kg</dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground" title="Media degli ultimi 7 giorni rispetto ai 7 precedenti">
                 Variazione settimanale
               </dt>
-              <dd className="font-display text-2xl font-semibold">
+              <dd className="font-display text-2xl font-bold">
                 {change === null ? "n/d" : `${change > 0 ? "+" : ""}${formatNumber(change, 2)} kg`}
               </dd>
             </div>
@@ -100,10 +100,10 @@ export function WeightTrend({ athleteId }: { athleteId: string }) {
               <Line
                 name="Peso giornaliero"
                 dataKey="weight"
-                stroke="hsl(var(--muted-foreground))"
+                stroke="hsl(var(--input))"
                 strokeWidth={1}
                 strokeDasharray="3 3"
-                dot={{ r: 2.5, strokeWidth: 0, fill: "hsl(var(--muted-foreground))" }}
+                dot={{ r: 2.5, strokeWidth: 0, fill: "hsl(var(--input))" }}
                 connectNulls
                 isAnimationActive={false}
               />
@@ -112,7 +112,7 @@ export function WeightTrend({ athleteId }: { athleteId: string }) {
                 type="monotone"
                 dataKey="average"
                 stroke="hsl(var(--chart-1))"
-                strokeWidth={2}
+                strokeWidth={3}
                 dot={false}
                 connectNulls
                 isAnimationActive={false}

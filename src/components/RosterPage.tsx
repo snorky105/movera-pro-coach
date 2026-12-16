@@ -8,7 +8,6 @@ import { useLinkedAthletes, type LinkedAthlete } from "@/hooks/useLinkedAthletes
 import { ROLE_HOME } from "@/lib/roles";
 
 type Props = {
-  eyebrow: string;
   title: string;
   description: string;
   actions?: React.ReactNode;
@@ -17,14 +16,14 @@ type Props = {
 };
 
 /** Pagina di un professionista: riepilogo di tutti gli atleti collegati o dettaglio di uno. */
-export function RosterPage({ eyebrow, title, description, actions, overview, detail }: Props) {
+export function RosterPage({ title, description, actions, overview, detail }: Props) {
   const { data, isPending, error, type } = useLinkedAthletes();
   const athletes = data?.athletes ?? [];
   const [selected, select] = useSelectedAthlete(athletes);
 
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
-      <PageHeader eyebrow={eyebrow} title={title} description={description}>{actions}</PageHeader>
+      <PageHeader title={title} description={description}>{actions}</PageHeader>
       {error ? (
         <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
       ) : isPending ? (

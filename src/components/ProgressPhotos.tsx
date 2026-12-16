@@ -39,10 +39,10 @@ export function ProgressPhotos({ athleteId, editable = false }: { athleteId: str
   });
 
   return (
-    <Card className="p-6 shadow-soft border-border/60">
+    <Card className="p-6 border-border/60">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
-          <h2 className="font-display text-xl font-semibold">Foto progressi</h2>
+          <h2 className="font-display text-xl font-bold">Foto progressi</h2>
           {editable && (
             <p className="text-sm text-muted-foreground mt-0.5">
               Visibili solo a te e ai professionisti attivi del tuo team.

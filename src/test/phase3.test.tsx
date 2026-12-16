@@ -971,6 +971,17 @@ describe("fase 9: agenda e notifiche", () => {
     expect(screen.queryByRole("button", { name: /Programma|Togli|Modifica|Aggiungi|Nuovo appuntamento/ })).toBeNull();
   });
 
+  it("dashboard atleta: sette corsie da oggi, con allenamenti e appuntamenti", async () => {
+    open("/app/atleta", ["atleta"], {
+      planned_workouts: [planned()], appointments: [visit({ athlete_id: "me", professional_id: "pro", cancelled_at: "2026-12-01T08:00:00Z" })],
+    });
+    const week = within(await screen.findByRole("region", { name: "Prossimi 7 giorni" }));
+    expect(week.getAllByRole("listitem")).toHaveLength(7);
+    expect(week.getByRole("link", { name: "Forza - Giorno A" })).toHaveAttribute("href", `/app/atleta/calendario?giorno=${today}`);
+    expect(week.getAllByText("Niente in programma")).toHaveLength(6);
+    expect(week.queryByText(/Check mensile/)).toBeNull();
+  });
+
   it("i giorni di oggi di una scheda archiviata non compaiono", async () => {
     db.rpc.i_have_a_coach = true;
     open("/app/atleta/calendario", ["atleta"], { planned_workouts: [planned({ plan: { title: "Vecchia", status: "archived" } })] });
@@ -1031,11 +1042,9 @@ describe("fase 9: agenda e notifiche", () => {
 });
 
 describe("pagina iniziale", () => {
-  it("cambia sport in tutta la pagina e usa i propri colori solo finché è aperta", async () => {
+  it("cambia sport in tutta la pagina", async () => {
     open("/", []);
-    const root = document.documentElement;
     within(await screen.findByRole("list", { name: "Settimana di Bodybuilding" })).getByText("Petto e tricipiti");
-    expect(root).toHaveClass("theme-pista");
     screen.getByRole("table", { name: /Panca piana/ });
     fireEvent.click(within(screen.getByRole("group", { name: "Settimana d'esempio" })).getByRole("button", { name: "Hyrox" }));
     screen.getByRole("table", { name: /Slitta in spinta/ });
@@ -1043,7 +1052,5 @@ describe("pagina iniziale", () => {
     expect(week.getAllByRole("listitem")).toHaveLength(7);
     week.getByText("Simulazione, 4 stazioni");
     expect(screen.getByRole("link", { name: "Contattaci, piano Studio" })).toHaveAttribute("href", "/contatti");
-    cleanup();
-    expect(root).not.toHaveClass("theme-pista");
   });
 });

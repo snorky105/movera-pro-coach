@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FloorLines } from "@/components/landing/FloorLines";
 import { ALL_SPORTS, SPORTS, type SportExample } from "@/components/landing/sports";
@@ -59,12 +59,6 @@ const PLANS = [
 const SIGNUP = { tab: "signup" };
 
 export default function Landing() {
-  // Sul nodo radice, così anche il banner dei cookie segue i colori della pagina.
-  useLayoutEffect(() => {
-    document.documentElement.classList.add("theme-pista");
-    return () => document.documentElement.classList.remove("theme-pista");
-  }, []);
-
   // Lo stesso sport vale per la settimana in apertura e per la seduta registrata.
   const [sport, setSport] = useState(SPORTS[0]);
 

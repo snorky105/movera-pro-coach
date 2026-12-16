@@ -1,20 +1,17 @@
 interface PageHeaderProps {
-  eyebrow?: string;
+  /** Saluto sopra il titolo, solo nelle dashboard. */
+  greeting?: string;
   title: string;
   description?: string;
   children?: React.ReactNode;
 }
 
-export function PageHeader({ eyebrow, title, description, children }: PageHeaderProps) {
+export function PageHeader({ greeting, title, description, children }: PageHeaderProps) {
   return (
     <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8">
       <div className="space-y-1.5">
-        {eyebrow && (
-          <p className="text-xs uppercase tracking-[0.2em] text-accent font-medium">
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="font-display text-4xl md:text-[42px] font-semibold tracking-tight text-foreground text-balance">
+        {greeting && <p className="text-muted-foreground">{greeting}</p>}
+        <h1 className="font-display text-3xl md:text-4xl  font-bold tracking-tight text-foreground text-balance">
           {title}
         </h1>
         {description && (

@@ -97,16 +97,16 @@ export default function CookieBanner() {
         role="dialog"
         aria-label="Consenso cookie"
         aria-live="polite"
-        className="fixed inset-x-0 bottom-0 z-50 p-3 sm:p-5 animate-fade-in-up"
+        className="fixed inset-x-0 bottom-0 z-50 p-3 sm:p-5"
       >
-        <Card className="mx-auto max-w-4xl border-border/60 bg-card/95 backdrop-blur-xl shadow-elevated p-5 sm:p-6">
+        <Card className="mx-auto max-w-4xl border-border/60 bg-card p-5 sm:p-6">
           <div className="flex flex-col md:flex-row md:items-start gap-5">
             <div className="flex items-start gap-4 flex-1 min-w-0">
               <div className="hidden sm:flex h-11 w-11 shrink-0 rounded-xl bg-primary-soft text-primary items-center justify-center">
                 <Cookie className="h-5 w-5" />
               </div>
               <div className="space-y-1.5 min-w-0">
-                <h2 className="font-display text-lg font-semibold leading-tight">
+                <h2 className="font-display text-lg font-bold leading-tight">
                   Rispettiamo la tua privacy
                 </h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">

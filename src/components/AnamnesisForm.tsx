@@ -42,7 +42,7 @@ export function AnamnesisForm({ athleteId }: { athleteId: string }) {
   });
   return (
     <Card className="p-6 border-border/60">
-      <h2 className="font-display text-xl font-semibold">Anamnesi</h2>
+      <h2 className="font-display text-xl font-bold">Anamnesi</h2>
       <p className="text-sm text-muted-foreground mt-0.5 mb-5">
         {data ? `Aggiornata il ${formatDate(data.updated_at)}. ` : ""}Il coach non può vederla.
       </p>

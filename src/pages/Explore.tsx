@@ -69,7 +69,6 @@ export default function Explore() {
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow="Vetrina"
         title="Trova Coach o Nutrizionista"
         description="Scegli un professionista e chiedigli di seguirti. Vedrà i tuoi dati solo se accetta."
       />
@@ -184,7 +183,7 @@ function ProfessionalCard({ profile: p, link, busy, onRequest }: {
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
-            <h2 className="font-display text-lg font-semibold break-words">{p.display_name}</h2>
+            <h2 className="font-display text-lg font-bold break-words">{p.display_name}</h2>
             <p className="text-sm text-muted-foreground">{ROLE_LABELS[p.role_type]}</p>
             {sponsored && (
               <Badge className="mt-2 gap-1"><Star className="h-3 w-3" /> In evidenza / Sponsorizzato</Badge>

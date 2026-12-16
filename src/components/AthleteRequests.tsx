@@ -43,7 +43,7 @@ export function AthleteRequests({ type }: { type: AssignmentType }) {
 
   return (
     <section aria-label="Richieste da atleti">
-      <h2 className="font-display text-lg font-semibold mb-3">
+      <h2 className="font-display text-lg font-bold mb-3">
         Richieste da atleti {data && <span className="text-muted-foreground font-normal">({data.length})</span>}
       </h2>
       {error ? (

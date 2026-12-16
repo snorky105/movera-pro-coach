@@ -25,7 +25,7 @@ export function AthleteDashboard({ greetingName }: { greetingName: string }) {
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow={`Ciao, ${greetingName}`}
+        greeting={`Ciao, ${greetingName}`}
         title="La tua giornata"
         description="Registra il check-in del mattino e segui i tuoi progressi."
       >
@@ -38,7 +38,7 @@ export function AthleteDashboard({ greetingName }: { greetingName: string }) {
       </PageHeader>
 
       {invites > 0 && (
-        <Card className="p-4 mb-6 flex flex-wrap items-center gap-3 border-primary/40 bg-primary-soft/40">
+        <Card className="p-4 mb-6 flex flex-wrap items-center gap-3 border-primary/40 bg-primary-soft">
           <Users className="h-5 w-5 text-primary" />
           <p className="text-sm flex-1">
             {invites === 1 ? "Hai un invito in attesa." : `Hai ${invites} inviti in attesa.`}

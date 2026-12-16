@@ -9,7 +9,6 @@ export default function Nutrizione() {
   const editable = activeRole === "nutrizionista";
   return (
     <RosterPage
-      eyebrow="Piani alimentari"
       title="Piani nutrizionali"
       description={
         editable

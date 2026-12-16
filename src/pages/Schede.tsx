@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 export default function Schede() {
   return (
     <RosterPage
-      eyebrow="Programmazione"
       title="Schede di allenamento"
       description="Scegli un atleta per creare, modificare e attivare le sue schede."
       actions={<ExerciseLibraryDialog trigger={<Button variant="outline">Libreria esercizi</Button>} />}

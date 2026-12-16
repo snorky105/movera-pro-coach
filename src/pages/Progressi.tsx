@@ -20,7 +20,6 @@ import { weeklyChange } from "@/lib/weight";
 export default function Progressi() {
   return (
     <RosterPage
-      eyebrow="Misurazioni"
       title="Progressi e misure"
       description="Peso, check-in, misure e foto condivisi dai tuoi atleti."
       overview={(athletes, select) => <Overview athletes={athletes} onSelect={select} />}
@@ -107,7 +106,7 @@ function AthleteProgressDetail({ athlete }: { athlete: LinkedAthlete }) {
         </Button>
       </div>
       <div ref={report}>
-        <h2 className="font-display text-2xl font-semibold mb-4">{athlete.name}</h2>
+        <h2 className="font-display text-2xl font-bold mb-4">{athlete.name}</h2>
         <MetricsPanel athleteId={athlete.id} />
       </div>
     </div>
