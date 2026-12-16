@@ -1,0 +1,131 @@
+/* Pagina iniziale: pavimento da palestra e corsie. I token valgono anche per banner e
+   finestre, perché la classe sta su <html> finché la pagina è aperta (vedi Landing.tsx). */
+html.theme-pista {
+  --background: 156 26% 96%;
+  --foreground: 168 64% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 168 64% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 168 64% 11%;
+  --primary: 167 79% 20%;
+  --primary-foreground: 0 0% 100%;
+  --primary-soft: 160 35% 88%;
+  --secondary: 158 24% 90%;
+  --secondary-foreground: 168 64% 11%;
+  --accent: 160 35% 88%;
+  --accent-foreground: 168 64% 11%;
+  --muted: 158 24% 90%;
+  --muted-foreground: 166 22% 30%;
+  --border: 160 20% 80%;
+  --input: 160 16% 62%;
+  --ring: 167 79% 20%;
+  --radius: 0.5rem;
+  scroll-behavior: smooth;
+}
+
+.pista {
+  --floor: #0b5d4b;
+  --ink: #0a2e27;
+  --chalk: #f3f8f6;
+  --yellow: #ffcb2e;
+  --sky: #9ad8ff;
+  --pink: #ffb3c7;
+  font-family: "Archivo", system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+.pista h1, .pista h2, .pista h3, .pista .wide {
+  font-family: inherit;
+  font-stretch: 120%;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.pista h1 { font-size: clamp(2.25rem, 4.3vw, 4.5rem); line-height: 1.02; }
+.pista h2 { font-size: clamp(1.75rem, 3.2vw, 2.75rem); }
+.pista h3 { font-size: 1.25rem; }
+.pista a:focus-visible, .pista button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
+.pista .floor { background: var(--floor); color: #fff; }
+.pista .btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 3rem; padding: 0.5rem 1.375rem;
+  border-radius: 0.375rem; font-weight: 650;
+  background: var(--floor); color: #fff;
+  transition: background-color 150ms;
+}
+.pista .btn:hover { background: var(--ink); }
+.pista .btn-yellow { background: var(--yellow); color: var(--ink); }
+.pista .btn-yellow:hover { background: #fff; }
+.pista .btn-small { min-height: 2.5rem; padding: 0.25rem 1rem; }
+
+/* Corsie dei giorni, e sopra le linee dello sport scelto. */
+.pista .week { --w: 6px; --h: 3.25rem; --r: 24px; --art: 11rem; --peek: 2.5rem; position: relative; }
+@media (min-width: 768px) { .pista .week { --w: 26px; --r: 60px; --art: 15rem; --peek: 15rem; } }
+@media (min-width: 1100px) { .pista .week { --w: 50px; --r: 90px; --art: 25rem; --peek: 25rem; } }
+.pista .week-copy { position: relative; padding-right: calc(var(--peek) + 1.25rem); }
+.pista .floor-lines {
+  position: absolute; pointer-events: none;
+  right: calc(var(--peek) - var(--art)); bottom: calc(7 * var(--h) - 1px);
+  width: var(--art); height: var(--art); overflow: visible;
+  fill: none; stroke: rgb(255 255 255 / 0.5); stroke-width: 2;
+}
+.pista .floor-lines > * { vector-effect: non-scaling-stroke; }
+.pista .floor-lines .filled { fill: #fff; }
+.pista .track-line {
+  position: absolute; pointer-events: none;
+  top: -4rem; left: -100vw;
+  right: calc(var(--i) * var(--w)); bottom: calc(var(--i) * var(--h));
+  border: solid rgb(255 255 255 / 0.42); border-width: 0 2px 2px 0;
+  border-bottom-right-radius: calc(var(--r) + (7 - var(--i)) * var(--w)) calc(var(--r) + (7 - var(--i)) * var(--h));
+}
+.pista .lane {
+  position: relative; height: var(--h);
+  display: grid; grid-template-columns: 3.25rem 1fr; align-items: center;
+  padding-right: calc(7 * var(--w) + var(--r));
+}
+@media (min-width: 768px) { .pista .lane { grid-template-columns: 8rem 1fr; } }
+/* Righe da bordo a bordo; nel running le disegna la pista. */
+.pista .week:not(.week-track) .lane::before,
+.pista .week:not(.week-track) .lane:last-child::after {
+  content: ""; position: absolute; left: -100vw; right: -100vw; top: 0; height: 2px; background: rgb(255 255 255 / 0.42);
+}
+.pista .week:not(.week-track) .lane:last-child::after { top: auto; bottom: 0; }
+.pista .floor-fade { animation: pista-fade 400ms ease-out both; }
+@keyframes pista-fade { from { opacity: 0; } to { opacity: 1; } }
+.pista .session {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  min-width: max-content; height: calc(var(--h) - 0.875rem); padding: 0 0.75rem;
+  border-radius: 0.25rem; color: var(--ink); font-weight: 600; font-size: 0.9375rem;
+  transform-origin: left; animation: pista-run 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--d) * 45ms);
+}
+.pista .session > span:last-child { font-weight: 450; font-variant-numeric: tabular-nums; }
+.pista .strength { background: var(--yellow); }
+.pista .endurance { background: var(--sky); }
+.pista .technique { background: #fff; }
+.pista .meeting { background: var(--pink); }
+@keyframes pista-run { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+.pista .sport {
+  min-height: 2.75rem; padding: 0.375rem 0.875rem; border-radius: 0.375rem;
+  border: 2px solid var(--floor); font-weight: 600; font-size: 0.9375rem;
+}
+.pista .sport:hover { background: hsl(var(--secondary)); }
+.pista .sport[aria-pressed="true"] { background: var(--floor); color: #fff; }
+.pista .floor .sport { border-color: rgb(255 255 255 / 0.5); background: var(--floor); }
+.pista .floor .sport:hover { border-color: #fff; }
+.pista .floor .sport[aria-pressed="true"] { background: #fff; color: var(--floor); border-color: #fff; }
+
+/* Altezza della seduta più lunga: cambiando sport la pagina non salta. */
+.pista .log { min-height: 25rem; }
+
+.pista .sport-list { columns: 2 9rem; column-gap: 2rem; font-weight: 650; font-size: clamp(1.0625rem, 1.7vw, 1.5rem); line-height: 1.75; }
+@media (min-width: 768px) { .pista .sport-list { columns: 4; } }
+.pista .sport-list li { break-inside: avoid; }
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-pista { scroll-behavior: auto; }
+  .pista .session, .pista .floor-fade { animation: none; }
+}
