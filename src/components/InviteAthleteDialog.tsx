@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { ASSIGNMENT_LABELS, type AssignmentType } from "@/lib/assignments";
+import { flushEmails } from "@/lib/notify";
 import { unwrap } from "@/lib/query";
 
 type Props = { type: AssignmentType; onInvited: () => void };
@@ -25,12 +26,14 @@ export function InviteAthleteDialog({ type, onInvited }: Props) {
   const [email, setEmail] = useState("");
 
   const invite = useMutation({
-    mutationFn: async (_email: string) =>
-      unwrap(await supabase.rpc("invite_athlete", { _email, _type: type })),
+    mutationFn: async (_email: string) => {
+      unwrap(await supabase.rpc("invite_athlete", { _email, _type: type }));
+      flushEmails();
+    },
     onSuccess: (_data, invited) => {
       toast({
         title: "Invito registrato",
-        description: `${invited} lo troverà in "Il mio Team & Inviti". Avvisa l'atleta: non viene spedita alcuna email.`,
+        description: `Avvisiamo ${invited} via email. Troverà l'invito in "Il mio Team & Inviti".`,
       });
       setOpen(false);
       setEmail("");

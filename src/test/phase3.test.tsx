@@ -7,6 +7,8 @@ const db = vi.hoisted(() => ({
   tables: {} as Record<string, unknown[]>,
   calls: [] as Call[],
   signed: [] as unknown[][],
+  invoked: [] as string[],
+  invokeError: null as Error | null,
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
@@ -32,6 +34,9 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from,
+      functions: {
+        invoke: async (name: string) => (db.invoked.push(name), { data: null, error: db.invokeError }),
+      },
       rpc: async (name: string, args: unknown) => {
         db.calls.push({ table: name, op: "rpc", args: [args], filters: [] });
         return { data: "id", error: null };
@@ -69,6 +74,7 @@ const open = (path: string, roles: string[], tables: Record<string, unknown[]> =
   db.tables = { user_roles: roles.map((role, i) => ({ id: `r${i}`, user_id: "me", role })), ...tables };
   db.calls.length = 0;
   db.signed.length = 0;
+  db.invoked.length = 0;
   window.history.pushState({}, "", path);
   render(<App />);
 };
@@ -310,16 +316,11 @@ describe("atleta: schede e piano", () => {
       set_number: 1, reps: 5, load_kg: 102.5,
     }]);
   });
-  it("il piano del nutrizionista attivo è in sola lettura e non si può sostituire", async () => {
-    open("/app/atleta/nutrizione", ["atleta"], {
-      nutrition_plans: [{ ...diet("active"), athlete_id: "me" }, { ...diet("draft"), athlete_id: "me", owner: "athlete" }],
-      athlete_assignments: [{ ...linked("nutrition"), athlete_id: "me" }],
-    });
+  it("piani alimentari in sola lettura, anche senza nutrizionista", async () => {
+    open("/app/atleta/nutrizione", ["atleta"], { nutrition_plans: [{ ...diet("active"), athlete_id: "me" }] });
     await screen.findByText("Dieta active");
-    await screen.findByText(/Sei seguito da un nutrizionista/);
-    expect(screen.queryByRole("button", { name: "Archivia" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Modifica" })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Attiva" })).toBeDisabled();
+    await screen.findByRole("button", { name: "Archivia" }); // piano di un nutrizionista che non lo segue più
+    expect(screen.queryByRole("button", { name: /Modifica|Nuovo piano|Attiva|Elimina/ })).toBeNull();
   });
 });
 
@@ -567,5 +568,22 @@ describe("fase 3d: atleta autonomo", () => {
     expect(screen.queryByText("Scheda archived")).toBeNull();
     expect(screen.queryByRole("button", { name: /Modifica|Archivia/ })).toBeNull();
     screen.getByRole("button", { name: "Nuova scheda" });
+  });
+});
+
+describe("fase 4: email", () => {
+  afterEach(() => void (db.invokeError = null));
+
+  it("invito riuscito anche se l'invio dell'email fallisce", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    db.invokeError = new Error("giù");
+    open("/app/coach/atleti", ["coach"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Invita Atleta" }));
+    type("Email dell'atleta", "z@x.it");
+    click("Invita");
+    await screen.findByText("Invito registrato");
+    expect(db.invoked).toEqual(["send-emails"]);
+    await waitFor(() => expect(warn).toHaveBeenCalled());
+    warn.mockRestore();
   });
 });

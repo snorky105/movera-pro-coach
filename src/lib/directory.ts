@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import type { AssignmentType } from "@/lib/assignments";
+import { flushEmails } from "@/lib/notify";
 import { fetchAll, unwrap } from "@/lib/query";
 
 export type ProfessionalProfile = Tables<"professional_profiles">;
@@ -73,5 +74,6 @@ export const fetchDirectory = () =>
   );
 
 export async function requestProfessional(professionalId: string, type: AssignmentType) {
-  return unwrap(await supabase.rpc("request_professional", { p_professional_id: professionalId, p_type: type }));
+  unwrap(await supabase.rpc("request_professional", { p_professional_id: professionalId, p_type: type }));
+  flushEmails();
 }

@@ -455,25 +455,77 @@ select pg_temp.ok(pg_temp.denied(:hana, $q$select archive_former_plan('coaching'
               and pg_temp.denied(:alice, $q$select archive_former_plan('coaching',(select id from former))$q$)
               and pg_temp.try(:hana, $q$select archive_former_plan('coaching',(select id from former))$q$) like 'OK:%'
               and pg_temp.chk($q$select status = 'archived' from workout_plans where title='DelCoach'$q$), 'senza coach l''atleta archivia la vecchia scheda');
--- alimentazione: un solo piano attivo tra i due proprietari
-select pg_temp.ok(pg_temp.try(:hana, $q$select save_nutrition_plan('a0000000-0000-0000-0000-000000000009','{"title":"MiaDieta","meals":[{"name":"Pranzo"}]}')$q$) like 'OK:%'
-              and pg_temp.rows(:hana, $q$update nutrition_plans set status='active' where title='MiaDieta'$q$) = 1
-              and pg_temp.rows(:hana, $q$select 1 from nutrition_meals$q$) = 1, 'l''atleta crea e attiva un piano alimentare');
+-- alimentazione: scrive solo il nutrizionista
+select pg_temp.ok(pg_temp.denied(:hana, $q$select save_nutrition_plan('a0000000-0000-0000-0000-000000000009','{"title":"MiaDieta"}')$q$)
+              and pg_temp.denied(:hana, $q$insert into nutrition_plans(athlete_id,title) values ('a0000000-0000-0000-0000-000000000009','x')$q$), 'l''atleta non crea piani alimentari');
 select pg_temp.as_backend();
 insert into athlete_assignments(athlete_id,professional_id,assignment_type,status) values (:hana, :lara, 'nutrition', 'active');
-select pg_temp.ok(pg_temp.rows(:lara, $q$select 1 from nutrition_plans where title='MiaDieta'$q$) = 1
-              and pg_temp.rows(:lara, $q$update nutrition_plans set title='x' where title='MiaDieta'$q$) = 0
-              and pg_temp.rows(:lara, $q$update nutrition_meals set name='x' where athlete_id='a0000000-0000-0000-0000-000000000009'$q$) = 0
-              and pg_temp.rows(:hana, $q$update nutrition_plans set title='MiaDieta2' where title='MiaDieta'$q$) = 1, 'il nutrizionista legge il piano dell''atleta, che resta suo');
-select pg_temp.ok(pg_temp.rows(:lara, $q$insert into nutrition_plans(athlete_id,title,status) values ('a0000000-0000-0000-0000-000000000009','DiLara','active')$q$) = 1
-              and pg_temp.chk($q$select count(*) = 1 and bool_and(title = 'DiLara') from nutrition_plans where athlete_id='a0000000-0000-0000-0000-000000000009' and status='active'$q$), 'il piano del nutrizionista sostituisce quello dell''atleta');
-select pg_temp.ok(pg_temp.denied(:hana, $q$update nutrition_plans set status='active' where title='MiaDieta2'$q$)
-              and pg_temp.denied(:hana, $q$insert into nutrition_plans(athlete_id,title,status) values ('a0000000-0000-0000-0000-000000000009','x','active')$q$)
-              and pg_temp.rows(:hana, $q$insert into nutrition_plans(athlete_id,title) values ('a0000000-0000-0000-0000-000000000009','Bozza')$q$) = 1, 'con un nutrizionista attivo l''atleta prepara solo bozze');
-select pg_temp.ok(pg_temp.rows(:hana, $q$update athlete_assignments set status='ended' where professional_id='d0000000-0000-0000-0000-000000000009'$q$) = 1
-              and pg_temp.rows(:hana, $q$update nutrition_plans set status='active' where title='MiaDieta2'$q$) = 1
-              and pg_temp.chk($q$select status = 'archived' from nutrition_plans where title='DiLara'$q$)
-              and pg_temp.rows(:lara, 'select 1 from nutrition_plans') = 0, 'finita la collaborazione l''atleta torna autonomo');
+select pg_temp.ok(pg_temp.try(:lara, $q$select save_nutrition_plan('a0000000-0000-0000-0000-000000000009','{"title":"DiLara","meals":[{"name":"Pranzo"}]}')$q$) like 'OK:%'
+              and pg_temp.rows(:hana, $q$select 1 from nutrition_plans where title='DiLara'$q$) = 0
+              and pg_temp.rows(:lara, $q$update nutrition_plans set status='active' where title='DiLara'$q$) = 1
+              and pg_temp.rows(:hana, 'select 1 from nutrition_meals') = 1
+              and pg_temp.rows(:hana, $q$update nutrition_plans set title='x'$q$) = 0
+              and pg_temp.rows(:hana, 'delete from nutrition_plans') = 0
+              and pg_temp.rows(:hana, $q$update nutrition_meals set name='x'$q$) = 0
+              and pg_temp.denied(:hana, $q$insert into nutrition_meals(plan_id,athlete_id,name) select id, athlete_id, 'x' from nutrition_plans where title='DiLara'$q$), 'l''atleta legge soltanto il piano ricevuto');
+create temp table former_diet as select id from nutrition_plans where title = 'DiLara';
+grant select on former_diet to authenticated;
+select pg_temp.ok(pg_temp.denied(:hana, $q$select archive_former_plan('nutrition',(select id from former_diet))$q$)
+              and pg_temp.rows(:hana, $q$update athlete_assignments set status='ended' where professional_id='d0000000-0000-0000-0000-000000000009'$q$) = 1
+              and pg_temp.try(:hana, $q$select archive_former_plan('nutrition',(select id from former_diet))$q$) like 'OK:%'
+              and pg_temp.chk($q$select status = 'archived' from nutrition_plans where title='DiLara'$q$), 'senza nutrizionista l''atleta può solo archiviare il vecchio piano');
+
+-- --------------------------- 14. coda delle email (fase 4) -------------------
+select pg_temp.as_backend();
+delete from email_outbox;
+create function pg_temp.mails(_kind text) returns bigint language sql as $$ select count(*) from public.email_outbox where kind = _kind $$;
+select pg_temp.ok(pg_temp.denied(:lara, 'select 1 from email_outbox') and pg_temp.denied(:adm, 'select 1 from email_outbox')
+              and pg_temp.denied(:lara, 'select * from claim_emails(10)') and pg_temp.denied(:lara, 'select finish_email(gen_random_uuid())')
+              and pg_temp.denied(:lara, $q$select queue_email('invite','d0000000-0000-0000-0000-000000000009',null,'x@x','nutrition',null,null)$q$), 'la coda email è chiusa ai client');
+select pg_temp.ok(pg_temp.try(:lara, $q$select invite_athlete('zoe@x','nutrition')$q$) like 'OK:%'
+              and pg_temp.try(:lara, $q$select invite_athlete('zoe@x','nutrition')$q$) like 'OK:%'
+              and pg_temp.rows(:lara, $q$delete from assignment_invitations where email='zoe@x'$q$) = 1
+              and pg_temp.try(:lara, $q$select invite_athlete('zoe@x','nutrition')$q$) like 'OK:%'
+              and pg_temp.mails('invitation') = 1, 'invito per email accodato una volta sola in 24 ore');
+select pg_temp.ok((select count(*) from claim_emails(10)) = 0 and pg_temp.chk($q$select status = 'skipped' from email_outbox$q$), 'invito annullato: l''email non parte');
+select pg_temp.ok(pg_temp.try(:lara, $q$select invite_athlete('zoe@x','nutrition')$q$) like 'OK:%'
+              and pg_temp.try(:lara, $q$select invite_athlete('bob@x','nutrition')$q$) like 'OK:%'
+              and pg_temp.mails('invitation') = 2, 'annullato e rifatto: riparte');
+insert into professional_profiles(user_id,role_type,display_name,is_listed) values (:lara,'nutrizionista','Dott.ssa Lara',true);
+select pg_temp.as_backend();
+create temp table got as select * from claim_emails(10);
+select pg_temp.ok((select count(*) from got) = (select count(*) from email_outbox where status = 'sending')
+              and (select bool_and(actor_name = 'Dott.ssa Lara' and not to_professional) from got)
+              and exists (select 1 from got where recipient = 'zoe@x' and kind = 'invitation'), 'destinatario e nome ricavati dal database');
+select pg_temp.ok((select count(*) from claim_emails(10)) = 0, 'un''email presa in carico non viene ripresa subito');
+select finish_email(id) from got where recipient = 'zoe@x';
+select pg_temp.ok(pg_temp.chk($q$select status = 'sent' and sent_at is not null from email_outbox where recipient_email='zoe@x' and status <> 'skipped'$q$), 'email segnata come inviata');
+-- alla registrazione l'invito diventa assegnamento senza una seconda email
+insert into auth.users (id, email, raw_user_meta_data) values ('a0000000-0000-0000-0000-0000000000aa', 'zoe@x', '{"role":"atleta","full_name":"Zoe"}');
+select pg_temp.ok(pg_temp.chk($q$select count(*) = 1 from athlete_assignments where athlete_id='a0000000-0000-0000-0000-0000000000aa'$q$)
+              and pg_temp.chk($q$select count(*) = 0 from email_outbox where recipient_id='a0000000-0000-0000-0000-0000000000aa'$q$), 'registrazione: nessuna email doppia');
+-- accettazione dell'invito: avviso al professionista
+delete from email_outbox;
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000000aa', $q$update athlete_assignments set status='active'$q$) = 1, 'zoe accetta');
+select pg_temp.as_backend();
+select pg_temp.ok((select count(*) = 1 and bool_and(kind = 'accepted' and recipient = 'lara@x' and actor_name = 'Zoe' and to_professional) from claim_emails(10)), 'accettazione notificata al professionista');
+-- richiesta dell'atleta, rifiuto, nuovi tentativi
+delete from email_outbox;
+select pg_temp.ok(pg_temp.rows(:hana, $q$select request_professional('d0000000-0000-0000-0000-000000000009','nutrition')$q$) = 1, 'hana richiede lara');
+select pg_temp.as_backend();
+drop table got; create temp table got as select * from claim_emails(10);
+select pg_temp.ok((select count(*) = 1 and bool_and(kind = 'request' and recipient = 'lara@x' and actor_name = 'Hana' and to_professional) from got), 'richiesta notificata al professionista');
+select finish_email(id, 'HTTP 503', true) from got;
+select pg_temp.ok((select count(*) from claim_emails(10)) = 0 and pg_temp.chk($q$select status = 'pending' and next_attempt_at > now() and attempts = 1 from email_outbox$q$), 'errore temporaneo: nuovo tentativo più tardi');
+update email_outbox set next_attempt_at = now(), attempts = 5;
+select pg_temp.ok((select count(*) from claim_emails(10)) = 0 and pg_temp.chk($q$select status = 'failed' from email_outbox$q$), 'dopo 5 tentativi ci si ferma');
+select pg_temp.ok(pg_temp.rows(:lara, $q$update athlete_assignments set status='ended' where athlete_id='a0000000-0000-0000-0000-000000000009' and status='pending'$q$) = 1
+              and pg_temp.mails('declined') = 1, 'rifiuto notificato all''atleta');
+-- limite giornaliero
+select pg_temp.as_backend();
+insert into email_outbox(kind,actor_id,recipient_email,assignment_type,status) select 'invitation', :lara, 'n' || n || '@x', 'nutrition', 'sent' from generate_series(1,30) n;
+select pg_temp.ok(pg_temp.denied(:lara, $q$select invite_athlete('altro@x','nutrition')$q$)
+              and pg_temp.chk($q$select count(*) = 0 from assignment_invitations where email='altro@x'$q$), 'oltre 30 inviti al giorno: rifiutato senza lasciare tracce');
 
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='

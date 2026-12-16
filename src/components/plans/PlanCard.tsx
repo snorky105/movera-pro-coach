@@ -66,12 +66,11 @@ type ActionsProps = {
   plan: Plan;
   athleteId: string;
   access: ReturnType<typeof usePlanAccess>;
-  activationLocked?: boolean;
   onEdit: () => void;
 };
 
 /** Azioni su un piano secondo i permessi. Ciclo di vita: bozza -> attivo -> archiviato. */
-export function PlanActions({ table, plan, athleteId, access, activationLocked, onEdit }: ActionsProps) {
+export function PlanActions({ table, plan, athleteId, access, onEdit }: ActionsProps) {
   const queryClient = useQueryClient();
   const options = {
     onError: (e: Error) => toast({ title: "Operazione non riuscita", description: e.message, variant: "destructive" }),
@@ -118,7 +117,7 @@ export function PlanActions({ table, plan, athleteId, access, activationLocked, 
           Archivia
         </Button>
       ) : (
-        <Button size="sm" disabled={busy || activationLocked} onClick={() => status.mutate("active")}>
+        <Button size="sm" disabled={busy} onClick={() => status.mutate("active")}>
           {plan.status === "draft" ? "Attiva" : "Riattiva"}
         </Button>
       )}

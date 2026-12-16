@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { usePlanAccess } from "@/hooks/usePlanAccess";
 import { activeFirst, fetchNutritionPlans, plansKey, type NutritionPlan } from "@/lib/plans";
 
-/** Piani alimentari di un atleta. `editable` solo per il nutrizionista; l'atleta gestisce i propri. */
+/** Piani alimentari di un atleta. Li scrive solo il nutrizionista (`editable`); gli altri leggono quello attivo. */
 export function NutritionPlans({ athleteId, editable = false }: { athleteId: string; editable?: boolean }) {
   const [editing, setEditing] = useState<NutritionPlan | "new" | null>(null);
   const access = usePlanAccess("nutrition_plans", athleteId, editable);
@@ -21,18 +21,12 @@ export function NutritionPlans({ athleteId, editable = false }: { athleteId: str
   if (error) return <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>;
   if (isPending) return <Skeleton className="h-60" />;
   const plans = activeFirst(access.visible(data));
-  // Attivare un piano proprio archivierebbe quello del nutrizionista: lo vieta anche il database.
-  const locked = access.own && access.followed !== false;
 
   return (
     <div className="space-y-5">
       {access.canCreate && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            {access.own && access.followed
-              ? "Sei seguito da un nutrizionista: puoi preparare bozze, ma il piano attivo resta il suo."
-              : "Attivare un piano archivia quello attivo in precedenza."}
-          </p>
+          <p className="text-sm text-muted-foreground">Attivare un piano archivia quello attivo in precedenza.</p>
           <Button className="gap-1.5" onClick={() => setEditing("new")}>
             <Plus className="h-4 w-4" /> Nuovo piano
           </Button>
@@ -42,7 +36,9 @@ export function NutritionPlans({ athleteId, editable = false }: { athleteId: str
         <p className="py-10 text-center text-sm text-muted-foreground">
           {access.canCreate
             ? "Nessun piano. Creane uno: resterà in bozza finché non lo attivi."
-            : "Nessun piano alimentare attivo."}
+            : access.own
+              ? "Nessun piano attivo. I piani alimentari li prepara un nutrizionista: puoi sceglierne uno dalla vetrina."
+              : "Nessun piano alimentare attivo."}
         </p>
       )}
       {plans.map((p) => (
@@ -51,14 +47,7 @@ export function NutritionPlans({ athleteId, editable = false }: { athleteId: str
           plan={p}
           own={access.own}
           actions={
-            <PlanActions
-              table="nutrition_plans"
-              plan={p}
-              athleteId={athleteId}
-              access={access}
-              activationLocked={locked}
-              onEdit={() => setEditing(p)}
-            />
+            <PlanActions table="nutrition_plans" plan={p} athleteId={athleteId} access={access} onEdit={() => setEditing(p)} />
           }
         >
           <NutritionPlanView plan={p} />
