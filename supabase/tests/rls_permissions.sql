@@ -318,6 +318,33 @@ select pg_temp.ok(pg_temp.chk($q$select invited_email = 'frank@x' from athlete_a
               and pg_temp.chk($q$select invited_email = 'alice@x' from athlete_assignments where athlete_id = 'a0000000-0000-0000-0000-000000000001' and professional_id = 'c0000000-0000-0000-0000-000000000002'$q$), 'email digitata salvata sull''invito');
 select pg_temp.ok(pg_temp.denied(:alice, $q$update athlete_assignments set invited_email='x'$q$), 'i client modificano solo lo stato');
 
+-- ------------------ 11. misure dai professionisti, riapertura inviti (3b) ----
+select pg_temp.ok(pg_temp.rows(:alice, $q$insert into body_measurements(athlete_id,waist_cm,measured_at) values ('a0000000-0000-0000-0000-000000000001',80,'2026-01-01')$q$) = 1, 'atleta inserisce le proprie misure');
+select pg_temp.ok(pg_temp.rows(:nina, $q$insert into body_measurements(athlete_id,waist_cm,body_fat_pct,created_by) values ('a0000000-0000-0000-0000-000000000001',79,15,'a0000000-0000-0000-0000-000000000001')$q$) = 1
+              and pg_temp.rows(:carl, $q$insert into body_measurements(athlete_id,arm_cm) values ('a0000000-0000-0000-0000-000000000001',38)$q$) = 1, 'nutrizionista e coach attivi inseriscono misure');
+select pg_temp.ok(pg_temp.chk($q$select created_by = 'd0000000-0000-0000-0000-000000000001' from body_measurements where waist_cm = 79$q$), 'autore della misura non falsificabile');
+select pg_temp.ok(pg_temp.denied(:carl, $q$insert into body_measurements(athlete_id,arm_cm,shared) values ('a0000000-0000-0000-0000-000000000001',38,false)$q$)
+              and pg_temp.denied(:eve, $q$insert into body_measurements(athlete_id,arm_cm) values ('a0000000-0000-0000-0000-000000000001',38)$q$)
+              and pg_temp.denied(:bob, $q$insert into body_measurements(athlete_id,arm_cm) values ('a0000000-0000-0000-0000-000000000001',38)$q$)
+              and pg_temp.denied(:adm, $q$insert into body_measurements(athlete_id,arm_cm) values ('a0000000-0000-0000-0000-000000000001',38)$q$), 'misure non condivise o senza assegnamento attivo: rifiutate');
+select pg_temp.ok(pg_temp.rows(:nina, 'update body_measurements set waist_cm = 78') = 1
+              and pg_temp.chk($q$select count(*) = 1 from body_measurements where waist_cm = 80$q$), 'il professionista modifica solo le misure inserite da lui');
+select pg_temp.ok(pg_temp.denied(:nina, 'update body_measurements set shared = false'), 'il professionista non cambia la condivisione');
+select pg_temp.ok(pg_temp.rows(:carl, 'delete from body_measurements') = 1
+              and pg_temp.chk('select count(*) = 2 from body_measurements'), 'il professionista elimina solo le proprie');
+select pg_temp.ok(pg_temp.rows(:alice, 'update body_measurements set shared = false') = 2
+              and pg_temp.rows(:nina, 'select 1 from body_measurements') = 0
+              and pg_temp.rows(:nina, 'update body_measurements set waist_cm = 1') = 0, 'l''atleta revoca la condivisione anche sulle misure del professionista');
+-- riapertura: ended -> pending solo admin, poi decide l'atleta
+select pg_temp.ok(pg_temp.rows(:alice, $q$update athlete_assignments set status='ended' where professional_id='d0000000-0000-0000-0000-000000000001'$q$) = 1
+              and pg_temp.denied(:nina,  $q$update athlete_assignments set status='pending' where athlete_id='a0000000-0000-0000-0000-000000000001'$q$)
+              and pg_temp.denied(:alice, $q$update athlete_assignments set status='pending' where professional_id='d0000000-0000-0000-0000-000000000001'$q$), 'solo l''admin riapre un collegamento chiuso');
+select pg_temp.ok(pg_temp.rows(:adm, $q$update athlete_assignments set status='pending' where status='ended' and athlete_id='a0000000-0000-0000-0000-000000000001'$q$) = 1
+              and pg_temp.chk($q$select status = 'pending' and ended_at is null from athlete_assignments where athlete_id='a0000000-0000-0000-0000-000000000001' and professional_id='d0000000-0000-0000-0000-000000000001'$q$)
+              and pg_temp.rows(:nina, 'select 1 from check_ins') = 0, 'riaperto in pending: nessun dato finché l''atleta non accetta');
+select pg_temp.ok(pg_temp.rows(:alice, $q$update athlete_assignments set status='active' where professional_id='d0000000-0000-0000-0000-000000000001'$q$) = 1
+              and pg_temp.rows(:nina, 'select 1 from check_ins') > 0, 'l''atleta accetta di nuovo');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

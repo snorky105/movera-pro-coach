@@ -24,7 +24,7 @@ vi.mock("@/integrations/supabase/client", () => {
     };
     for (const op of ["insert", "update", "upsert", "delete"])
       q[op] = (...args: unknown[]) => (Object.assign(call, { op, args }), q);
-    for (const m of ["select", "order", "limit"]) q[m] = () => q;
+    for (const m of ["select", "order", "limit", "range"]) q[m] = () => q;
     for (const m of ["eq", "neq", "gte", "lte", "in"])
       q[m] = (...a: unknown[]) => (call.filters.push([m, ...a]), q);
     return q;
@@ -313,5 +313,102 @@ describe("atleta: schede e piano", () => {
     open("/app/atleta/nutrizione", ["atleta"], { nutrition_plans: [{ ...diet("active"), athlete_id: "me" }] });
     await screen.findByText("Dieta active");
     expect(screen.queryByRole("button", { name: /Modifica|Nuovo piano|Archivia/ })).toBeNull();
+  });
+});
+
+describe("fase 3b", () => {
+  const measure = (id: string, created_by: string) => ({
+    id, created_by, athlete_id: "ath", measured_at: "2026-12-01", weight_kg: 80, body_fat_pct: null,
+    muscle_mass_kg: null, chest_cm: null, waist_cm: 82, hips_cm: null, arm_cm: null, thigh_cm: null,
+    notes: null, shared: true,
+  });
+
+  it("admin: riapre un invito chiuso riportandolo in attesa", async () => {
+    open("/app/admin", ["admin"], {
+      athlete_assignments: [{ ...linked("coaching"), status: "ended", ended_at: "2026-12-02T08:00:00Z", professional: { full_name: "Carl" } }, { ...linked("nutrition"), id: "x", athlete: { full_name: "Attiva" } }],
+    });
+    await openTab(/Inviti chiusi/);
+    await screen.findByText("Carl");
+    expect(screen.queryByText("Attiva")).toBeNull();
+    click("Riapri invito");
+    await waitFor(() => expect(writes("update", "athlete_assignments")).toHaveLength(1));
+    expect(writes("update")[0]).toMatchObject({ args: [{ status: "pending" }], filters: [["eq", "id", "as"]] });
+  });
+
+  it("atleta: inserisce le misure e sceglie se condividerle", async () => {
+    open("/app/atleta/progressi", ["atleta"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Nuove misure" }));
+    click("Salva misure"); // vuoto: non salva
+    type("Vita (cm)", "900"); // fuori limite: non salva
+    click("Salva misure");
+    expect(writes("insert")).toHaveLength(0);
+    type("Vita (cm)", "81,5");
+    fireEvent.click(screen.getByRole("switch", { name: "Condividi con il mio team" }));
+    click("Salva misure");
+    await waitFor(() => expect(writes("insert", "body_measurements")).toHaveLength(1));
+    expect(writes("insert")[0].args[0]).toMatchObject({
+      athlete_id: "me", measured_at: today, waist_cm: 81.5, hips_cm: null, shared: false,
+    });
+  });
+
+  it("professionista: modifica solo le proprie misure e non tocca la condivisione", async () => {
+    open("/app/nutrizione/progressi?atleta=ath", ["nutrizionista"], {
+      athlete_assignments: [linked("nutrition")],
+      body_measurements: [measure("mine", "me"), measure("other", "ath")],
+    });
+    const edit = await screen.findAllByRole("button", { name: /Modifica misure/ });
+    expect(edit).toHaveLength(1);
+    fireEvent.click(edit[0]);
+    expect(screen.queryByRole("switch")).toBeNull();
+    type("Vita (cm)", "80");
+    click("Salva misure");
+    await waitFor(() => expect(writes("update", "body_measurements")).toHaveLength(1));
+    expect(writes("update")[0].filters).toEqual([["eq", "id", "mine"]]);
+    expect(writes("update")[0].args[0]).toMatchObject({ waist_cm: 80 });
+    expect(writes("update")[0].args[0]).not.toHaveProperty("shared");
+  });
+
+  it("dashboard: conteggi, check-in recenti e segnalazioni reali", async () => {
+    open("/app/coach", ["coach"], {
+      athlete_assignments: [linked("coaching"), { ...linked("coaching"), id: "p", athlete_id: "b", status: "pending" }, { ...linked("nutrition"), id: "n", athlete_id: "c", athlete: { full_name: "Altro ruolo" } }],
+      check_ins: [{ athlete_id: "ath", checkin_date: today, weight_kg: 70, sleep_hours: 8, energy_level: 7, soreness_level: 9 }],
+    });
+    const alerts = within(await screen.findByRole("region", { name: "Da controllare (2)" }));
+    alerts.getByText("Fatica alta: 9/10");
+    alerts.getByText("Nessun programma di allenamento attivo");
+    expect(within(screen.getByRole("region", { name: "Check-in recenti" })).getByRole("link")).toHaveAttribute("href", "/app/coach/atleti/ath");
+    expect(screen.queryByText("Altro ruolo")).toBeNull();
+    expect(db.calls.find((c) => c.table === "check_ins")?.filters).toContainEqual(["in", "athlete_id", ["ath"]]);
+  });
+
+  it("schede: il coach apre un atleta e può creare", async () => {
+    open("/app/coach/schede", ["coach"], { athlete_assignments: [linked("coaching")], workout_plans: [workout("draft")] });
+    await screen.findByText("Scheda draft");
+    fireEvent.click(screen.getByRole("button", { name: /^Apri: Alice/ }));
+    await screen.findByRole("button", { name: "Modifica" });
+    expect(window.location.search).toBe("?atleta=ath");
+  });
+
+  it("piani: il coach vede solo quelli attivi, senza modifiche", async () => {
+    const tables = { athlete_assignments: [linked("coaching")], nutrition_plans: [diet("active"), diet("draft")] };
+    open("/app/coach/nutrizione", ["coach"], tables);
+    await screen.findByText("Dieta active");
+    expect(screen.queryByText("Dieta draft")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Apri: Alice/ }));
+    await screen.findByText("2200 kcal");
+    expect(screen.queryByRole("button", { name: /Modifica|Nuovo piano|Archivia/ })).toBeNull();
+  });
+
+  it("calendario: eventi reali, più serie nello stesso giorno sono un allenamento", async () => {
+    const set = { athlete_id: "ath", log_date: today };
+    open("/app/coach/calendario", ["coach"], { athlete_assignments: [linked("coaching")], workout_set_logs: [set, set] });
+    const day = within(await screen.findByRole("region", { name: "Eventi del giorno" }));
+    expect(await day.findAllByText("Alice: Allenamento svolto")).toHaveLength(1);
+  });
+
+  it("senza atleti collegati nessuna lettura dei dati", async () => {
+    open("/app/coach/calendario", ["coach"]);
+    await screen.findByText(/Non hai ancora atleti collegati/);
+    expect(db.calls.some((c) => c.table === "check_ins")).toBe(false);
   });
 });

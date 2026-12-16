@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { buildAlerts } from "@/lib/alerts";
+import { monthGrid, shiftMonth } from "@/lib/calendar";
 import { addDays } from "@/lib/dates";
 import { parseNumber, rangeError } from "@/lib/numbers";
 import { photoError } from "@/lib/photos";
+import { fetchAll } from "@/lib/query";
 import { lastSession } from "@/lib/setLogs";
 import { weeklyChange, weightSeries } from "@/lib/weight";
 
@@ -52,5 +55,57 @@ describe("numeri e file", () => {
       ["2026-12-10", 2],
     ]);
     expect(lastSession(logs, "altro")).toEqual([]);
+  });
+});
+
+describe("calendario", () => {
+  it("settimane intere dal lunedì alla domenica che coprono il mese", () => {
+    const dec = monthGrid("2026-12"); // 1 dicembre 2026: martedì
+    expect([dec[0], dec[dec.length - 1], dec.length]).toEqual(["2026-11-30", "2027-01-03", 35]);
+    const feb = monthGrid("2027-02"); // lunedì, 28 giorni esatti
+    expect([feb[0], feb[feb.length - 1], feb.length]).toEqual(["2027-02-01", "2027-02-28", 28]);
+  });
+  it("cambia mese anche a cavallo d'anno", () => {
+    expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+    expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+  });
+});
+
+describe("segnalazioni", () => {
+  const today = "2026-12-16";
+  const ci = (checkin_date: string, over = {}) => ({
+    athlete_id: "a", checkin_date, weight_kg: null, sleep_hours: 8, energy_level: 7, soreness_level: 2, ...over,
+  });
+  const plan = (over = {}) => ({
+    id: "p", athlete_id: "a", title: "Forza", status: "active" as const, start_date: null, end_date: null, ...over,
+  });
+  const run = (c: ReturnType<typeof ci>[], p: ReturnType<typeof plan>[]) =>
+    buildAlerts([{ id: "a", name: "Alice" }], c, p, today, "piano").map((x) => x.message);
+
+  it("nessuna se i dati sono regolari", () => expect(run([ci(today)], [plan()])).toEqual([]));
+  it("silenzio da 7 giorni e nessun piano attivo", () => {
+    expect(run([ci("2026-12-10")], [plan()])).toEqual([]);
+    expect(run([ci("2026-12-09")], [plan({ status: "draft" })])).toEqual([
+      "Nessun check-in condiviso negli ultimi 7 giorni", "Nessun piano attivo",
+    ]);
+  });
+  it("valori fuori soglia solo se recenti", () => {
+    const bad = { sleep_hours: 4.5, energy_level: 3, soreness_level: 8 };
+    expect(run([ci("2026-12-15", bad)], [plan()])).toHaveLength(3);
+    expect(run([ci("2026-12-14", bad)], [plan()])).toEqual([]);
+  });
+  it("variazione di peso e scadenza del piano", () => {
+    expect(run([ci(today, { weight_kg: 78 }), ci("2026-12-09", { weight_kg: 80 })], [plan({ end_date: "2026-12-20" })]))
+      .toEqual(["Peso -2 kg in una settimana", expect.stringMatching(/^"Forza" scade il/)]);
+    expect(run([ci(today)], [plan({ end_date: "2026-12-15" })])[0]).toMatch(/è scaduto/);
+  });
+});
+
+describe("fetchAll", () => {
+  it("continua finché la pagina è piena e propaga gli errori", async () => {
+    const all = Array.from({ length: 2001 }, (_, i) => i);
+    const rows = await fetchAll(async (a, b) => ({ data: all.slice(a, b + 1), error: null }));
+    expect(rows).toEqual(all);
+    await expect(fetchAll(async () => ({ data: null, error: new Error("no") as never }))).rejects.toThrow("no");
   });
 });
