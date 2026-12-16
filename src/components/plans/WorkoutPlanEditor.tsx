@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, BookOpen, Plus, Trash2 } from "lucide-react";
 import { ExercisePickerDialog } from "@/components/ExercisePickerDialog";
 import { Field, PlanFields } from "@/components/plans/PlanFields";
 import { PlanEditorDialog } from "@/components/plans/PlanEditorDialog";
+import { PlanSportSelect } from "@/components/plans/PlanSportSelect";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { parseNumber, rangeError, toInput } from "@/lib/numbers";
@@ -71,6 +72,7 @@ export function WorkoutPlanEditor({ athleteId, plan, onClose }: {
   onClose: () => void;
 }) {
   const [header, setHeader] = useState(() => headerOf(plan));
+  const [sport, setSport] = useState(plan?.sport ?? null);
   const [blocks, setBlocks] = useState(() => toForm(plan));
 
   const patchBlock = (key: string, patch: (b: BlockForm) => Partial<BlockForm>) =>
@@ -111,7 +113,7 @@ export function WorkoutPlanEditor({ athleteId, plan, onClose }: {
       }
       out.push({ id: b.id ?? null, title: b.title.trim(), notes: b.notes.trim() || null, exercises });
     }
-    return { plan: { id: plan?.id ?? null, ...headerPayload(header), blocks: out } };
+    return { plan: { id: plan?.id ?? null, ...headerPayload(header), sport, blocks: out } };
   };
 
   return (
@@ -125,6 +127,7 @@ export function WorkoutPlanEditor({ athleteId, plan, onClose }: {
       onClose={onClose}
     >
       <PlanFields value={header} onChange={setHeader} />
+      <PlanSportSelect value={sport} onChange={setSport} />
       {blocks.map((b, bi) => (
         <Card key={b.key} className="p-4 border-border/60 space-y-4">
           <div className="flex items-end gap-2">

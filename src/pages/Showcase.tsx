@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AthleteRequests } from "@/components/AthleteRequests";
 import { PageHeader } from "@/components/PageHeader";
+import { SportsPicker } from "@/components/SportsPicker";
 import { Field } from "@/components/plans/PlanFields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/dates";
 import {
   directoryKey,
+  fetchOwnProfile,
   isSponsored,
   ownProfileKey,
   parseSpecialties,
@@ -26,7 +28,7 @@ import { unwrap } from "@/lib/query";
 import { ROLE_LABELS } from "@/lib/roles";
 
 const SUGGESTIONS: Record<ProfessionalRole, string[]> = {
-  coach: ["Forza", "Ipertrofia", "Dimagrimento", "Preparazione atletica", "Calisthenics", "Mobilità"],
+  coach: ["Forza", "Ipertrofia", "Dimagrimento", "Preparazione atletica", "Mobilità"],
   nutrizionista: ["Dimagrimento", "Ricomposizione corporea", "Nutrizione sportiva", "Alimentazione vegetale"],
 };
 
@@ -36,15 +38,7 @@ export default function Showcase() {
   const role: ProfessionalRole = activeRole === "nutrizionista" ? "nutrizionista" : "coach";
   const { data, isPending, error } = useQuery({
     queryKey: ownProfileKey(user?.id, role),
-    queryFn: async () =>
-      unwrap(
-        await supabase
-          .from("professional_profiles")
-          .select("*")
-          .eq("user_id", user!.id)
-          .eq("role_type", role)
-          .maybeSingle(),
-      ),
+    queryFn: () => fetchOwnProfile(user!.id, role),
     enabled: !!user,
   });
 
@@ -82,6 +76,8 @@ function ShowcaseForm({ userId, role, profile, defaultName }: {
     headline: profile?.headline ?? "",
     bio: profile?.bio ?? "",
     specialties: profile?.specialties.join(", ") ?? "",
+    sports: profile?.sports ?? [],
+    specialized_sports: profile?.specialized_sports ?? [],
     city: profile?.city ?? "",
     works_online: profile?.works_online ?? true,
     is_listed: profile?.is_listed ?? false,
@@ -97,6 +93,8 @@ function ShowcaseForm({ userId, role, profile, defaultName }: {
         headline: form.headline.trim() || null,
         bio: form.bio.trim() || null,
         specialties,
+        // Gli sport riguardano solo il coach: il database li rifiuta per gli altri ruoli.
+        ...(role === "coach" && { sports: form.sports, specialized_sports: form.specialized_sports }),
         city: form.city.trim() || null,
         works_online: form.works_online,
         is_listed: form.is_listed,
@@ -128,7 +126,9 @@ function ShowcaseForm({ userId, role, profile, defaultName }: {
     : avatar && !/^https:\/\/\S+$/.test(avatar)
       ? "Il link della foto deve iniziare con https://"
       : specialties.length > 10
-        ? "Puoi indicare al massimo 10 specializzazioni."
+        ? "Puoi indicare al massimo 10 aree di lavoro."
+        : form.sports.length > 20
+          ? "Puoi indicare al massimo 20 sport."
         : form.is_listed && !form.works_online && !form.city.trim()
           ? "Per apparire in vetrina indica una città o attiva il lavoro online."
           : null;
@@ -178,9 +178,10 @@ function ShowcaseForm({ userId, role, profile, defaultName }: {
             onChange={(e) => set({ bio: e.target.value })}
           />
         </div>
+        {role === "coach" && <SportsPicker value={form} onChange={set} />}
         <div className="space-y-2">
           <Field
-            label="Specializzazioni, separate da virgola"
+            label="Aree di lavoro, separate da virgola"
             value={form.specialties}
             maxLength={450}
             onChange={(v) => set({ specialties: v })}

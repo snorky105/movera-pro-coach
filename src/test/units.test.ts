@@ -113,15 +113,16 @@ describe("fetchAll", () => {
 
 describe("vetrina", () => {
   const p = (role_type: "coach" | "nutrizionista", specialties: string[], works_online: boolean, city: string | null) =>
-    ({ role_type, specialties, works_online, city });
+    ({ role_type, specialties, sports: role_type === "coach" ? ["hyrox"] : [], works_online, city });
   const all = [p("coach", ["Forza"], true, null), p("coach", ["forza ", "Cut"], false, "Roma"), p("nutrizionista", ["Cut"], true, "roma")];
-  const none = { role: null, specialty: null, online: false, city: null };
+  const none = { role: null, specialty: null, sport: null, online: false, city: null };
 
   it("i filtri si combinano e ignorano maiuscole e spazi", () => {
     expect(filterDirectory(all, none)).toEqual(all);
     expect(filterDirectory(all, { ...none, specialty: "Forza" })).toEqual([all[0], all[1]]);
     expect(filterDirectory(all, { ...none, city: "Roma" })).toEqual([all[1], all[2]]);
     expect(filterDirectory(all, { ...none, role: "coach", online: true })).toEqual([all[0]]);
+    expect(filterDirectory(all, { ...none, sport: "hyrox", online: true })).toEqual([all[0]]);
     expect(filterOptions(all.map((x) => x.city))).toEqual(["Roma"]);
   });
   it("specializzazioni senza vuoti né doppioni", () => {

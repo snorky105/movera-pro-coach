@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { usePlanAccess } from "@/hooks/usePlanAccess";
+import { useSports } from "@/hooks/useSports";
 import { toast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/dates";
 import {
@@ -23,6 +24,8 @@ type Plan = {
   description: string | null;
   status: PlanStatus;
   owner: PlanOwner;
+  /** Solo le schede di allenamento. */
+  sport?: string | null;
   start_date: string | null;
   end_date: string | null;
 };
@@ -36,6 +39,7 @@ type Props = {
 };
 
 export function PlanCard({ plan, own, actions, children }: Props) {
+  const { nameOf } = useSports();
   const dates = [
     plan.start_date && `dal ${formatDate(plan.start_date)}`,
     plan.end_date && `al ${formatDate(plan.end_date)}`,
@@ -47,6 +51,7 @@ export function PlanCard({ plan, own, actions, children }: Props) {
           <h3 className="font-display text-xl font-semibold flex flex-wrap items-center gap-2.5">
             {plan.title}
             <Badge variant={plan.status === "active" ? "default" : "outline"}>{STATUS_LABELS[plan.status]}</Badge>
+            {plan.sport && <Badge variant="secondary">{nameOf(plan.sport)}</Badge>}
             {own !== (plan.owner === "athlete") && (
               <Badge variant="outline">{own ? "Dal professionista" : "Creato dall'atleta"}</Badge>
             )}
