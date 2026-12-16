@@ -1,18 +1,5 @@
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import {
-  LayoutDashboard,
-  Users,
-  Dumbbell,
-  History,
-  Apple,
-  LineChart,
-  CalendarDays,
-  LogOut,
-  Search,
-  Shield,
-  Store,
-  type LucideIcon,
-} from "lucide-react";
+import { LogOut } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -26,86 +13,19 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { ROLE_HOME, ROLE_LABELS, type AreaRole } from "@/lib/roles";
-
-type NavGroup = {
-  label: string;
-  items: { title: string; url: string; icon: LucideIcon }[];
-};
-
-const NAV: Record<AreaRole, NavGroup[]> = {
-  coach: [
-    {
-      label: "Generale",
-      items: [
-        { title: "Dashboard", url: "/app/coach", icon: LayoutDashboard },
-        { title: "Atleti", url: "/app/coach/atleti", icon: Users },
-        { title: "Profilo Vetrina", url: "/app/coach/vetrina", icon: Store },
-        { title: "Attività", url: "/app/coach/attivita", icon: History },
-      ],
-    },
-    {
-      label: "Coaching",
-      items: [
-        { title: "Schede allenamento", url: "/app/coach/schede", icon: Dumbbell },
-        { title: "Piani nutrizionali", url: "/app/coach/nutrizione", icon: Apple },
-        { title: "Progressi e misure", url: "/app/coach/progressi", icon: LineChart },
-        { title: "Calendario", url: "/app/coach/calendario", icon: CalendarDays },
-      ],
-    },
-  ],
-  nutrizionista: [
-    {
-      label: "Generale",
-      items: [
-        { title: "Dashboard", url: "/app/nutrizione", icon: LayoutDashboard },
-        { title: "Atleti", url: "/app/nutrizione/atleti", icon: Users },
-        { title: "Profilo Vetrina", url: "/app/nutrizione/vetrina", icon: Store },
-        { title: "Attività", url: "/app/nutrizione/attivita", icon: History },
-      ],
-    },
-    {
-      label: "Nutrizione",
-      items: [
-        { title: "Piani nutrizionali", url: "/app/nutrizione/piani", icon: Apple },
-        { title: "Progressi e misure", url: "/app/nutrizione/progressi", icon: LineChart },
-        { title: "Calendario", url: "/app/nutrizione/calendario", icon: CalendarDays },
-      ],
-    },
-  ],
-  atleta: [
-    {
-      label: "Il mio percorso",
-      items: [
-        { title: "Dashboard", url: "/app/atleta", icon: LayoutDashboard },
-        { title: "Le mie schede", url: "/app/atleta/schede", icon: Dumbbell },
-        { title: "Piano nutrizionale", url: "/app/atleta/nutrizione", icon: Apple },
-        { title: "Progressi e misure", url: "/app/atleta/progressi", icon: LineChart },
-        { title: "Calendario", url: "/app/atleta/calendario", icon: CalendarDays },
-        { title: "Trova professionista", url: "/app/atleta/esplora", icon: Search },
-        { title: "Il mio Team & Inviti", url: "/app/atleta/team", icon: Users },
-        { title: "Attività", url: "/app/atleta/attivita", icon: History },
-      ],
-    },
-  ],
-  admin: [
-    {
-      label: "Amministrazione",
-      items: [{ title: "Pannello admin", url: "/app/admin", icon: Shield }],
-    },
-  ],
-};
+import { NAV } from "@/lib/navigation";
+import { ROLE_HOME, ROLE_LABELS } from "@/lib/roles";
 
 export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user, activeRole, fullName, signOut } = useAuth();
+  const { user, activeRole, fullName, avatarUrl, signOut } = useAuth();
   const { toast } = useToast();
   const groups = activeRole ? NAV[activeRole] : [];
   // La home dell'area è prefisso di tutte le sue pagine: confronto esatto.
@@ -186,27 +106,35 @@ export function AppSidebar() {
 
       <SidebarFooter className="p-3 border-t border-sidebar-border">
         <div className="flex items-center gap-3 px-2 py-1.5">
-          <Avatar className="h-9 w-9 ring-2 ring-primary-soft">
-            <AvatarFallback className="bg-primary text-primary-foreground text-xs font-medium">
-              {initials || "U"}
-            </AvatarFallback>
-          </Avatar>
-          {!collapsed && (
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5">
-                <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
-                {activeRole && (
-                  <Badge
-                    variant="outline"
-                    className="h-4 px-1.5 text-[9px] uppercase tracking-wider border-primary/40 text-primary bg-primary-soft/40 shrink-0"
-                  >
-                    {ROLE_LABELS[activeRole]}
-                  </Badge>
-                )}
+          <NavLink
+            to="/app/account"
+            aria-label="Il mio account"
+            title="Il mio account"
+            className="flex flex-1 min-w-0 items-center gap-3 rounded-lg hover:opacity-80 transition-base"
+          >
+            <Avatar className="h-9 w-9 ring-2 ring-primary-soft">
+              {avatarUrl && <AvatarImage src={avatarUrl} alt="" referrerPolicy="no-referrer" className="object-cover" />}
+              <AvatarFallback className="bg-primary text-primary-foreground text-xs font-medium">
+                {initials || "U"}
+              </AvatarFallback>
+            </Avatar>
+            {!collapsed && (
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
+                  {activeRole && (
+                    <Badge
+                      variant="outline"
+                      className="h-4 px-1.5 text-[9px] uppercase tracking-wider border-primary/40 text-primary bg-primary-soft/40 shrink-0"
+                    >
+                      {ROLE_LABELS[activeRole]}
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
               </div>
-              <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
-            </div>
-          )}
+            )}
+          </NavLink>
           {!collapsed && (
             <button
               type="button"

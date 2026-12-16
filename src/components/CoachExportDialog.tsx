@@ -25,9 +25,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAuth } from "@/hooks/useAuth";
+import { fetchLegacyRoster } from "@/hooks/useLegacyRoster";
+import { useLinkedAthletes } from "@/hooks/useLinkedAthletes";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { deliverFile } from "@/lib/download";
+import { fetchLinkedAthletes, fetchLinkedLogs } from "@/lib/linkedExport";
 import {
   buildDailyCsv,
   buildSummaryCsv,
@@ -52,7 +56,8 @@ type PreparedFile = {
 type CoachExportDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  initialAthleteId?: string;
+  /** Atleti collegati, oppure il vecchio elenco manuale. */
+  source: "linked" | "legacy";
 };
 
 const RANGE_LABELS: Record<ExportRange, string> = {
@@ -69,7 +74,8 @@ function getRangeLabel(range: ExportRange) {
   return `${RANGE_LABELS[range]} (${formatDateIt(start)} - ${formatDateIt(end)})`;
 }
 
-async function fetchLogs(athleteIds: string[], range: ExportRange) {
+/** Registro tenuto a mano, del vecchio elenco. */
+async function fetchLegacyLogs(athleteIds: string[], range: ExportRange) {
   const { start, end } = getExportDateRange(range);
   const result: CoachDailyLog[] = [];
   const pageSize = 1000;
@@ -96,12 +102,14 @@ async function fetchLogs(athleteIds: string[], range: ExportRange) {
   return result;
 }
 
-export function CoachExportDialog({ open, onOpenChange, initialAthleteId }: CoachExportDialogProps) {
+export function CoachExportDialog({ open, onOpenChange, source }: CoachExportDialogProps) {
+  const { user } = useAuth();
+  const linked = useLinkedAthletes();
   const [athletes, setAthletes] = useState<CoachAthlete[]>([]);
   const [loading, setLoading] = useState(false);
   const [preparing, setPreparing] = useState(false);
-  const [scope, setScope] = useState<ExportScope>(initialAthleteId ? "athlete" : "roster");
-  const [athleteId, setAthleteId] = useState(initialAthleteId ?? "");
+  const [scope, setScope] = useState<ExportScope>("roster");
+  const [athleteId, setAthleteId] = useState("");
   const [range, setRange] = useState<ExportRange>("30");
   const [content, setContent] = useState<ExportContent>("summary");
   const [format, setFormat] = useState<ExportFormat>("pdf");
@@ -110,31 +118,34 @@ export function CoachExportDialog({ open, onOpenChange, initialAthleteId }: Coac
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    setScope(initialAthleteId ? "athlete" : "roster");
-    setAthleteId(initialAthleteId ?? "");
+    setScope("roster");
+    setAthleteId("");
     setPrepared(null);
     setLoading(true);
 
-    supabase
-      .from("athletes")
-      .select("id, full_name, email, goal, program, status, notes")
-      .order("full_name", { ascending: true })
-      .then(({ data, error }) => {
+    const request =
+      source === "linked"
+        ? fetchLinkedAthletes(linked.data?.athletes ?? [], linked.type === "coaching" ? "workout_plans" : "nutrition_plans")
+        : fetchLegacyRoster(user!.id);
+    request
+      .then((rows) => {
         if (cancelled) return;
-        setLoading(false);
-        if (error) {
-          toast({ title: "Errore caricamento atleti", description: error.message, variant: "destructive" });
-          return;
-        }
-        const rows = (data ?? []) as CoachAthlete[];
         setAthletes(rows);
-        if (!initialAthleteId && rows.length) setAthleteId((current) => current || rows[0].id);
+        setAthleteId(rows[0]?.id ?? "");
+      })
+      .catch((e: Error) => {
+        if (!cancelled) toast({ title: "Errore caricamento atleti", description: e.message, variant: "destructive" });
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [open, initialAthleteId]);
+    // Solo all'apertura: un aggiornamento in background non deve azzerare le scelte fatte.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, source]);
 
   useEffect(() => {
     setPrepared(null);
@@ -147,14 +158,16 @@ export function CoachExportDialog({ open, onOpenChange, initialAthleteId }: Coac
 
   const prepareExport = async () => {
     if (!selectedAthletes.length) {
-      toast({ title: "Nessun atleta selezionato", description: "Seleziona un atleta o aggiungine uno al roster.", variant: "destructive" });
+      toast({ title: "Nessun atleta selezionato", description: "Seleziona un atleta.", variant: "destructive" });
       return;
     }
 
     setPreparing(true);
     setPrepared(null);
     try {
-      const logs = await fetchLogs(selectedAthletes.map((athlete) => athlete.id), range);
+      const ids = selectedAthletes.map((athlete) => athlete.id);
+      const { start, end } = getExportDateRange(range);
+      const logs = source === "linked" ? await fetchLinkedLogs(ids, start, end) : await fetchLegacyLogs(ids, range);
       if (content === "daily" && !logs.length) {
         toast({
           title: "Nessun dato nel periodo",
@@ -165,7 +178,7 @@ export function CoachExportDialog({ open, onOpenChange, initialAthleteId }: Coac
       }
 
       const date = new Date().toISOString().slice(0, 10);
-      const scopeName = scope === "athlete" ? safeFilePart(selectedAthletes[0].full_name) : "roster";
+      const scopeName = scope === "athlete" ? safeFilePart(selectedAthletes[0].full_name) : "atleti";
       const contentName = content === "summary" ? "riepilogo" : "registro-giornaliero";
       const filename = `movera-${contentName}-${scopeName}-${date}.${format}`;
       let blob: Blob;
@@ -209,19 +222,22 @@ export function CoachExportDialog({ open, onOpenChange, initialAthleteId }: Coac
             <Download className="h-5 w-5 text-primary" /> Esporta dati e statistiche
           </DialogTitle>
           <DialogDescription>
-            Crea un file con i dati reali dei tuoi atleti. Il PDF di riepilogo include grafici e registro giornaliero.
+            {source === "linked"
+              ? "Allenamenti registrati e check-in condivisi dai tuoi atleti collegati."
+              : "Dati del vecchio elenco manuale."}{" "}
+            Il PDF di riepilogo include grafici e registro giornaliero.
           </DialogDescription>
         </DialogHeader>
 
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-14 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Caricamento roster...
+            <Loader2 className="h-4 w-4 animate-spin" /> Caricamento atleti...
           </div>
         ) : athletes.length === 0 ? (
           <div className="rounded-xl border border-border bg-muted/30 p-8 text-center">
             <Database className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-            <p className="font-medium">Il roster è vuoto</p>
-            <p className="mt-1 text-sm text-muted-foreground">Aggiungi almeno un atleta per creare un export.</p>
+            <p className="font-medium">Nessun atleta</p>
+            <p className="mt-1 text-sm text-muted-foreground">Serve almeno un atleta collegato per creare un export.</p>
           </div>
         ) : (
           <div className="space-y-5">
@@ -230,7 +246,7 @@ export function CoachExportDialog({ open, onOpenChange, initialAthleteId }: Coac
               <RadioGroup value={scope} onValueChange={(value) => setScope(value as ExportScope)} className="grid grid-cols-2 gap-3">
                 <Label htmlFor="export-roster" className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-card p-3 font-normal">
                   <RadioGroupItem id="export-roster" value="roster" />
-                  <span><span className="block text-sm font-medium">Tutto il roster</span><span className="text-xs text-muted-foreground">{athletes.length} atleti</span></span>
+                  <span><span className="block text-sm font-medium">Tutti gli atleti</span><span className="text-xs text-muted-foreground">{athletes.length} atleti</span></span>
                 </Label>
                 <Label htmlFor="export-athlete" className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-card p-3 font-normal">
                   <RadioGroupItem id="export-athlete" value="athlete" />

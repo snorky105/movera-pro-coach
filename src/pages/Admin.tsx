@@ -106,14 +106,16 @@ export default function Admin() {
     if (userId === user?.id) refreshAccount(); // aggiorna subito il proprio RoleSwitcher
   };
 
-  const totalVolume = logs.reduce((s, l) => s + (l.volume_kg ?? 0), 0);
+  /** Utenti con almeno uno dei ruoli: chi li ha entrambi conta una volta. */
+  const countRoles = (...wanted: AppRole[]) =>
+    new Set(roles.filter((r) => wanted.includes(r.role)).map((r) => r.user_id)).size;
 
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
       <PageHeader
         eyebrow="Amministrazione"
         title="Pannello admin"
-        description="Visione completa su utenti, ruoli, atleti, librerie esercizi e log di allenamento."
+        description="Utenti e ruoli, vetrina, registro attività ed errori della piattaforma."
       >
         <Button variant="outline" onClick={load} disabled={loading}>
           <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
@@ -123,26 +125,23 @@ export default function Admin() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <StatCard label="Utenti registrati" value={String(profiles.length)} icon={Users} />
-        <StatCard label="Atleti nel sistema" value={String(athletes.length)} icon={Activity} />
+        <StatCard label="Atleti" value={String(countRoles("atleta"))} icon={Activity} />
+        <StatCard label="Coach e nutrizionisti" value={String(countRoles("coach", "nutrizionista"))} icon={Shield} />
         <StatCard label="Esercizi custom" value={String(exercises.length)} icon={Dumbbell} />
-        <StatCard
-          label="Volume totale (log)"
-          value={`${Math.round(totalVolume).toLocaleString("it-IT")} kg`}
-          icon={Shield}
-        />
       </div>
 
       <Tabs defaultValue="utenti">
         {/* Le schede sono tante: su schermi stretti vanno a capo. */}
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="utenti">Utenti e ruoli</TabsTrigger>
-          <TabsTrigger value="atleti">Atleti</TabsTrigger>
           <TabsTrigger value="esercizi">Esercizi</TabsTrigger>
-          <TabsTrigger value="log">Log allenamenti</TabsTrigger>
           <TabsTrigger value="inviti">Inviti chiusi</TabsTrigger>
           <TabsTrigger value="vetrina">Vetrina</TabsTrigger>
           <TabsTrigger value="attivita">Registro attività</TabsTrigger>
           <TabsTrigger value="errori">Errori app</TabsTrigger>
+          {/* Dati inseriti a mano prima dei collegamenti tra account. */}
+          {athletes.length > 0 && <TabsTrigger value="atleti">Vecchi elenchi atleti</TabsTrigger>}
+          {logs.length > 0 && <TabsTrigger value="log">Vecchi log allenamenti</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="errori" className="mt-6">

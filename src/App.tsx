@@ -26,6 +26,7 @@ import Explore from "./pages/Explore";
 import Showcase from "./pages/Showcase";
 import Progressi from "./pages/Progressi";
 import Calendario from "./pages/Calendario";
+import Account from "./pages/Account";
 import Activity from "./pages/Activity";
 import Admin from "./pages/Admin";
 import Privacy from "./pages/Privacy";
@@ -65,6 +66,7 @@ const App = () => (
               }
             >
               <Route index element={<RoleHomeRedirect />} />
+              <Route path="account" element={<Account />} />
               <Route path="coach" element={roleArea("coach")}>
                 <Route index element={<Dashboard />} />
                 <Route path="atleti" element={<Atleti />} />

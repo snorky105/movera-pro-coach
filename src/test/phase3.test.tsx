@@ -9,6 +9,7 @@ const db = vi.hoisted(() => ({
   signed: [] as unknown[][],
   invoked: [] as string[],
   rpc: {} as Record<string, unknown>,
+  files: {} as Record<string, { id: string; name: string; created_at: string }[]>,
   invokeError: null as Error | null,
 }));
 
@@ -45,7 +46,7 @@ vi.mock("@/integrations/supabase/client", () => {
       storage: {
         from: (bucket: string) => ({
           list: async (path: string) => ({
-            data: [{ id: "f", name: "a.jpg", created_at: "2026-12-01T08:00:00Z" }],
+            data: db.files[bucket] ?? [{ id: "f", name: "a.jpg", created_at: "2026-12-01T08:00:00Z" }],
             error: null,
             path,
           }),
@@ -53,6 +54,13 @@ vi.mock("@/integrations/supabase/client", () => {
             db.signed.push([bucket, ...a]);
             return { data: { signedUrl: "https://signed.example/a.jpg" }, error: null };
           },
+          remove: async (paths: string[]) => {
+            db.calls.push({ table: bucket, op: "remove", args: [paths], filters: [] });
+            const gone = db.files[bucket] ?? [];
+            db.files[bucket] = [];
+            return { data: gone, error: null };
+          },
+          getPublicUrl: (path: string) => ({ data: { publicUrl: `https://cdn.example/${bucket}/${path}` } }),
           upload: async (...a: unknown[]) => {
             db.calls.push({ table: bucket, op: "upload", args: a, filters: [] });
             return { data: {}, error: null };
@@ -63,6 +71,10 @@ vi.mock("@/integrations/supabase/client", () => {
         onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
         getSession: async () => ({ data: { session: { user: { id: "me", email: "me@x.it" } } } }),
         signOut: async () => ({}),
+        updateUser: async (...args: unknown[]) => {
+          db.calls.push({ table: "auth", op: "updateUser", args, filters: [] });
+          return { data: {}, error: null };
+        },
       },
     },
   };
@@ -668,5 +680,83 @@ describe("fase 5b: errori dell'app", () => {
     expect(writes("delete")).toHaveLength(0);
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Risolto" }));
     await waitFor(() => expect(writes("delete", "app_errors")[0]?.filters).toEqual([["eq", "fingerprint", "f1"]]));
+  });
+});
+
+describe("fase 6: account, ricerca, elenco atleti", () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView ??= () => {};
+  });
+  afterEach(() => void (db.files = {}));
+
+  it("account: cambia nome ed email, carica la foto in un percorso fisso", async () => {
+    open("/app/account", ["coach"], { profiles: [{ id: "me", full_name: "Io", avatar_url: null }] });
+    await screen.findByRole("heading", { name: "Il mio account" });
+    expect(screen.getByRole("button", { name: "Salva nome" })).toBeDisabled();
+    type("Nome e cognome", " Mario Rossi ");
+    click("Salva nome");
+    await waitFor(() => expect(writes("update", "profiles")[0]?.args).toEqual([{ full_name: "Mario Rossi" }]));
+    type("Nuova email", "nuova@x.it");
+    click("Cambia email");
+    await waitFor(() => expect(writes("updateUser")[0]?.args[0]).toEqual({ email: "nuova@x.it" }));
+    fireEvent.change(screen.getByLabelText("Scegli la foto del profilo"), {
+      target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
+    });
+    await waitFor(() => expect(writes("update", "profiles")).toHaveLength(2));
+    expect(writes("upload", "avatars")[0].args[0]).toBe("me/avatar");
+    expect(writes("update", "profiles")[1].args[0]).toMatchObject({
+      avatar_url: expect.stringMatching(/^https:\/\/cdn\.example\/avatars\/me\/avatar\?v=\d+$/),
+    });
+  });
+
+  it("account: si elimina solo scrivendo la parola, e prima spariscono le foto", async () => {
+    db.files = { "progress-photos": [{ id: "f", name: "a.jpg", created_at: "" }], avatars: [] };
+    vi.spyOn(console, "error").mockImplementation(() => {}); // jsdom non naviga
+    open("/app/account", ["atleta"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Elimina il mio account" }));
+    const confirm = await screen.findByRole("button", { name: "Elimina per sempre" });
+    expect(confirm).toBeDisabled();
+    type("Scrivi ELIMINA", "elimina");
+    expect(confirm).toBeDisabled();
+    type("Scrivi ELIMINA", "ELIMINA");
+    fireEvent.click(confirm);
+    await waitFor(() => expect(writes("rpc", "delete_my_account")).toHaveLength(1));
+    const order = db.calls.filter((c) => c.op === "remove" || c.table === "delete_my_account").map((c) => c.table);
+    expect(order).toEqual(["progress-photos", "delete_my_account"]);
+    expect(writes("remove")[0].args).toEqual([["me/a.jpg"]]);
+    vi.mocked(console.error).mockRestore();
+  });
+
+  it("la ricerca trova un atleta e ne apre la scheda", async () => {
+    open("/app/coach/calendario", ["coach"], { athlete_assignments: [linked("coaching")] });
+    fireEvent.click(await screen.findByRole("button", { name: /Cerca atleti e pagine/ }));
+    fireEvent.change(await screen.findByPlaceholderText("Cerca..."), { target: { value: "alic" } });
+    await waitFor(() => expect(screen.queryByRole("option", { name: "Dashboard" })).toBeNull());
+    fireEvent.click(screen.getByRole("option", { name: "Alice" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/app/coach/atleti/ath"));
+  });
+
+  it("la campanella conta solo gli inviti a cui l'atleta deve rispondere", async () => {
+    const link = (id: string, over: object) => ({ ...linked("coaching"), id, athlete_id: "me", professional: { full_name: "P" }, ...over });
+    open("/app/atleta/calendario", ["atleta"], {
+      athlete_assignments: [link("a", { status: "pending" }), link("b", { status: "pending", initiated_by: "athlete" }), link("c", {})],
+    });
+    expect(await screen.findByRole("link", { name: "Da rispondere: 1" })).toHaveAttribute("href", "/app/atleta/team");
+  });
+
+  it("il vecchio elenco compare solo a chi ce l'ha, e propone l'invito con l'email già scritta", async () => {
+    open("/app/coach/atleti", ["coach"]);
+    await screen.findByRole("button", { name: "Invita Atleta" });
+    expect(screen.queryByRole("tab")).toBeNull();
+    cleanup();
+    open("/app/coach/atleti", ["coach"], {
+      athletes: [
+        { id: "v", coach_id: "me", full_name: "Vecchio", email: "v@x.it", goal: null, program: null, status: "Attivo", notes: null },
+        { id: "z", coach_id: "altro", full_name: "Altrui", email: null, goal: null, program: null, status: "Attivo", notes: null },
+      ],
+    });
+    await openTab(/Vecchio elenco \(1\)/);
+    fireEvent.click(await screen.findByRole("button", { name: "Invita Vecchio" }));
+    expect(await screen.findByLabelText("Email dell'atleta")).toHaveValue("v@x.it");
   });
 });

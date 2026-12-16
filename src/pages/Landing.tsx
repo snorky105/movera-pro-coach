@@ -8,6 +8,7 @@ import {
   Users,
   Sparkles,
   Check,
+  Clock,
   Zap,
   ShieldCheck,
   Activity,
@@ -20,29 +21,29 @@ const modules = [
   {
     icon: Dumbbell,
     title: "Schede allenamento",
-    desc: "Costruisci programmi periodizzati con libreria esercizi, superset, RPE e progressioni automatiche.",
+    desc: "Costruisci programmi a blocchi con libreria esercizi, serie, carichi, RPE e recuperi. L'atleta registra ciò che fa.",
   },
   {
     icon: Apple,
     title: "Piani nutrizionali",
-    desc: "Macro, timing dei pasti e database alimenti. Genera diete personalizzate in pochi minuti.",
+    desc: "Obiettivi calorici, macro e pasti giorno per giorno, scritti dal nutrizionista e sempre sotto mano per l'atleta.",
   },
   {
     icon: LineChart,
     title: "Progressi e misure",
-    desc: "Plicometrie, circonferenze, foto e PR su un'unica timeline. Grafici chiari per ogni atleta.",
+    desc: "Peso, composizione corporea, circonferenze, check-in e foto. Grafici chiari per ogni atleta.",
   },
   {
     icon: CalendarDays,
-    title: "Calendario sessioni",
-    desc: "Agenda per studio e video call, promemoria automatici e check-in settimanali.",
+    title: "Calendario",
+    desc: "Allenamenti svolti, check-in, misure e scadenze dei piani dei tuoi atleti, mese per mese.",
   },
 ];
 
 const features = [
-  { icon: Zap, title: "Setup in 2 minuti", desc: "Importa atleti via CSV, parti subito." },
-  { icon: ShieldCheck, title: "Dati al sicuro", desc: "Crittografia end-to-end, conformità GDPR." },
-  { icon: Activity, title: "AI Insight", desc: "Suggerimenti su volumi e aderenza in tempo reale." },
+  { icon: Zap, title: "Parti subito", desc: "Invita gli atleti con la loro email: li ritrovi collegati appena accettano." },
+  { icon: ShieldCheck, title: "Dati sotto controllo", desc: "Ogni atleta decide chi vede i suoi dati e può revocare l'accesso in ogni momento." },
+  { icon: Activity, title: "Chi ha bisogno di te", desc: "La dashboard ti segnala gli atleti che richiedono attenzione." },
 ];
 
 const plans = [
@@ -50,7 +51,8 @@ const plans = [
     name: "Starter",
     price: "29",
     desc: "Per coach in crescita",
-    features: ["Fino a 15 atleti", "Schede & nutrizione", "App mobile atleta", "Supporto email"],
+    features: ["Fino a 15 atleti", "Schede e progressi", "Inviti via email", "Profilo in vetrina"],
+    soon: ["Agenda appuntamenti"],
     cta: "Inizia gratis",
     highlight: false,
   },
@@ -60,12 +62,11 @@ const plans = [
     desc: "Lo standard dei professionisti",
     features: [
       "Atleti illimitati",
-      "AI Insight e analytics",
-      "Branding personalizzato",
-      "Pagamenti e abbonamenti",
-      "Supporto prioritario",
+      "Schede, progressi e vetrina",
+      "Report PDF e CSV",
     ],
-    cta: "Prova 14 giorni",
+    soon: ["Messaggi con gli atleti", "Incassi dagli atleti"],
+    cta: "Inizia gratis",
     highlight: true,
   },
   {
@@ -73,11 +74,10 @@ const plans = [
     price: "129",
     desc: "Per team e palestre",
     features: [
-      "Multi-coach & ruoli",
-      "Calendario condiviso",
-      "API & integrazioni",
-      "Account manager dedicato",
+      "Coach e nutrizionista sullo stesso atleta",
+      "Registro delle attività",
     ],
+    soon: ["Gestione del team", "Calendario condiviso"],
     cta: "Parla con noi",
     highlight: false,
   },
@@ -153,8 +153,8 @@ export default function Landing() {
             </h1>
 
             <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto text-balance">
-              Movera è il gestionale all-in-one per coach di bodybuilding, preparatori atletici
-              e nutrizionisti. Schede, diete, progressi e calendario — in un unico posto.
+              Movera è il gestionale per coach di ogni sport, preparatori atletici e nutrizionisti.
+              Schede, piani alimentari, progressi e calendario in un unico posto.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
@@ -178,7 +178,7 @@ export default function Landing() {
             </div>
 
             <p className="text-xs text-muted-foreground pt-2">
-              14 giorni di prova · nessuna carta richiesta
+              Registrazione gratuita, nessuna carta richiesta
             </p>
           </div>
 
@@ -287,10 +287,10 @@ export default function Landing() {
         <div className="max-w-2xl mx-auto text-center mb-14 space-y-3">
           <p className="text-xs uppercase tracking-[0.2em] text-accent font-medium">Prezzi</p>
           <h2 className="font-display text-4xl md:text-5xl font-semibold tracking-tight text-balance">
-            Un piano per ogni fase del tuo business.
+            Oggi Movera è gratuito.
           </h2>
           <p className="text-muted-foreground">
-            Cambia o cancella in qualsiasi momento. IVA esclusa.
+            Questi sono i piani previsti, IVA esclusa: gli abbonamenti non sono ancora attivi.
           </p>
         </div>
 
@@ -306,7 +306,7 @@ export default function Landing() {
             >
               {p.highlight && (
                 <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground">
-                  Più scelto
+                  Consigliato
                 </Badge>
               )}
               <div className="space-y-1">
@@ -324,6 +324,12 @@ export default function Landing() {
                     <span>{f}</span>
                   </li>
                 ))}
+                {p.soon.map((f) => (
+                  <li key={f} className="flex items-start gap-2.5 text-sm text-muted-foreground">
+                    <Clock className="h-4 w-4 mt-0.5 shrink-0" />
+                    <span>{f} (in arrivo)</span>
+                  </li>
+                ))}
               </ul>
               <Button
                 asChild
@@ -333,7 +339,7 @@ export default function Landing() {
                     : "bg-secondary hover:bg-secondary/80 text-secondary-foreground"
                 }
               >
-                <Link to="/auth">{p.cta}</Link>
+                <Link to={p.name === "Studio" ? "/contatti" : "/auth"}>{p.cta}</Link>
               </Button>
             </Card>
           ))}
@@ -363,7 +369,7 @@ export default function Landing() {
               </span>
             </h2>
             <p className="text-muted-foreground text-lg">
-              Unisciti ai coach che hanno scelto Movera per scalare il proprio studio.
+              Crea il tuo account e invita il primo atleta.
             </p>
             <Button
               asChild

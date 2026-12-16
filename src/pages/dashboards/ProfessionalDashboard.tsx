@@ -63,11 +63,9 @@ export function ProfessionalDashboard({ greetingName }: { greetingName: string }
         title={isCoach ? "Dashboard Coach" : "Dashboard Nutrizionista"}
         description="I tuoi atleti collegati, i loro ultimi check-in e cosa richiede attenzione."
       >
-        {isCoach && (
-          <Button variant="outline" className="gap-2" onClick={() => setExportOpen(true)}>
-            <Download className="h-4 w-4" /> Esporta report
-          </Button>
-        )}
+        <Button variant="outline" className="gap-2" disabled={!athletes.length} onClick={() => setExportOpen(true)}>
+          <Download className="h-4 w-4" /> Esporta report
+        </Button>
         <Button asChild><Link to={`${base}/atleti`}>I tuoi atleti</Link></Button>
       </PageHeader>
 
@@ -131,7 +129,7 @@ export function ProfessionalDashboard({ greetingName }: { greetingName: string }
           )}
         </>
       )}
-      {isCoach && <CoachExportDialog open={exportOpen} onOpenChange={setExportOpen} />}
+      {isCoach && <CoachExportDialog source="linked" open={exportOpen} onOpenChange={setExportOpen} />}
     </div>
   );
 }

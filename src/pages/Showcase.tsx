@@ -70,6 +70,7 @@ function ShowcaseForm({ userId, role, profile, defaultName }: {
   defaultName: string;
 }) {
   const queryClient = useQueryClient();
+  const { avatarUrl } = useAuth();
   const [form, setForm] = useState({
     display_name: profile?.display_name ?? defaultName,
     avatar_url: profile?.avatar_url ?? "",
@@ -167,6 +168,17 @@ function ShowcaseForm({ userId, role, profile, defaultName }: {
             maxLength={500}
             onChange={(v) => set({ avatar_url: v })}
           />
+          {avatarUrl?.startsWith("https://") && avatarUrl !== form.avatar_url && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="justify-self-start"
+              onClick={() => set({ avatar_url: avatarUrl })}
+            >
+              Usa la foto del mio account
+            </Button>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="showcase-bio" className="text-xs">Bio</Label>

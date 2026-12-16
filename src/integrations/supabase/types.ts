@@ -1473,6 +1473,14 @@ export type Database = {
           to_professional: boolean
         }[]
       }
+      delete_my_account: {
+        Args: never
+        Returns: undefined
+      }
+      export_my_data: {
+        Args: never
+        Returns: Json
+      }
       finish_email: {
         Args: {
           _error?: string

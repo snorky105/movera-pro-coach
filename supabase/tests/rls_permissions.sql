@@ -622,6 +622,45 @@ select pg_temp.ok(pg_temp.try(:ivan, $q$select report_error('script','reale')$q$
               and pg_temp.chk($q$select count(*) = 1 from app_errors where message='reale'$q$), 'il limite degli anonimi non blocca gli utenti');
 select pg_temp.ok(pg_temp.rows(:adm, $q$delete from app_errors where message='reale'$q$) = 1, 'l''admin elimina gli errori risolti');
 
+-- ----------------------- 18. gestione dell'account (fase 6) -----------------
+select pg_temp.as_backend();
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a0000000-0000-0000-0000-0000000000bb', 'max@x', '{"role":"atleta","full_name":"Max"}'),
+  ('c0000000-0000-0000-0000-0000000000bb', 'mia@x', '{"role":"coach","full_name":"Mia"}');
+insert into athlete_assignments(athlete_id,professional_id,assignment_type,status) values
+  ('a0000000-0000-0000-0000-0000000000bb','c0000000-0000-0000-0000-0000000000bb','coaching','active');
+insert into check_ins(athlete_id,checkin_date,weight_kg) values ('a0000000-0000-0000-0000-0000000000bb',current_date,70);
+create temp table exported(who text, data jsonb);
+grant all on exported to authenticated;
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000000bb', $q$select save_workout_plan('a0000000-0000-0000-0000-0000000000bb','{"title":"Nascosta"}')$q$) like 'OK:%'
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000bb', $q$insert into athletes(coach_id,full_name) values ('c0000000-0000-0000-0000-0000000000bb','Vecchio')$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000000bb', $q$insert into exported select 'max', export_my_data()$q$) = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000bb', $q$insert into exported select 'mia', export_my_data()$q$) = 1, 'ognuno esporta i propri dati');
+select pg_temp.as_backend();
+select pg_temp.ok((select jsonb_array_length(data->'check_ins') = 1 and data->'workout_plans' = '[]' and data::text not like '%Nascosta%' from exported where who='max')
+              and (select data->'check_ins' = '[]' and data->'workout_plans' = '[]' and jsonb_array_length(data->'athletes') = 1
+                      and jsonb_array_length(data->'athlete_assignments') = 1 and jsonb_array_length(data->'activity') > 0 from exported where who='mia'),
+  'la copia non contiene bozze del coach né dati sanitari altrui');
+select pg_temp.ok(pg_temp.denied(null, 'select export_my_data()') and pg_temp.denied(null, 'select delete_my_account()'), 'servizi dell''account solo per chi ha effettuato l''accesso');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000000bb', $q$update workout_plans set created_by = null where title='Nascosta'$q$) = 1
+              and pg_temp.chk($q$select created_by = 'c0000000-0000-0000-0000-0000000000bb' from workout_plans where title='Nascosta'$q$), 'un client non può cancellare l''autore');
+select pg_temp.as_backend();
+insert into storage.objects(bucket_id,name) values ('progress-photos','a0000000-0000-0000-0000-0000000000bb/f.jpg');
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000000bb', 'select delete_my_account()'), 'non si cancella l''account lasciando foto orfane');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000000bb', $q$insert into storage.objects(bucket_id,name) values ('avatars','a0000000-0000-0000-0000-0000000000bb/avatar')$q$) = 1
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000000bb', $q$insert into storage.objects(bucket_id,name) values ('avatars','c0000000-0000-0000-0000-0000000000bb/avatar')$q$)
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000000bb', $q$delete from storage.objects where bucket_id='avatars'$q$) = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000000bb', $q$delete from storage.objects$q$) = 2, 'foto profilo: ognuno solo la propria');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000000bb', 'select delete_my_account()') like 'OK:%'
+              and pg_temp.chk($q$select not exists (select 1 from auth.users where email='mia@x') and not exists (select 1 from athletes where full_name='Vecchio')
+                                    and exists (select 1 from check_ins where athlete_id='a0000000-0000-0000-0000-0000000000bb')
+                                    and exists (select 1 from workout_plans where title='Nascosta')
+                                    and not exists (select 1 from athlete_assignments where athlete_id='a0000000-0000-0000-0000-0000000000bb')$q$), 'il coach si cancella, i dati dell''atleta restano all''atleta');
+select pg_temp.ok(pg_temp.try('a0000000-0000-0000-0000-0000000000bb', 'select delete_my_account()') like 'OK:%'
+              and pg_temp.chk($q$select not exists (select 1 from profiles where full_name='Max') and not exists (select 1 from check_ins where athlete_id='a0000000-0000-0000-0000-0000000000bb')
+                                    and not exists (select 1 from workout_plans where title='Nascosta')$q$), 'l''atleta cancella account e dati');
+select pg_temp.ok(pg_temp.try(:adm, 'select delete_my_account()') like 'ERR:%unico amministratore%', 'l''unico admin non può cancellarsi');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;
