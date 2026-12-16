@@ -108,7 +108,7 @@ const diet = (status: string) => ({
   }],
 });
 const linked = (assignment_type: string) => ({
-  id: "as", professional_id: "me", athlete_id: "ath", assignment_type, status: "active",
+  id: "as", professional_id: "me", athlete_id: "ath", assignment_type, status: "active", initiated_by: "professional",
   invited_email: "a@x.it", created_at: "2026-12-01T08:00:00Z", athlete: { full_name: "Alice" },
 });
 
@@ -173,7 +173,7 @@ describe("inviti e team", () => {
   it("l'atleta accetta subito e rifiuta solo dopo conferma", async () => {
     open("/app/atleta/team", ["atleta"], {
       athlete_assignments: [{
-        id: "as", athlete_id: "me", status: "pending", assignment_type: "coaching",
+        id: "as", athlete_id: "me", status: "pending", initiated_by: "professional", assignment_type: "coaching",
         created_at: "2026-12-01T08:00:00Z", professional: { full_name: "Carl" },
       }],
     });
@@ -410,5 +410,109 @@ describe("fase 3b", () => {
     open("/app/coach/calendario", ["coach"]);
     await screen.findByText(/Non hai ancora atleti collegati/);
     expect(db.calls.some((c) => c.table === "check_ins")).toBe(false);
+  });
+});
+
+describe("fase 3c: vetrina", () => {
+  const soon = new Date(Date.now() + 5 * 864e5).toISOString();
+  const past = new Date(Date.now() - 864e5).toISOString();
+  const pro = (id: string, display_name: string, over = {}) => ({
+    id, user_id: `u-${id}`, role_type: "coach", display_name, avatar_url: null, headline: null, bio: null,
+    specialties: [], city: null, works_online: true, is_listed: true, is_sponsored: false, sponsored_until: null, ...over,
+  });
+  const listed = [
+    pro("a", "Anna"),
+    pro("b", "Bea", { is_sponsored: true, sponsored_until: past }),
+    pro("z", "Zoe", { is_sponsored: true, sponsored_until: soon, role_type: "nutrizionista" }),
+    pro("h", "Nascosto", { is_listed: false }),
+  ];
+  const names = () =>
+    within(screen.getByRole("list", { name: "Professionisti" })).getAllByRole("heading").map((h) => h.textContent);
+
+  it("atleta free: sponsorizzati in corso per primi, filtro ruolo, richiesta dopo conferma", async () => {
+    open("/app/atleta/esplora", ["atleta"], { professional_profiles: listed });
+    await screen.findByText("Anna");
+    expect(names()).toEqual(["Zoe", "Anna", "Bea"]);
+    expect(screen.getAllByText(/Sponsorizzato/)).toHaveLength(1);
+    click("Coach");
+    expect(names()).toEqual(["Anna", "Bea"]);
+    click("Nutrizionista");
+    click("Richiedi collaborazione");
+    expect(writes("rpc")).toHaveLength(0);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Invia richiesta" }));
+    await waitFor(() => expect(writes("rpc")).toHaveLength(1));
+    expect(writes("rpc")[0]).toMatchObject({
+      table: "request_professional", args: [{ p_professional_id: "u-z", p_type: "nutrition" }],
+    });
+  });
+
+  it("chi è già collegato o già richiesto non si può richiedere di nuovo", async () => {
+    const link = (professional_id: string, over: object) => ({
+      ...linked("coaching"), id: professional_id, athlete_id: "me", professional_id, ...over,
+    });
+    open("/app/atleta/esplora", ["atleta"], {
+      professional_profiles: listed,
+      athlete_assignments: [link("u-a", { status: "pending", initiated_by: "athlete" }), link("u-b", {})],
+    });
+    expect(within(await screen.findByRole("listitem", { name: "Anna" })).getByRole("button", { name: "Richiesta inviata" })).toBeDisabled();
+    within(screen.getByRole("listitem", { name: "Bea" })).getByRole("link", { name: "Nel tuo team" });
+    within(screen.getByRole("listitem", { name: "Zoe" })).getByRole("button", { name: "Richiedi collaborazione" });
+  });
+
+  it("atleta: la propria richiesta si annulla ma non si accetta", async () => {
+    open("/app/atleta/team", ["atleta"], {
+      athlete_assignments: [{ ...linked("coaching"), athlete_id: "me", status: "pending", initiated_by: "athlete", professional: { full_name: "Ivan" } }],
+    });
+    const sent = within(await screen.findByRole("region", { name: "Richieste inviate" }));
+    expect(screen.queryByRole("button", { name: "Accetta" })).toBeNull();
+    fireEvent.click(sent.getByRole("button", { name: "Annulla richiesta" }));
+    await waitFor(() => expect(writes("update")[0]?.args).toEqual([{ status: "ended" }]));
+  });
+
+  it("professionista: compila il profilo senza mai inviare la sponsorizzazione", async () => {
+    open("/app/nutrizione/vetrina", ["nutrizionista"]);
+    await screen.findByLabelText("Nome mostrato");
+    type("Nome mostrato", "Nina");
+    click("Aggiungi Dimagrimento");
+    fireEvent.click(screen.getByRole("switch", { name: "Lavoro anche online" }));
+    fireEvent.click(screen.getByRole("switch", { name: /Mostra il mio profilo/ }));
+    click("Salva profilo"); // né online né città: non salva
+    expect(writes("insert")).toHaveLength(0);
+    type("Città", "Roma");
+    click("Salva profilo");
+    await waitFor(() => expect(writes("insert", "professional_profiles")).toHaveLength(1));
+    expect(writes("insert")[0].args[0]).toEqual({
+      user_id: "me", role_type: "nutrizionista", display_name: "Nina", avatar_url: null, headline: null, bio: null,
+      specialties: ["Dimagrimento"], city: "Roma", works_online: false, is_listed: true,
+    });
+  });
+
+  it("professionista: accetta la richiesta di un atleta", async () => {
+    open("/app/coach/vetrina", ["coach"], {
+      athlete_assignments: [
+        { ...linked("coaching"), status: "pending", initiated_by: "athlete" },
+        { ...linked("coaching"), id: "inv", status: "pending", athlete: { full_name: "Invitato" } },
+      ],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Accetta Alice" }));
+    expect(screen.queryByText("Invitato")).toBeNull();
+    await waitFor(() => expect(writes("update", "athlete_assignments")).toHaveLength(1));
+    expect(writes("update")[0]).toMatchObject({ args: [{ status: "active" }], filters: [["eq", "id", "as"]] });
+  });
+
+  it("admin: sponsorizza per 30 giorni e disattiva", async () => {
+    open("/app/admin", ["admin"], { professional_profiles: listed });
+    await openTab(/Vetrina/);
+    fireEvent.click(await screen.findByRole("button", { name: "Sponsorizza Anna di 30 giorni" }));
+    await waitFor(() => expect(writes("update", "professional_profiles")).toHaveLength(1));
+    const sent = writes("update")[0].args[0] as { is_sponsored: boolean; sponsored_until: string };
+    expect(sent.is_sponsored).toBe(true);
+    expect((Date.parse(sent.sponsored_until) - Date.now()) / 864e5).toBeCloseTo(30, 2);
+    const off = screen.getByRole("button", { name: "Disattiva sponsorizzazione di Zoe" });
+    await waitFor(() => expect(off).toBeEnabled());
+    fireEvent.click(off);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disattiva" }));
+    await waitFor(() => expect(writes("update", "professional_profiles")).toHaveLength(2));
+    expect(writes("update")[1].args[0]).toEqual({ is_sponsored: false, sponsored_until: null });
   });
 });

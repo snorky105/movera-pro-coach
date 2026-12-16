@@ -19,7 +19,7 @@ export function useLinkedAthletes() {
       const rows = await fetchAll((from, to) =>
         supabase
           .from("athlete_assignments")
-          .select("id, status, athlete_id, invited_email, athlete:profiles!athlete_assignments_athlete_id_fkey(full_name)")
+          .select("id, status, initiated_by, athlete_id, invited_email, athlete:profiles!athlete_assignments_athlete_id_fkey(full_name)")
           .eq("professional_id", user!.id)
           .eq("assignment_type", type)
           .in("status", ["active", "pending"])
@@ -30,7 +30,9 @@ export function useLinkedAthletes() {
         .filter((r) => r.status === "active")
         .map((r) => ({ id: r.athlete_id, name: r.athlete?.full_name || r.invited_email || "Atleta" }))
         .sort((a, b) => a.name.localeCompare(b.name, "it"));
-      return { athletes, pending: rows.length - athletes.length };
+      const waiting = rows.filter((r) => r.status === "pending");
+      const requests = waiting.filter((r) => r.initiated_by === "athlete").length;
+      return { athletes, pending: waiting.length - requests, requests };
     },
     enabled: !!user && (activeRole === "coach" || activeRole === "nutrizionista"),
   });

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Apple, Dumbbell, Users } from "lucide-react";
+import { Apple, Dumbbell, Search, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { MorningCheckIn } from "@/components/MorningCheckIn";
 import { PageHeader } from "@/components/PageHeader";
@@ -17,7 +17,8 @@ export function AthleteDashboard({ greetingName }: { greetingName: string }) {
     queryFn: () => fetchAthleteTeam(user!.id),
     enabled: !!user,
   });
-  const invites = team.data?.filter((a) => a.status === "pending").length ?? 0;
+  const invites =
+    team.data?.filter((a) => a.status === "pending" && a.initiated_by === "professional").length ?? 0;
 
   if (!user) return null;
   return (
@@ -42,6 +43,14 @@ export function AthleteDashboard({ greetingName }: { greetingName: string }) {
             {invites === 1 ? "Hai un invito in attesa." : `Hai ${invites} inviti in attesa.`}
           </p>
           <Button size="sm" asChild><Link to="/app/atleta/team">Rispondi</Link></Button>
+        </Card>
+      )}
+
+      {team.data?.length === 0 && (
+        <Card className="p-4 mb-6 flex flex-wrap items-center gap-3 border-border/60">
+          <Search className="h-5 w-5 text-primary" />
+          <p className="text-sm flex-1">Vuoi farti seguire? Scegli un coach o un nutrizionista dalla vetrina.</p>
+          <Button size="sm" variant="outline" asChild><Link to="/app/atleta/esplora">Esplora la vetrina</Link></Button>
         </Card>
       )}
 

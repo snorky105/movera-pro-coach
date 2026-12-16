@@ -7,7 +7,9 @@ import {
   LineChart,
   CalendarDays,
   LogOut,
+  Search,
   Shield,
+  Store,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -41,6 +43,7 @@ const NAV: Record<AreaRole, NavGroup[]> = {
       items: [
         { title: "Dashboard", url: "/app/coach", icon: LayoutDashboard },
         { title: "Atleti", url: "/app/coach/atleti", icon: Users },
+        { title: "Profilo Vetrina", url: "/app/coach/vetrina", icon: Store },
       ],
     },
     {
@@ -59,6 +62,7 @@ const NAV: Record<AreaRole, NavGroup[]> = {
       items: [
         { title: "Dashboard", url: "/app/nutrizione", icon: LayoutDashboard },
         { title: "Atleti", url: "/app/nutrizione/atleti", icon: Users },
+        { title: "Profilo Vetrina", url: "/app/nutrizione/vetrina", icon: Store },
       ],
     },
     {
@@ -79,6 +83,7 @@ const NAV: Record<AreaRole, NavGroup[]> = {
         { title: "Piano nutrizionale", url: "/app/atleta/nutrizione", icon: Apple },
         { title: "Progressi e misure", url: "/app/atleta/progressi", icon: LineChart },
         { title: "Calendario", url: "/app/atleta/calendario", icon: CalendarDays },
+        { title: "Trova professionista", url: "/app/atleta/esplora", icon: Search },
         { title: "Il mio Team & Inviti", url: "/app/atleta/team", icon: Users },
       ],
     },
