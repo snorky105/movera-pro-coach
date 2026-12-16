@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Enums } from "@/integrations/supabase/types";
+import { flushEmails } from "@/lib/notify";
 import { unwrap } from "@/lib/query";
 
 export type AssignmentType = Enums<"assignment_type">;
@@ -16,4 +17,5 @@ export async function setAssignmentStatus(id: string, status: AssignmentStatus) 
     await supabase.from("athlete_assignments").update({ status }).eq("id", id).select("id"),
   );
   if (!rows.length) throw new Error("Collegamento non trovato o non modificabile.");
+  flushEmails();
 }

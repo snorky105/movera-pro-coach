@@ -428,6 +428,87 @@ export type Database = {
         }
         Relationships: []
       }
+      email_outbox: {
+        Row: {
+          actor_id: string
+          assignment_id: string | null
+          assignment_type: Database["public"]["Enums"]["assignment_type"]
+          attempts: number
+          created_at: string
+          id: string
+          invitation_id: string | null
+          kind: string
+          last_error: string | null
+          next_attempt_at: string
+          recipient_email: string | null
+          recipient_id: string | null
+          sent_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          assignment_id?: string | null
+          assignment_type: Database["public"]["Enums"]["assignment_type"]
+          attempts?: number
+          created_at?: string
+          id?: string
+          invitation_id?: string | null
+          kind: string
+          last_error?: string | null
+          next_attempt_at?: string
+          recipient_email?: string | null
+          recipient_id?: string | null
+          sent_at?: string | null
+          status?: string
+        }
+        Update: {
+          actor_id?: string
+          assignment_id?: string | null
+          assignment_type?: Database["public"]["Enums"]["assignment_type"]
+          attempts?: number
+          created_at?: string
+          id?: string
+          invitation_id?: string | null
+          kind?: string
+          last_error?: string | null
+          next_attempt_at?: string
+          recipient_email?: string | null
+          recipient_id?: string | null
+          sent_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_outbox_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_outbox_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "athlete_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_outbox_invitation_id_fkey"
+            columns: ["invitation_id"]
+            isOneToOne: false
+            referencedRelation: "assignment_invitations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_outbox_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       food_diary_entries: {
         Row: {
           athlete_id: string
@@ -1244,6 +1325,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      finish_email: {
+        Args: {
+          _error?: string
+          _id: string
+          _retry?: boolean
+        }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1282,6 +1371,18 @@ export type Database = {
       my_requester_ids: {
         Args: never
         Returns: string[]
+      }
+      queue_email: {
+        Args: {
+          _actor: string
+          _assignment_id: string
+          _invitation_id: string
+          _kind: string
+          _recipient_email: string
+          _recipient_id: string
+          _type: Database["public"]["Enums"]["assignment_type"]
+        }
+        Returns: undefined
       }
       request_professional: {
         Args: {
