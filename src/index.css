@@ -101,6 +101,10 @@
     @apply bg-background text-foreground antialiased;
     font-family: 'Inter', system-ui, sans-serif;
   }
+  /* Icona del calendario nativo leggibile sul tema scuro */
+  input[type="date"] {
+    color-scheme: dark;
+  }
   h1, h2, h3, h4, .font-display {
     font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
     letter-spacing: -0.025em;

@@ -10,7 +10,10 @@ import { CoachExportDialog } from "@/components/CoachExportDialog";
 import { AddAthleteDialog } from "@/components/AddAthleteDialog";
 import { AthleteDetailDialog } from "@/components/AthleteDetailDialog";
 import { supabase } from "@/integrations/supabase/client";
+import { TeamRoster } from "@/components/TeamRoster";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
+import { ROLE_HOME } from "@/lib/roles";
 import { toast } from "@/hooks/use-toast";
 
 type Athlete = {
@@ -33,6 +36,37 @@ const initialsOf = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("") || "?";
 
 export default function Atleti() {
+  const { activeRole } = useAuth();
+  const isNutritionist = activeRole === "nutrizionista";
+
+  return (
+    <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
+      <PageHeader
+        eyebrow="Roster"
+        title="I tuoi atleti"
+        description="Invita gli atleti, segui i loro dati condivisi e apri la scheda di ognuno."
+      />
+      <Tabs defaultValue="team">
+        <TabsList className="mb-6">
+          <TabsTrigger value="team">Atleti collegati</TabsTrigger>
+          <TabsTrigger value="manuale">Roster manuale</TabsTrigger>
+        </TabsList>
+        <TabsContent value="team">
+          <TeamRoster
+            type={isNutritionist ? "nutrition" : "coaching"}
+            basePath={ROLE_HOME[isNutritionist ? "nutrizionista" : "coach"]}
+          />
+        </TabsContent>
+        <TabsContent value="manuale">
+          <ManualRoster />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+/** Anagrafica tenuta a mano dal professionista (tabella `athletes`), senza account collegato. */
+function ManualRoster() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -71,18 +105,14 @@ export default function Atleti() {
   });
 
   return (
-    <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
-      <PageHeader
-        eyebrow="Roster"
-        title="I tuoi atleti"
-        description="Gestisci i clienti, monitora aderenza e accedi rapidamente a schede e piani."
-      >
+    <div>
+      <div className="flex flex-wrap justify-end gap-2 mb-6">
         <Button variant="outline" className="gap-2" onClick={() => setExportOpen(true)}>
           <Download className="h-4 w-4" /> Esporta dati
         </Button>
         <Button variant="outline">Importa CSV</Button>
         <Button className="bg-primary hover:bg-primary/90" onClick={() => setOpen(true)}>Aggiungi atleta</Button>
-      </PageHeader>
+      </div>
 
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
         <div className="relative flex-1 max-w-md">

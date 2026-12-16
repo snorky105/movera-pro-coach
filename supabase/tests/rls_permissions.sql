@@ -277,6 +277,47 @@ select pg_temp.ok(pg_temp.try(:carl, $q$select invite_athlete('nina@x','coaching
               and pg_temp.chk($q$select status = 'pending' from athlete_assignments where athlete_id = 'd0000000-0000-0000-0000-000000000001' and professional_id = 'c0000000-0000-0000-0000-000000000001'$q$),
   'ruolo atleta aggiunto dall''admin: invito convertito');
 
+-- -------------------- 10. carichi eseguiti e salvataggio atomico (fase 3) ----
+-- alice: coach attivo carl, nutrizionista attiva nina; scheda 1111… e piano 2222… attivi
+select pg_temp.ok(pg_temp.rows(:alice, $q$insert into workout_set_logs(athlete_id,workout_exercise_id,exercise_name,set_number,reps,load_kg)
+     select athlete_id, id, exercise_name, 1, 8, 80 from workout_exercises where exercise_name='Squat'$q$) = 1, 'atleta registra una serie');
+select pg_temp.ok(pg_temp.rows(:carl, 'select 1 from workout_set_logs') = 1 and pg_temp.rows(:nina, 'select 1 from workout_set_logs') = 1
+              and pg_temp.rows(:bob, 'select 1 from workout_set_logs') = 0 and pg_temp.rows(:adm, 'select 1 from workout_set_logs') = 0, 'serie: visibili solo ai professionisti attivi');
+select pg_temp.ok(pg_temp.rows(:carl, 'update workout_set_logs set reps=99') = 0 and pg_temp.rows(:carl, 'delete from workout_set_logs') = 0, 'il coach non altera le serie');
+select pg_temp.ok(pg_temp.denied(:bob, $q$insert into workout_set_logs(athlete_id,workout_exercise_id,exercise_name,set_number,reps)
+     select 'a0000000-0000-0000-0000-000000000002', workout_exercise_id, 'x', 2, 5 from (select '11111111-1111-1111-1111-1111111111e9'::uuid as workout_exercise_id) z$q$), 'serie su esercizio non proprio rifiutata');
+-- save_workout_plan: aggiorna mantenendo gli id, aggiunge, rimuove
+create temp table ids as select id from workout_exercises where exercise_name = 'Squat' and athlete_id = :alice;
+grant select on ids to authenticated;
+select pg_temp.ok(pg_temp.try(:carl, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000001', jsonb_build_object(
+     'id','11111111-1111-1111-1111-111111111111','title','Scheda v2','blocks', jsonb_build_array(
+       jsonb_build_object('title','Nuovo','exercises', jsonb_build_array(jsonb_build_object('exercise_name','Panca','sets',3,'reps','8-10','load_kg',60.5))),
+       jsonb_build_object('id','11111111-1111-1111-1111-1111111111b1','title','Blocco v2','exercises',
+         jsonb_build_array(jsonb_build_object('id',(select id from ids),'exercise_name','Squat low bar','sets',5,'reps','5'))))))$q$) like 'OK:%', 'coach salva la scheda');
+select pg_temp.ok(pg_temp.chk($q$select (select count(*) = 2 from workout_blocks where plan_id='11111111-1111-1111-1111-111111111111')
+     and (select position = 1 and title = 'Blocco v2' from workout_blocks where id='11111111-1111-1111-1111-1111111111b1')
+     and (select exercise_name = 'Squat low bar' and sets = 5 from workout_exercises where id = (select id from ids))
+     and (select count(*) = 1 from workout_set_logs where workout_exercise_id = (select id from ids))$q$), 'blocchi riordinati, id esercizio e storico conservati');
+select pg_temp.ok(pg_temp.denied(:nina,  $q$select save_workout_plan('a0000000-0000-0000-0000-000000000001','{"title":"x"}')$q$)
+              and pg_temp.denied(:nina,  $q$select save_workout_plan('a0000000-0000-0000-0000-000000000001','{"id":"11111111-1111-1111-1111-111111111111","title":"x"}')$q$)
+              and pg_temp.denied(:alice, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000001','{"title":"x"}')$q$), 'solo il coach salva schede');
+select pg_temp.ok(pg_temp.denied(:carl, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000001','{"title":"altro","blocks":[{"id":"11111111-1111-1111-1111-1111111111b1","title":"rubato"}]}')$q$)
+              and pg_temp.chk($q$select count(*) = 0 from workout_plans where title = 'altro'$q$), 'blocco di un altro piano rifiutato, nulla salvato a metà');
+select pg_temp.ok(pg_temp.try(:carl, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000001','{"id":"11111111-1111-1111-1111-111111111111","title":"vuota"}')$q$) like 'OK:%'
+              and pg_temp.chk($q$select (select count(*) = 0 from workout_blocks where plan_id='11111111-1111-1111-1111-111111111111')
+                   and (select count(*) = 1 from workout_set_logs where workout_exercise_id is null and exercise_name='Squat')$q$), 'esercizio rimosso: lo storico dell''atleta resta');
+-- piani alimentari
+select pg_temp.ok(pg_temp.try(:nina, $q$select save_nutrition_plan('a0000000-0000-0000-0000-000000000001','{"title":"Cut","kcal_target":2200,"protein_g":160,"meals":[{"name":"Pranzo","meal_type":"lunch","day_of_week":1,"kcal":700},{"name":"Cena","meal_type":"dinner"}]}')$q$) like 'OK:%'
+              and pg_temp.chk($q$select count(*) = 2 from nutrition_meals m join nutrition_plans p on p.id = m.plan_id where p.title = 'Cut' and p.status = 'draft'$q$), 'nutrizionista salva un piano in bozza');
+select pg_temp.ok(pg_temp.denied(:carl, $q$select save_nutrition_plan('a0000000-0000-0000-0000-000000000001','{"title":"x"}')$q$)
+              and pg_temp.denied(:carl, $q$select save_nutrition_plan('a0000000-0000-0000-0000-000000000001','{"id":"22222222-2222-2222-2222-222222222222","title":"x"}')$q$), 'il coach non salva piani alimentari');
+select pg_temp.ok(pg_temp.rows(:nina, $q$update nutrition_plans set status='active' where title='Cut'$q$) = 1
+              and pg_temp.chk($q$select count(*) = 1 and bool_and(title = 'Cut') from nutrition_plans where athlete_id = 'a0000000-0000-0000-0000-000000000001' and status = 'active'$q$), 'un solo piano alimentare attivo');
+-- email sugli inviti
+select pg_temp.ok(pg_temp.chk($q$select invited_email = 'frank@x' from athlete_assignments where athlete_id = 'a0000000-0000-0000-0000-000000000003' and professional_id = 'd0000000-0000-0000-0000-000000000001'$q$)
+              and pg_temp.chk($q$select invited_email = 'alice@x' from athlete_assignments where athlete_id = 'a0000000-0000-0000-0000-000000000001' and professional_id = 'c0000000-0000-0000-0000-000000000002'$q$), 'email digitata salvata sull''invito');
+select pg_temp.ok(pg_temp.denied(:alice, $q$update athlete_assignments set invited_email='x'$q$), 'i client modificano solo lo stato');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

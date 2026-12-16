@@ -47,6 +47,6 @@ export function RoleHomeRedirect({ page }: { page?: "atleti" | "schede" | "progr
     page &&
     (activeRole === "coach" ||
       (activeRole === "nutrizionista" && page !== "schede") ||
-      (activeRole === "atleta" && (page === "progressi" || page === "calendario")));
+      (activeRole === "atleta" && page !== "atleti"));
   return <Navigate to={hasPage ? `${home}/${page}` : home} replace />;
 }

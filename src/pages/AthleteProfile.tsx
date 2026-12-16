@@ -1,0 +1,77 @@
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { AnamnesisForm } from "@/components/AnamnesisForm";
+import { MetricsPanel } from "@/components/MetricsPanel";
+import { PageHeader } from "@/components/PageHeader";
+import { NutritionPlans } from "@/components/plans/NutritionPlans";
+import { WorkoutPlans } from "@/components/plans/WorkoutPlans";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { unwrap } from "@/lib/query";
+import { ROLE_HOME } from "@/lib/roles";
+
+/**
+ * Scheda di un atleta collegato. Ognuno modifica solo il proprio dominio e vede
+ * l'altro in sola lettura; lo stesso vincolo è imposto dalle policy RLS.
+ */
+export default function AthleteProfile() {
+  const { athleteId = "" } = useParams();
+  const { user, activeRole } = useAuth();
+  const isCoach = activeRole === "coach";
+  const type = isCoach ? "coaching" : "nutrition";
+
+  const link = useQuery({
+    queryKey: ["linked-athlete", user?.id, athleteId, type],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from("athlete_assignments")
+          .select("id, invited_email, athlete:profiles!athlete_assignments_athlete_id_fkey(full_name)")
+          .eq("professional_id", user!.id)
+          .eq("athlete_id", athleteId)
+          .eq("assignment_type", type)
+          .eq("status", "active")
+          .maybeSingle(),
+      ),
+    enabled: !!user,
+  });
+
+  return (
+    <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
+      <Link
+        to={`${ROLE_HOME[isCoach ? "coach" : "nutrizionista"]}/atleti`}
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-5"
+      >
+        <ArrowLeft className="h-4 w-4" /> I tuoi atleti
+      </Link>
+      {link.error ? (
+        <p className="text-sm text-destructive">Errore caricamento: {link.error.message}</p>
+      ) : link.isPending ? (
+        <Skeleton className="h-60" />
+      ) : !link.data ? (
+        <p className="py-16 text-center text-muted-foreground">
+          Questo atleta non è collegato a te, oppure ha sospeso la condivisione.
+        </p>
+      ) : (
+        <>
+          <PageHeader eyebrow="Scheda atleta" title={link.data.athlete?.full_name || link.data.invited_email || "Atleta"} />
+          <Tabs key={`${athleteId}-${type}`} defaultValue="andamento">
+            <TabsList className="mb-6 h-auto flex-wrap">
+              <TabsTrigger value="andamento">Andamento</TabsTrigger>
+              <TabsTrigger value="allenamento">Allenamento{!isCoach && " (sola lettura)"}</TabsTrigger>
+              <TabsTrigger value="nutrizione">Nutrizione{isCoach && " (sola lettura)"}</TabsTrigger>
+              {!isCoach && <TabsTrigger value="anamnesi">Anamnesi</TabsTrigger>}
+            </TabsList>
+            <TabsContent value="andamento"><MetricsPanel athleteId={athleteId} /></TabsContent>
+            <TabsContent value="allenamento"><WorkoutPlans athleteId={athleteId} editable={isCoach} /></TabsContent>
+            <TabsContent value="nutrizione"><NutritionPlans athleteId={athleteId} editable={!isCoach} /></TabsContent>
+            {!isCoach && <TabsContent value="anamnesi"><AnamnesisForm athleteId={athleteId} /></TabsContent>}
+          </Tabs>
+        </>
+      )}
+    </div>
+  );
+}

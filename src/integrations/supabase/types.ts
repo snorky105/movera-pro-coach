@@ -64,6 +64,7 @@ export type Database = {
           created_by: string | null
           ended_at: string | null
           id: string
+          invited_email: string | null
           professional_id: string
           started_at: string
           status: Database["public"]["Enums"]["assignment_status"]
@@ -77,6 +78,7 @@ export type Database = {
           created_by?: string | null
           ended_at?: string | null
           id?: string
+          invited_email?: string | null
           professional_id: string
           started_at?: string
           status?: Database["public"]["Enums"]["assignment_status"]
@@ -89,6 +91,7 @@ export type Database = {
           created_by?: string | null
           ended_at?: string | null
           id?: string
+          invited_email?: string | null
           professional_id?: string
           started_at?: string
           status?: Database["public"]["Enums"]["assignment_status"]
@@ -1099,6 +1102,64 @@ export type Database = {
           },
         ]
       }
+      workout_set_logs: {
+        Row: {
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          exercise_name: string
+          id: string
+          load_kg: number | null
+          log_date: string
+          reps: number | null
+          set_number: number
+          updated_at: string
+          workout_exercise_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          created_at?: string
+          created_by?: string | null
+          exercise_name: string
+          id?: string
+          load_kg?: number | null
+          log_date?: string
+          reps?: number | null
+          set_number: number
+          updated_at?: string
+          workout_exercise_id?: string | null
+        }
+        Update: {
+          athlete_id?: string
+          created_at?: string
+          created_by?: string | null
+          exercise_name?: string
+          id?: string
+          load_kg?: number | null
+          log_date?: string
+          reps?: number | null
+          set_number?: number
+          updated_at?: string
+          workout_exercise_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workout_set_logs_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workout_set_logs_exercise_fk"
+            columns: ["workout_exercise_id", "athlete_id"]
+            isOneToOne: false
+            referencedRelation: "workout_exercises"
+            referencedColumns: ["id", "athlete_id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1138,6 +1199,20 @@ export type Database = {
       my_professional_ids: {
         Args: never
         Returns: string[]
+      }
+      save_nutrition_plan: {
+        Args: {
+          _athlete_id: string
+          _plan: Json
+        }
+        Returns: string
+      }
+      save_workout_plan: {
+        Args: {
+          _athlete_id: string
+          _plan: Json
+        }
+        Returns: string
       }
     }
     Enums: {

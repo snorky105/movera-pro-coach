@@ -1,0 +1,317 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toDay } from "@/lib/dates";
+
+type Call = { table: string; op: string; args: unknown[]; filters: unknown[][] };
+const db = vi.hoisted(() => ({
+  tables: {} as Record<string, unknown[]>,
+  calls: [] as Call[],
+  signed: [] as unknown[][],
+}));
+
+vi.mock("@/integrations/supabase/client", () => {
+  // I filtri .eq valgono per le colonne presenti nei dati di prova.
+  const from = (table: string) => {
+    const call: Call = { table, op: "select", args: [], filters: [] };
+    db.calls.push(call);
+    const rows = () =>
+      ((db.tables[table] ?? []) as Record<string, unknown>[]).filter((r) =>
+        call.filters.every(([m, k, v]) => m !== "eq" || !(String(k) in r) || r[String(k)] === v),
+      );
+    const q: Record<string, unknown> = {
+      maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+      then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: rows(), error: null }).then(ok),
+    };
+    for (const op of ["insert", "update", "upsert", "delete"])
+      q[op] = (...args: unknown[]) => (Object.assign(call, { op, args }), q);
+    for (const m of ["select", "order", "limit"]) q[m] = () => q;
+    for (const m of ["eq", "neq", "gte", "lte", "in"])
+      q[m] = (...a: unknown[]) => (call.filters.push([m, ...a]), q);
+    return q;
+  };
+  return {
+    supabase: {
+      from,
+      rpc: async (name: string, args: unknown) => {
+        db.calls.push({ table: name, op: "rpc", args: [args], filters: [] });
+        return { data: "id", error: null };
+      },
+      storage: {
+        from: (bucket: string) => ({
+          list: async (path: string) => ({
+            data: [{ id: "f", name: "a.jpg", created_at: "2026-12-01T08:00:00Z" }],
+            error: null,
+            path,
+          }),
+          createSignedUrl: async (...a: unknown[]) => {
+            db.signed.push([bucket, ...a]);
+            return { data: { signedUrl: "https://signed.example/a.jpg" }, error: null };
+          },
+          upload: async (...a: unknown[]) => {
+            db.calls.push({ table: bucket, op: "upload", args: a, filters: [] });
+            return { data: {}, error: null };
+          },
+        }),
+      },
+      auth: {
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+        getSession: async () => ({ data: { session: { user: { id: "me", email: "me@x.it" } } } }),
+        signOut: async () => ({}),
+      },
+    },
+  };
+});
+
+import App from "@/App";
+
+const today = toDay(new Date());
+const open = (path: string, roles: string[], tables: Record<string, unknown[]> = {}) => {
+  db.tables = { user_roles: roles.map((role, i) => ({ id: `r${i}`, user_id: "me", role })), ...tables };
+  db.calls.length = 0;
+  db.signed.length = 0;
+  window.history.pushState({}, "", path);
+  render(<App />);
+};
+const writes = (op: string, table?: string) => db.calls.filter((c) => c.op === op && (!table || c.table === table));
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const openTab = async (name: RegExp) => fireEvent.mouseDown(await screen.findByRole("tab", { name }));
+
+beforeEach(() => {
+  localStorage.clear();
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+});
+afterEach(cleanup);
+
+const workout = (status: string) => ({
+  id: `w-${status}`, athlete_id: "ath", title: `Scheda ${status}`, description: null, status,
+  start_date: null, end_date: null,
+  blocks: [{
+    id: "b1", position: 0, title: "Giorno A", notes: null,
+    exercises: [{
+      id: "e1", position: 0, exercise_name: "Squat", sets: 2, reps: "5", load_kg: 100,
+      rest_seconds: 120, rpe: 8, notes: null,
+    }],
+  }],
+});
+const diet = (status: string) => ({
+  id: `n-${status}`, athlete_id: "ath", title: `Dieta ${status}`, description: null, status,
+  start_date: null, end_date: null, kcal_target: 2200, protein_g: 160, carbs_g: 240, fat_g: 60,
+  meals: [{
+    id: "m1", position: 0, day_of_week: null, meal_type: "lunch", name: "Pranzo", description: "Riso",
+    notes: "nota", kcal: 700, protein_g: 40, carbs_g: 90, fat_g: 15,
+  }],
+});
+const linked = (assignment_type: string) => ({
+  id: "as", professional_id: "me", athlete_id: "ath", assignment_type, status: "active",
+  invited_email: "a@x.it", created_at: "2026-12-01T08:00:00Z", athlete: { full_name: "Alice" },
+});
+
+describe("admin: ruoli multipli", () => {
+  const tables = {
+    profiles: [
+      { id: "me", full_name: "Io", created_at: "2026-01-01" },
+      { id: "u2", full_name: "Bob", created_at: "2026-01-01" },
+    ],
+    user_roles: [
+      { id: "1", user_id: "me", role: "admin" },
+      { id: "2", user_id: "u2", role: "coach" },
+    ],
+  };
+  it("aggiunge e toglie un ruolo senza toccare gli altri", async () => {
+    open("/app/admin", [], tables);
+    const bob = within(await screen.findByRole("group", { name: "Ruoli di Bob" }));
+    expect(bob.getByRole("checkbox", { name: "Coach" })).toBeChecked();
+    fireEvent.click(bob.getByRole("checkbox", { name: "Nutrizionista" }));
+    await waitFor(() => expect(writes("insert", "user_roles")).toHaveLength(1));
+    expect(writes("insert")[0].args[0]).toEqual({ user_id: "u2", role: "nutrizionista" });
+    expect(writes("delete")).toHaveLength(0);
+    await waitFor(() => expect(bob.getByRole("checkbox", { name: "Coach" })).toBeEnabled());
+    fireEvent.click(bob.getByRole("checkbox", { name: "Coach" }));
+    await waitFor(() => expect(writes("delete", "user_roles")).toHaveLength(1));
+    expect(writes("delete")[0].filters).toEqual([["eq", "user_id", "u2"], ["eq", "role", "coach"]]);
+  });
+  it("non può togliersi il proprio ruolo admin", async () => {
+    open("/app/admin", [], tables);
+    const me = within(await screen.findByRole("group", { name: "Ruoli di Io" }));
+    expect(me.getByRole("checkbox", { name: "Admin" })).toBeDisabled();
+  });
+});
+
+describe("inviti e team", () => {
+  it("il professionista vede i tre gruppi, invita col tipo della sua area e annulla", async () => {
+    open("/app/nutrizione/atleti", ["nutrizionista"], {
+      athlete_assignments: [
+        linked("nutrition"),
+        { ...linked("nutrition"), id: "p", status: "pending", invited_email: "attesa@x.it", athlete: null },
+      ],
+      assignment_invitations: [{ id: "i1", email: "nuovo@x.it", expires_at: "2099-01-01T00:00:00Z" }],
+    });
+    expect(within(await screen.findByRole("region", { name: "Attivi" })).getByRole("link")).toHaveAttribute(
+      "href", "/app/nutrizione/atleti/ath",
+    );
+    within(screen.getByRole("region", { name: "In attesa di accettazione" })).getByText("attesa@x.it");
+    const emails = within(screen.getByRole("region", { name: "Inviti email inviati" }));
+    emails.getByText("nuovo@x.it");
+
+    fireEvent.click(emails.getByRole("button", { name: "Annulla invito" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Annulla invito" }));
+    await waitFor(() => expect(writes("delete", "assignment_invitations")[0]?.filters).toEqual([["eq", "id", "i1"]]));
+
+    click("Invita Atleta");
+    type("Email dell'atleta", "z@x.it");
+    click("Invita");
+    await waitFor(() => expect(writes("rpc")).toHaveLength(1));
+    expect(writes("rpc")[0]).toMatchObject({ table: "invite_athlete", args: [{ _email: "z@x.it", _type: "nutrition" }] });
+  });
+
+  it("l'atleta accetta subito e rifiuta solo dopo conferma", async () => {
+    open("/app/atleta/team", ["atleta"], {
+      athlete_assignments: [{
+        id: "as", athlete_id: "me", status: "pending", assignment_type: "coaching",
+        created_at: "2026-12-01T08:00:00Z", professional: { full_name: "Carl" },
+      }],
+    });
+    await screen.findByText("Carl");
+    click("Rifiuta");
+    expect(writes("update")).toHaveLength(0);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Rifiuta" }));
+    await waitFor(() => expect(writes("update")[0]?.args).toEqual([{ status: "ended" }]));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Accetta" })).toBeEnabled());
+    click("Accetta");
+    await waitFor(() => expect(writes("update")[1]?.args).toEqual([{ status: "active" }]));
+  });
+});
+
+describe("home atleta", () => {
+  const row = {
+    athlete_id: "me", checkin_date: today, weight_kg: 72.4, sleep_hours: 7, sleep_quality: 8, energy_level: 7,
+    soreness_level: 3, steps: 9000, resting_hr: null, hrv_ms: null, shared: false,
+  };
+  it("precompila il check-in di oggi e aggiorna la stessa riga", async () => {
+    open("/app/atleta", ["atleta"], { check_ins: [row] });
+    expect(await screen.findByLabelText("Peso al mattino (kg)")).toHaveValue("72.4");
+    expect(screen.getByRole("switch", { name: "Condividi con il mio team" })).not.toBeChecked();
+    type("Peso al mattino (kg)", "71,9");
+    type("Passi", "");
+    click("Aggiorna check-in");
+    await waitFor(() => expect(writes("upsert")).toHaveLength(1));
+    expect(writes("upsert")[0].args).toEqual([
+      {
+        athlete_id: "me", checkin_date: today, weight_kg: 71.9, sleep_hours: 7, sleep_quality: 8,
+        energy_level: 7, soreness_level: 3, steps: null, shared: false,
+      },
+      { onConflict: "athlete_id,checkin_date" },
+    ]);
+  });
+  it("non salva valori fuori intervallo", async () => {
+    open("/app/atleta", ["atleta"]);
+    await screen.findByLabelText("Peso al mattino (kg)");
+    type("Energia (1-10)", "11");
+    click("Salva check-in");
+    await screen.findByText(/tra 1 e 10/);
+    expect(writes("upsert")).toHaveLength(0);
+  });
+  it("mostra le foto con URL firmato e carica nella propria cartella", async () => {
+    open("/app/atleta", ["atleta"]);
+    expect(await screen.findByRole("img", { name: /Foto progressi/ })).toHaveAttribute("src", "https://signed.example/a.jpg");
+    expect(db.signed[0]).toEqual(["progress-photos", "me/a.jpg", 3600]);
+    fireEvent.change(screen.getByLabelText("Scegli una foto"), {
+      target: { files: [new File(["x"], "../../nome reale.png", { type: "image/png" })] },
+    });
+    await waitFor(() => expect(writes("upload", "progress-photos")).toHaveLength(1));
+    expect(writes("upload")[0].args[0]).toMatch(/^me\/\d{4}-\d\d-\d\d_[0-9a-f-]{36}\.png$/);
+  });
+});
+
+describe("scheda atleta", () => {
+  const plans = {
+    workout_plans: [workout("active"), workout("draft")],
+    nutrition_plans: [diet("active"), diet("draft")],
+  };
+  it("coach: modifica le schede, vede solo il piano alimentare attivo senza pulsanti", async () => {
+    open("/app/coach/atleti/ath", ["coach"], { ...plans, athlete_assignments: [linked("coaching")] });
+    await openTab(/^Allenamento$/);
+    await screen.findByText("Scheda draft");
+    click("Attiva");
+    await waitFor(() => expect(writes("update", "workout_plans")[0]?.args).toEqual([{ status: "active" }]));
+
+    await openTab(/Nutrizione \(sola lettura\)/);
+    await screen.findByText("Dieta active");
+    expect(screen.queryByText("Dieta draft")).toBeNull();
+    screen.getByText("2200 kcal");
+    expect(within(screen.getByRole("tabpanel")).queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryByRole("tab", { name: "Anamnesi" })).toBeNull();
+  });
+
+  it("coach: salvando una scheda gli id degli esercizi restano gli stessi", async () => {
+    open("/app/coach/atleti/ath", ["coach"], {
+      workout_plans: [workout("active")], athlete_assignments: [linked("coaching")],
+    });
+    await openTab(/^Allenamento$/);
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    type("Carico (kg)", "102,5");
+    click("Salva");
+    await waitFor(() => expect(writes("rpc")).toHaveLength(1));
+    expect(writes("rpc")[0]).toMatchObject({
+      table: "save_workout_plan",
+      args: [{
+        _athlete_id: "ath",
+        _plan: { id: "w-active", blocks: [{ id: "b1", exercises: [{ id: "e1", load_kg: 102.5, sets: 2 }] }] },
+      }],
+    });
+  });
+
+  it("nutrizionista: modifica i piani, vede solo le schede attive senza pulsanti", async () => {
+    open("/app/nutrizione/atleti/ath", ["nutrizionista"], { ...plans, athlete_assignments: [linked("nutrition")] });
+    await openTab(/Allenamento \(sola lettura\)/);
+    await screen.findByText("Scheda active");
+    expect(screen.queryByText("Scheda draft")).toBeNull();
+    expect(within(screen.getByRole("tabpanel")).queryAllByRole("button")).toHaveLength(0);
+
+    await openTab(/^Nutrizione$/);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Modifica" }))[0]);
+    click("Salva");
+    await waitFor(() => expect(writes("rpc")).toHaveLength(1));
+    expect(writes("rpc")[0]).toMatchObject({
+      table: "save_nutrition_plan",
+      args: [{ _plan: { kcal_target: 2200, meals: [{ name: "Pranzo", day_of_week: null, notes: "nota" }] } }],
+    });
+    screen.getByRole("tab", { name: "Anamnesi" });
+  });
+
+  it("atleta non collegato: nessun dato", async () => {
+    open("/app/coach/atleti/altro", ["coach"], { ...plans, athlete_assignments: [linked("coaching")] });
+    await screen.findByText(/non è collegato a te/);
+    expect(db.calls.some((c) => c.table === "workout_plans")).toBe(false);
+  });
+});
+
+describe("atleta: schede e piano", () => {
+  it("registra le serie di oggi e non può modificare la scheda", async () => {
+    open("/app/atleta/schede", ["atleta"], {
+      workout_plans: [{ ...workout("active"), athlete_id: "me" }, { ...workout("archived"), athlete_id: "me" }],
+    });
+    await screen.findByText("Scheda active");
+    expect(screen.queryByText("Scheda archived")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Modifica|Archivia/ })).toBeNull();
+    type("Serie 1, ripetizioni", "5");
+    type("Serie 1, carico in kg", "102,5");
+    click("Salva serie");
+    await waitFor(() => expect(writes("upsert", "workout_set_logs")).toHaveLength(1));
+    expect(writes("upsert")[0].args[0]).toEqual([{
+      athlete_id: "me", workout_exercise_id: "e1", exercise_name: "Squat", log_date: today,
+      set_number: 1, reps: 5, load_kg: 102.5,
+    }]);
+  });
+  it("vede il piano alimentare attivo in sola lettura", async () => {
+    open("/app/atleta/nutrizione", ["atleta"], { nutrition_plans: [{ ...diet("active"), athlete_id: "me" }] });
+    await screen.findByText("Dieta active");
+    expect(screen.queryByRole("button", { name: /Modifica|Nuovo piano|Archivia/ })).toBeNull();
+  });
+});

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -27,6 +28,8 @@ type AuthContextValue = {
   isAdmin: boolean;
   fullName: string | null;
   avatarUrl: string | null;
+  /** Rilegge ruoli e profilo in background. */
+  refreshAccount: () => void;
   signOut: () => Promise<void>;
 };
 
@@ -45,6 +48,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadedAccount, setLoadedAccount] = useState<Account | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const queryClient = useQueryClient();
+  const userId = user?.id;
+
+  // Dati sanitari in cache: non devono sopravvivere al logout o al cambio di account.
+  useEffect(() => () => queryClient.clear(), [userId, queryClient]);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
@@ -91,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, reloadKey]);
 
   // Derivato, non in stato: così non esiste un render con l'utente nuovo e i ruoli
   // vecchi o vuoti, che farebbe scattare redirect sbagliati in ProtectedRoute.
@@ -107,6 +116,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [account],
   );
+
+  const refreshAccount = useCallback(() => setReloadKey((k) => k + 1), []);
 
   const signOut = async () => {
     await supabase.auth.signOut();
@@ -126,6 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAdmin: roles.includes("admin"),
         fullName: account?.fullName ?? null,
         avatarUrl: account?.avatarUrl ?? null,
+        refreshAccount,
         signOut,
       }}
     >
