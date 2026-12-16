@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -8,6 +8,7 @@ import LegalLayout from "./components/LegalLayout";
 import CookieBanner from "./components/CookieBanner";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./hooks/useAuth";
+import { reportError } from "./lib/reportError";
 import type { AreaRole } from "./lib/roles";
 import Landing from "./pages/Landing";
 import Auth from "./pages/Auth";
@@ -33,7 +34,10 @@ import Cookie from "./pages/Cookie";
 import Contatti from "./pages/Contatti";
 import NotFound from "./pages/NotFound.tsx";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: (e) => reportError("query", e) }),
+  mutationCache: new MutationCache({ onError: (e) => reportError("mutation", e) }),
+});
 
 const roleArea = (role: AreaRole) => (
   <ProtectedRoute role={role}>

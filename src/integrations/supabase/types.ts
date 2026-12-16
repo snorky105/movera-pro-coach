@@ -66,6 +66,57 @@ export type Database = {
           },
         ]
       }
+      app_errors: {
+        Row: {
+          fingerprint: string
+          first_seen: string
+          is_anonymous: boolean
+          last_seen: string
+          last_user_id: string | null
+          message: string
+          occurrences: number
+          path: string | null
+          source: string
+          stack: string | null
+          user_agent: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          fingerprint: string
+          first_seen?: string
+          is_anonymous: boolean
+          last_seen?: string
+          last_user_id?: string | null
+          message: string
+          occurrences?: number
+          path?: string | null
+          source: string
+          stack?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          fingerprint?: string
+          first_seen?: string
+          is_anonymous?: boolean
+          last_seen?: string
+          last_user_id?: string | null
+          message?: string
+          occurrences?: number
+          path?: string | null
+          source?: string
+          stack?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_errors_last_user_id_fkey"
+            columns: ["last_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assignment_invitations: {
         Row: {
           assignment_type: Database["public"]["Enums"]["assignment_type"]
@@ -1507,6 +1558,16 @@ export type Database = {
           _recipient_email: string
           _recipient_id: string
           _type: Database["public"]["Enums"]["assignment_type"]
+        }
+        Returns: undefined
+      }
+      report_error: {
+        Args: {
+          p_message: string
+          p_path?: string
+          p_source: string
+          p_stack?: string
+          p_user_agent?: string
         }
         Returns: undefined
       }

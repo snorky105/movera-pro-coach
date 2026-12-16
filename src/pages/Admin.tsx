@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import type { AppRole } from "@/lib/roles";
 import { ActivityLog } from "@/components/ActivityLog";
+import { AppErrors } from "@/components/AppErrors";
 import { ClosedAssignments } from "@/components/ClosedAssignments";
 import { SponsorshipAdmin } from "@/components/SponsorshipAdmin";
 import { UserRolesEditor } from "@/components/UserRolesEditor";
@@ -141,7 +142,12 @@ export default function Admin() {
           <TabsTrigger value="inviti">Inviti chiusi</TabsTrigger>
           <TabsTrigger value="vetrina">Vetrina</TabsTrigger>
           <TabsTrigger value="attivita">Registro attività</TabsTrigger>
+          <TabsTrigger value="errori">Errori app</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="errori" className="mt-6">
+          <AppErrors />
+        </TabsContent>
 
         <TabsContent value="attivita" className="mt-6">
           <ActivityLog all />
