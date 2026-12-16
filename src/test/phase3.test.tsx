@@ -1029,3 +1029,21 @@ describe("fase 9: agenda e notifiche", () => {
     await screen.findByText("20 gennaio 2027");
   });
 });
+
+describe("pagina iniziale", () => {
+  it("cambia sport in tutta la pagina e usa i propri colori solo finché è aperta", async () => {
+    open("/", []);
+    const root = document.documentElement;
+    within(await screen.findByRole("list", { name: "Settimana di Bodybuilding" })).getByText("Petto e tricipiti");
+    expect(root).toHaveClass("theme-pista");
+    screen.getByRole("table", { name: /Panca piana/ });
+    fireEvent.click(within(screen.getByRole("group", { name: "Settimana d'esempio" })).getByRole("button", { name: "Hyrox" }));
+    screen.getByRole("table", { name: /Slitta in spinta/ });
+    const week = within(screen.getByRole("list", { name: "Settimana di Hyrox" }));
+    expect(week.getAllByRole("listitem")).toHaveLength(7);
+    week.getByText("Simulazione, 4 stazioni");
+    expect(screen.getByRole("link", { name: "Contattaci, piano Studio" })).toHaveAttribute("href", "/contatti");
+    cleanup();
+    expect(root).not.toHaveClass("theme-pista");
+  });
+});
