@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Search, Filter, MoreHorizontal, MessageCircle } from "lucide-react";
+import { Search, Filter, MoreHorizontal, MessageCircle, Download } from "lucide-react";
+import { CoachExportDialog } from "@/components/CoachExportDialog";
 import { AddAthleteDialog } from "@/components/AddAthleteDialog";
 import { AthleteDetailDialog } from "@/components/AthleteDetailDialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,6 +35,7 @@ const initialsOf = (name: string) =>
 export default function Atleti() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("Tutti");
@@ -75,6 +77,9 @@ export default function Atleti() {
         title="I tuoi atleti"
         description="Gestisci i clienti, monitora aderenza e accedi rapidamente a schede e piani."
       >
+        <Button variant="outline" className="gap-2" onClick={() => setExportOpen(true)}>
+          <Download className="h-4 w-4" /> Esporta dati
+        </Button>
         <Button variant="outline">Importa CSV</Button>
         <Button className="bg-primary hover:bg-primary/90" onClick={() => setOpen(true)}>Aggiungi atleta</Button>
       </PageHeader>
@@ -169,6 +174,7 @@ export default function Atleti() {
         </div>
       </Card>
 
+      <CoachExportDialog open={exportOpen} onOpenChange={setExportOpen} />
       <AddAthleteDialog open={open} onOpenChange={setOpen} onCreated={load} />
       <AthleteDetailDialog athlete={selected} open={!!selected} onOpenChange={(v) => !v && setSelected(null)} />
     </div>

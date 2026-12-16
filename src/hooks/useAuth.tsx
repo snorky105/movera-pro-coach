@@ -10,6 +10,7 @@ type AuthContextValue = {
   loading: boolean;
   role: AppRole | null;
   roles: AppRole[];
+  roleLoading: boolean;
   isAdmin: boolean;
   fullName: string | null;
   avatarUrl: string | null;
@@ -24,6 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<AppRole | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
+  const [roleLoading, setRoleLoading] = useState(true);
   const [fullName, setFullName] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
@@ -44,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!user) {
+      setRoleLoading(false);
       setRole(null);
       setRoles([]);
       setFullName(null);
@@ -51,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     let cancelled = false;
+    setRoleLoading(true);
     (async () => {
       const [{ data: roleData }, { data: profileData }] = await Promise.all([
         supabase.from("user_roles").select("role").eq("user_id", user.id),
@@ -62,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRole(list.includes("admin") ? "admin" : list[0] ?? null);
       setFullName(profileData?.full_name ?? null);
       setAvatarUrl(profileData?.avatar_url ?? null);
+      setRoleLoading(false);
     })();
     return () => {
       cancelled = true;
@@ -73,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, role, roles, isAdmin: roles.includes("admin"), fullName, avatarUrl, signOut }}>
+    <AuthContext.Provider value={{ user, session, loading, role, roles, roleLoading, isAdmin: roles.includes("admin"), fullName, avatarUrl, signOut }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/StatCard";
 import { Card } from "@/components/ui/card";
@@ -5,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
-import { Users, Dumbbell, TrendingUp, Clock, ArrowRight, Video, MessageSquare } from "lucide-react";
+import { Users, Dumbbell, TrendingUp, Clock, ArrowRight, Video, MessageSquare, Download } from "lucide-react";
+import { CoachExportDialog } from "@/components/CoachExportDialog";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
 
 const weightData = [
@@ -35,6 +37,8 @@ const athletes = [
 ];
 
 export function CoachDashboard({ greetingName }: { greetingName: string }) {
+  const [exportOpen, setExportOpen] = useState(false);
+
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
       <PageHeader
@@ -42,7 +46,9 @@ export function CoachDashboard({ greetingName }: { greetingName: string }) {
         title="Dashboard Coach"
         description="Panoramica della tua attività di coaching: atleti attivi, sessioni di oggi e progressi in corso."
       >
-        <Button variant="outline" className="border-border">Esporta report</Button>
+        <Button variant="outline" className="border-border gap-2" onClick={() => setExportOpen(true)}>
+          <Download className="h-4 w-4" /> Esporta report
+        </Button>
         <Button className="bg-primary hover:bg-primary/90">Nuova sessione</Button>
       </PageHeader>
 
@@ -170,6 +176,8 @@ export function CoachDashboard({ greetingName }: { greetingName: string }) {
           </div>
         </Card>
       </div>
+
+      <CoachExportDialog open={exportOpen} onOpenChange={setExportOpen} />
     </div>
   );
 }

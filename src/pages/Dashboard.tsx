@@ -5,14 +5,14 @@ import { NutritionistDashboard } from "./dashboards/NutritionistDashboard";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Dashboard() {
-  const { fullName, user, role, loading } = useAuth();
+  const { fullName, user, role, loading, roleLoading } = useAuth();
   const greetingName =
     fullName ||
     (user?.user_metadata?.full_name as string | undefined) ||
     user?.email?.split("@")[0] ||
     "";
 
-  if (loading || (user && role === null)) {
+  if (loading || (user && roleLoading)) {
     return (
       <div className="p-6 md:p-10 max-w-[1600px] mx-auto space-y-6">
         <Skeleton className="h-12 w-72" />
