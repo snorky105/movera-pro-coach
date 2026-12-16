@@ -39,7 +39,7 @@ export async function fetchWorkoutPlans(athleteId: string) {
     await supabase
       .from("workout_plans")
       .select(
-        "id, title, description, status, owner, start_date, end_date, blocks:workout_blocks(id, position, title, notes, exercises:workout_exercises(id, position, exercise_name, sets, reps, load_kg, rest_seconds, rpe, notes))",
+        "id, title, description, status, owner, sport, start_date, end_date, blocks:workout_blocks(id, position, title, notes, exercises:workout_exercises(id, position, exercise_name, sets, reps, load_kg, rest_seconds, rpe, notes))",
       )
       .eq("athlete_id", athleteId)
       .order("updated_at", { ascending: false }),

@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
+import { useSports } from "@/hooks/useSports";
 import { toast } from "@/hooks/use-toast";
 import {
   directoryKey,
@@ -29,7 +30,7 @@ import { ROLE_LABELS } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { athleteTeamKey, fetchAthleteTeam } from "@/pages/AthleteTeam";
 
-const NO_FILTERS: DirectoryFilters = { role: null, specialty: null, online: false, city: null };
+const NO_FILTERS: DirectoryFilters = { role: null, specialty: null, sport: null, online: false, city: null };
 const ROLES: [ProfessionalRole | null, string][] = [[null, "Tutti"], ["coach", "Coach"], ["nutrizionista", "Nutrizionista"]];
 // Le voci dinamiche hanno un prefisso: una città di nome "online" non si confonde col filtro.
 const ANY = "any";
@@ -43,6 +44,7 @@ export default function Explore() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState(NO_FILTERS);
+  const { nameOf } = useSports();
   const directory = useQuery({ queryKey: directoryKey, queryFn: fetchDirectory });
   const team = useQuery({
     queryKey: athleteTeamKey(user?.id),
@@ -59,7 +61,9 @@ export default function Explore() {
 
   const error = directory.error ?? team.error;
   const all = (directory.data ?? []).filter((p) => p.user_id !== user?.id);
-  const shown = sortDirectory(filterDirectory(all, filters));
+  const shown = sortDirectory(filterDirectory(all, filters), filters.sport);
+  // Solo gli sport di almeno un coach in vetrina.
+  const sports = [...new Set(all.flatMap((p) => p.sports))].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "it"));
   const set = (patch: Partial<DirectoryFilters>) => setFilters((f) => ({ ...f, ...patch }));
 
   return (
@@ -83,19 +87,29 @@ export default function Explore() {
                   size="sm"
                   variant={filters.role === role ? "default" : "outline"}
                   aria-pressed={filters.role === role}
-                  onClick={() => set({ role })}
+                  // Gli sport li hanno solo i coach.
+                  onClick={() => set({ role, ...(role === "nutrizionista" && { sport: null }) })}
                 >
                   {label}
                 </Button>
               ))}
             </div>
+            {filters.role !== "nutrizionista" && (
+              <Select value={filters.sport ?? ANY} onValueChange={(v) => set({ sport: v === ANY ? null : v })}>
+                <SelectTrigger className="w-[200px] h-9" aria-label="Sport"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ANY}>Tutti gli sport</SelectItem>
+                  {sports.map((s) => <SelectItem key={s} value={s}>{nameOf(s)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
             <Select
               value={filters.specialty ? VALUE + filters.specialty : ANY}
               onValueChange={(v) => set({ specialty: v === ANY ? null : v.slice(VALUE.length) })}
             >
-              <SelectTrigger className="w-[230px] h-9" aria-label="Specializzazione"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[230px] h-9" aria-label="Area di lavoro"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value={ANY}>Tutte le specializzazioni</SelectItem>
+                <SelectItem value={ANY}>Tutte le aree di lavoro</SelectItem>
                 {filterOptions(all.flatMap((p) => p.specialties)).map((s) => (
                   <SelectItem key={s} value={VALUE + s}>{s}</SelectItem>
                 ))}
@@ -157,6 +171,8 @@ function ProfessionalCard({ profile: p, link, busy, onRequest }: {
   onRequest: () => void;
 }) {
   const sponsored = isSponsored(p);
+  const { nameOf } = useSports();
+  const isExpert = (sport: string) => p.specialized_sports.includes(sport);
   return (
     <li className="min-w-0" aria-label={p.display_name}>
       <Card className={cn("h-full p-5 flex flex-col gap-4 border-border/60", sponsored && "border-primary/50")}>
@@ -182,8 +198,21 @@ function ProfessionalCard({ profile: p, link, busy, onRequest }: {
             <p className="mt-2 whitespace-pre-line break-words">{p.bio}</p>
           </details>
         )}
+        {p.sports.length > 0 && (
+          <ul className="flex flex-wrap gap-1.5" aria-label="Sport">
+            {[...p.sports].sort((a, b) => Number(isExpert(b)) - Number(isExpert(a))).map((s) => (
+              <li key={s}>
+                <Badge variant="secondary" className="gap-1">
+                  {isExpert(s) && <Star className="h-3 w-3 text-primary" />}
+                  {nameOf(s)}
+                  {isExpert(s) && <span className="font-normal text-muted-foreground">specializzato</span>}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        )}
         {p.specialties.length > 0 && (
-          <ul className="flex flex-wrap gap-1.5" aria-label="Specializzazioni">
+          <ul className="flex flex-wrap gap-1.5" aria-label="Aree di lavoro">
             {p.specialties.map((s) => <li key={s}><Badge variant="outline">{s}</Badge></li>)}
           </ul>
         )}

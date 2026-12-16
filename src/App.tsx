@@ -25,6 +25,7 @@ import Explore from "./pages/Explore";
 import Showcase from "./pages/Showcase";
 import Progressi from "./pages/Progressi";
 import Calendario from "./pages/Calendario";
+import Activity from "./pages/Activity";
 import Admin from "./pages/Admin";
 import Privacy from "./pages/Privacy";
 import Termini from "./pages/Termini";
@@ -65,6 +66,7 @@ const App = () => (
                 <Route path="atleti" element={<Atleti />} />
                 <Route path="atleti/:athleteId" element={<AthleteProfile />} />
                 <Route path="vetrina" element={<Showcase />} />
+                <Route path="attivita" element={<Activity />} />
                 <Route path="schede" element={<Schede />} />
                 <Route path="nutrizione" element={<Nutrizione />} />
                 <Route path="progressi" element={<Progressi />} />
@@ -75,6 +77,7 @@ const App = () => (
                 <Route path="atleti" element={<Atleti />} />
                 <Route path="atleti/:athleteId" element={<AthleteProfile />} />
                 <Route path="vetrina" element={<Showcase />} />
+                <Route path="attivita" element={<Activity />} />
                 <Route path="piani" element={<Nutrizione />} />
                 <Route path="progressi" element={<Progressi />} />
                 <Route path="calendario" element={<Calendario />} />
@@ -82,6 +85,7 @@ const App = () => (
               <Route path="atleta" element={roleArea("atleta")}>
                 <Route index element={<Dashboard />} />
                 <Route path="esplora" element={<Explore />} />
+                <Route path="attivita" element={<Activity />} />
                 <Route path="team" element={<AthleteTeam />} />
                 <Route path="schede" element={<AthleteWorkouts />} />
                 <Route path="nutrizione" element={<AthleteNutrition />} />

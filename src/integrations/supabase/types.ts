@@ -14,6 +14,58 @@ export type Database = {
   }
   public: {
     Tables: {
+      activity_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          by_admin: boolean
+          created_at: string
+          detail: string | null
+          entity_id: string | null
+          id: number
+          is_private: boolean
+          subject_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          by_admin?: boolean
+          created_at?: string
+          detail?: string | null
+          entity_id?: string | null
+          id: number
+          is_private?: boolean
+          subject_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          by_admin?: boolean
+          created_at?: string
+          detail?: string | null
+          entity_id?: string | null
+          id?: number
+          is_private?: boolean
+          subject_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activity_log_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assignment_invitations: {
         Row: {
           assignment_type: Database["public"]["Enums"]["assignment_type"]
@@ -845,8 +897,10 @@ export type Database = {
           is_listed: boolean
           is_sponsored: boolean
           role_type: Database["public"]["Enums"]["app_role"]
+          specialized_sports: string[]
           specialties: string[]
           sponsored_until: string | null
+          sports: string[]
           updated_at: string
           user_id: string
           works_online: boolean
@@ -863,8 +917,10 @@ export type Database = {
           is_listed?: boolean
           is_sponsored?: boolean
           role_type: Database["public"]["Enums"]["app_role"]
+          specialized_sports?: string[]
           specialties?: string[]
           sponsored_until?: string | null
+          sports?: string[]
           updated_at?: string
           user_id: string
           works_online?: boolean
@@ -880,8 +936,10 @@ export type Database = {
           is_listed?: boolean
           is_sponsored?: boolean
           role_type?: Database["public"]["Enums"]["app_role"]
+          specialized_sports?: string[]
           specialties?: string[]
           sponsored_until?: string | null
+          sports?: string[]
           updated_at?: string
           user_id?: string
           works_online?: boolean
@@ -927,6 +985,22 @@ export type Database = {
           id?: string
           phone?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      sports: {
+        Row: {
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          id: string
+          name: string
+        }
+        Update: {
+          id?: string
+          name?: string
         }
         Relationships: []
       }
@@ -1213,6 +1287,7 @@ export type Database = {
           end_date: string | null
           id: string
           owner: Database["public"]["Enums"]["plan_owner"]
+          sport: string | null
           start_date: string | null
           status: Database["public"]["Enums"]["plan_status"]
           title: string
@@ -1227,6 +1302,7 @@ export type Database = {
           end_date?: string | null
           id?: string
           owner?: Database["public"]["Enums"]["plan_owner"]
+          sport?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["plan_status"]
           title: string
@@ -1240,6 +1316,7 @@ export type Database = {
           end_date?: string | null
           id?: string
           owner?: Database["public"]["Enums"]["plan_owner"]
+          sport?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["plan_status"]
           title?: string
@@ -1251,6 +1328,13 @@ export type Database = {
             columns: ["athlete_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workout_plans_sport_fkey"
+            columns: ["sport"]
+            isOneToOne: false
+            referencedRelation: "sports"
             referencedColumns: ["id"]
           },
         ]
@@ -1325,6 +1409,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      claim_emails: {
+        Args: {
+          _limit?: number
+        }
+        Returns: {
+          actor_name: string
+          assignment_type: Database["public"]["Enums"]["assignment_type"]
+          id: string
+          kind: string
+          recipient: string
+          to_professional: boolean
+        }[]
+      }
       finish_email: {
         Args: {
           _error?: string
@@ -1332,6 +1429,24 @@ export type Database = {
           _retry?: boolean
         }
         Returns: undefined
+      }
+      get_activity: {
+        Args: {
+          p_all?: boolean
+          p_before?: number
+          p_category?: string
+          p_limit?: number
+        }
+        Returns: {
+          about_me: boolean
+          action: string
+          actor_name: string
+          created_at: string
+          detail: string
+          id: number
+          is_mine: boolean
+          subject_name: string
+        }[]
       }
       has_role: {
         Args: {
@@ -1357,6 +1472,17 @@ export type Database = {
       is_admin: {
         Args: never
         Returns: boolean
+      }
+      log_activity: {
+        Args: {
+          _action: string
+          _by_admin?: boolean
+          _detail?: string
+          _entity: string
+          _private?: boolean
+          _subject: string
+        }
+        Returns: undefined
       }
       my_athlete_ids: {
         Args: {

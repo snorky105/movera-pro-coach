@@ -527,6 +527,69 @@ insert into email_outbox(kind,actor_id,recipient_email,assignment_type,status) s
 select pg_temp.ok(pg_temp.denied(:lara, $q$select invite_athlete('altro@x','nutrition')$q$)
               and pg_temp.chk($q$select count(*) = 0 from assignment_invitations where email='altro@x'$q$), 'oltre 30 inviti al giorno: rifiutato senza lasciare tracce');
 
+-- --------------------------- 15. multisport (fase 5) ------------------------
+select pg_temp.as_backend();
+delete from professional_profiles where user_id = :ivan;
+insert into user_roles(user_id, role) values (:ivan, 'coach') on conflict do nothing; -- revocato più sopra
+select pg_temp.ok(pg_temp.rows(:ivan, 'select 1 from sports') >= 20
+              and pg_temp.denied(:ivan, $q$insert into sports values ('x-sport','X sport')$q$), 'catalogo sport in sola lettura');
+select pg_temp.ok(pg_temp.rows(:ivan, $q$insert into professional_profiles(user_id,role_type,display_name,sports,specialized_sports) values ('c0000000-0000-0000-0000-000000000009','coach','Ivan','{running,hyrox,running,football}','{hyrox}')$q$) = 1
+              and pg_temp.chk($q$select sports = '{football,hyrox,running}' and specialized_sports = '{hyrox}' from professional_profiles where display_name='Ivan'$q$), 'il coach indica più sport e le specializzazioni');
+select pg_temp.ok(pg_temp.denied(:ivan, $q$update professional_profiles set sports='{inventato}', specialized_sports='{}'$q$)
+              and pg_temp.denied(:ivan, $q$update professional_profiles set specialized_sports='{crossfit}'$q$)
+              and pg_temp.denied(:lara, $q$update professional_profiles set sports='{running}'$q$), 'sport inesistenti, specializzazioni non seguite e nutrizionisti rifiutati');
+select pg_temp.ok(pg_temp.try(:hana, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000009','{"title":"Corsa","sport":"running"}')$q$) like 'OK:%'
+              and pg_temp.denied(:hana, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000009','{"title":"No","sport":"inventato"}')$q$), 'scheda con sport del catalogo');
+select pg_temp.ok(pg_temp.try(:hana, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000009', jsonb_build_object('id',(select id from workout_plans where title='Corsa'),'title','Corsa 2'))$q$) like 'OK:%'
+              and pg_temp.chk($q$select sport = 'running' from workout_plans where title='Corsa 2'$q$), 'un''app non aggiornata non azzera lo sport');
+select pg_temp.ok(pg_temp.try(:hana, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000009', jsonb_build_object('id',(select id from workout_plans where title='Corsa 2'),'title','Corsa 2','sport',null))$q$) like 'OK:%'
+              and pg_temp.chk($q$select sport is null from workout_plans where title='Corsa 2'$q$), 'lo sport si può togliere');
+
+-- ------------------------ 16. registro attività (fase 5) --------------------
+select pg_temp.as_backend();
+delete from email_outbox;
+delete from athlete_assignments where athlete_id = :hana or professional_id = :ivan;
+delete from workout_plans where athlete_id = :hana;
+delete from activity_log;
+create function pg_temp.log(_u uuid, _args text default '') returns text language plpgsql as $$
+declare r text; begin
+  perform set_config('request.jwt.claim.sub', _u::text, true);
+  execute 'set local role authenticated';
+  execute 'select string_agg(action || ''|'' || coalesce(actor_name,''-'') || ''|'' || coalesce(subject_name,''-'') || ''|'' || coalesce(detail,''-''), '','' order by id) from get_activity(' || _args || ')' into r;
+  execute 'reset role'; return coalesce(r, '');
+end $$;
+select pg_temp.ok(pg_temp.denied(:adm, 'select 1 from activity_log') and pg_temp.denied(:ivan, 'delete from activity_log')
+              and pg_temp.denied(:ivan, $q$select log_activity('role.added',null,null)$q$)
+              and pg_temp.denied(:ivan, 'select * from get_activity(true)') and pg_temp.denied(null, 'select * from get_activity()'), 'registro chiuso ai client, vista completa solo all''admin');
+update profiles set full_name = 'Ivan' where id = :ivan;
+select pg_temp.ok(pg_temp.try(:ivan, $q$select invite_athlete('hana@x','coaching')$q$) like 'OK:%', 'ivan invita hana');
+select pg_temp.ok(pg_temp.log(:ivan) = 'assignment.invited|Ivan|hana@x|coaching'
+              and pg_temp.log(:hana) = 'assignment.invited|Ivan|Hana|coaching', 'prima dell''accettazione il coach non scopre il nome');
+select pg_temp.ok(pg_temp.rows(:hana, $q$update athlete_assignments set status='active' where status='pending'$q$) = 1
+              and pg_temp.log(:ivan) = 'assignment.invited|Ivan|Hana|coaching,assignment.accepted|Hana|Ivan|coaching', 'accettazione registrata per entrambi');
+select pg_temp.as_backend(); delete from activity_log where action <> 'assignment.accepted';
+select pg_temp.ok(pg_temp.try(:ivan, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000009','{"title":"Segreta"}')$q$) like 'OK:%'
+              and pg_temp.log(:ivan, $q$p_category => 'workout'$q$) = 'workout.created|Ivan|Hana|Segreta'
+              and pg_temp.log(:hana, $q$p_category => 'workout'$q$) = '', 'la bozza del coach non compare nel registro dell''atleta');
+select pg_temp.ok(pg_temp.rows(:ivan, $q$update workout_plans set status='active' where title='Segreta'$q$) = 1
+              and pg_temp.rows(:ivan, $q$update workout_plans set description='a' where title='Segreta'$q$) = 1
+              and pg_temp.rows(:ivan, $q$update workout_plans set description='b' where title='Segreta'$q$) = 1
+              and pg_temp.log(:hana, $q$p_category => 'workout,nutrition'$q$) = 'workout.activated|Ivan|Hana|Segreta,workout.updated|Ivan|Hana|Segreta', 'attivazione e una sola riga per modifiche ravvicinate');
+select pg_temp.ok(pg_temp.log(:adm, $q$true, 'workout'$q$) = 'workout.created|Ivan|Hana|-,workout.activated|Ivan|Hana|-,workout.updated|Ivan|Hana|-'
+              and pg_temp.log(:eve) = '', 'l''admin vede gli eventi senza titoli, gli estranei nulla');
+select pg_temp.ok(pg_temp.try(:hana, $q$select save_workout_plan('a0000000-0000-0000-0000-000000000009','{"title":"Mia"}')$q$) like 'OK:%'
+              and pg_temp.log(:ivan, $q$p_category => 'workout'$q$) not like '%Mia%', 'le schede dell''atleta restano nel suo registro');
+update profiles set full_name = 'Capo' where id = :adm;
+select pg_temp.ok(pg_temp.rows(:adm, $q$insert into user_roles(user_id,role) values ('a0000000-0000-0000-0000-000000000009','coach')$q$) = 1
+              and pg_temp.log(:hana, $q$p_category => 'role'$q$) = 'role.added|Amministrazione|Hana|coach'
+              and pg_temp.log(:adm, $q$true, 'role'$q$) = 'role.added|Capo|Hana|coach', 'cambio di ruolo registrato senza rivelare il nome dell''admin');
+select pg_temp.ok((select count(*) from (select 1 from get_activity(true, null, null, 2)) x) = 2
+              and (select min(id) from get_activity(true, null, null, 2)) > (select max(id) from get_activity(true, null, (select min(id) from get_activity(true, null, null, 2)), 2)), 'paginazione senza sovrapposizioni');
+-- cancellazione di un account: il registro resta, anonimo
+select pg_temp.as_backend();
+delete from auth.users where id = :hana;
+select pg_temp.ok(pg_temp.chk($q$select count(*) > 0 from activity_log where action = 'assignment.accepted' and actor_id is null$q$), 'account eliminato: attività anonime');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

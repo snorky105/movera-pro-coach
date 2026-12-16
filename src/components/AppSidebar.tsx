@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   Users,
   Dumbbell,
+  History,
   Apple,
   LineChart,
   CalendarDays,
@@ -44,6 +45,7 @@ const NAV: Record<AreaRole, NavGroup[]> = {
         { title: "Dashboard", url: "/app/coach", icon: LayoutDashboard },
         { title: "Atleti", url: "/app/coach/atleti", icon: Users },
         { title: "Profilo Vetrina", url: "/app/coach/vetrina", icon: Store },
+        { title: "Attività", url: "/app/coach/attivita", icon: History },
       ],
     },
     {
@@ -63,6 +65,7 @@ const NAV: Record<AreaRole, NavGroup[]> = {
         { title: "Dashboard", url: "/app/nutrizione", icon: LayoutDashboard },
         { title: "Atleti", url: "/app/nutrizione/atleti", icon: Users },
         { title: "Profilo Vetrina", url: "/app/nutrizione/vetrina", icon: Store },
+        { title: "Attività", url: "/app/nutrizione/attivita", icon: History },
       ],
     },
     {
@@ -85,6 +88,7 @@ const NAV: Record<AreaRole, NavGroup[]> = {
         { title: "Calendario", url: "/app/atleta/calendario", icon: CalendarDays },
         { title: "Trova professionista", url: "/app/atleta/esplora", icon: Search },
         { title: "Il mio Team & Inviti", url: "/app/atleta/team", icon: Users },
+        { title: "Attività", url: "/app/atleta/attivita", icon: History },
       ],
     },
   ],

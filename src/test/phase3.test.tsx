@@ -8,6 +8,7 @@ const db = vi.hoisted(() => ({
   calls: [] as Call[],
   signed: [] as unknown[][],
   invoked: [] as string[],
+  rpc: {} as Record<string, unknown>,
   invokeError: null as Error | null,
 }));
 
@@ -39,7 +40,7 @@ vi.mock("@/integrations/supabase/client", () => {
       },
       rpc: async (name: string, args: unknown) => {
         db.calls.push({ table: name, op: "rpc", args: [args], filters: [] });
-        return { data: "id", error: null };
+        return { data: db.rpc[name] ?? "id", error: null };
       },
       storage: {
         from: (bucket: string) => ({
@@ -426,7 +427,7 @@ describe("fase 3c: vetrina", () => {
   const past = new Date(Date.now() - 864e5).toISOString();
   const pro = (id: string, display_name: string, over = {}) => ({
     id, user_id: `u-${id}`, role_type: "coach", display_name, avatar_url: null, headline: null, bio: null,
-    specialties: [], city: null, works_online: true, is_listed: true, is_sponsored: false, sponsored_until: null, ...over,
+    specialties: [], sports: [], specialized_sports: [], city: null, works_online: true, is_listed: true, is_sponsored: false, sponsored_until: null, ...over,
   });
   const listed = [
     pro("a", "Anna"),
@@ -585,5 +586,68 @@ describe("fase 4: email", () => {
     expect(db.invoked).toEqual(["send-emails"]);
     await waitFor(() => expect(warn).toHaveBeenCalled());
     warn.mockRestore();
+  });
+});
+
+describe("fase 5: multisport e registro attività", () => {
+  const sports = [{ id: "crossfit", name: "CrossFit" }, { id: "hyrox", name: "Hyrox" }, { id: "running", name: "Running" }];
+  const pressed = (group: string, name: string) =>
+    fireEvent.click(within(screen.getByRole("group", { name: group })).getByRole("button", { name }));
+
+  it("il coach sceglie più sport e le specializzazioni; togliere lo sport toglie la specializzazione", async () => {
+    open("/app/coach/vetrina", ["coach"], { sports });
+    await screen.findByRole("button", { name: "Hyrox" });
+    type("Nome mostrato", "Carl");
+    for (const s of ["Hyrox", "Running", "CrossFit"]) pressed("Sport che segui", s);
+    pressed("Specializzazioni", "Hyrox");
+    pressed("Specializzazioni", "Running");
+    pressed("Sport che segui", "Running");
+    click("Salva profilo");
+    await waitFor(() => expect(writes("insert", "professional_profiles")).toHaveLength(1));
+    expect(writes("insert")[0].args[0]).toMatchObject({ sports: ["hyrox", "crossfit"], specialized_sports: ["hyrox"] });
+  });
+
+  it("il nutrizionista non ha gli sport", async () => {
+    open("/app/nutrizione/vetrina", ["nutrizionista"], { sports });
+    await screen.findByLabelText("Nome mostrato");
+    expect(screen.queryByRole("group", { name: "Sport che segui" })).toBeNull();
+  });
+
+  it("la modifica di una scheda conserva lo sport", async () => {
+    open("/app/coach/schede?atleta=ath", ["coach"], {
+      sports, athlete_assignments: [linked("coaching")], workout_plans: [{ ...workout("draft"), sport: "hyrox" }],
+    });
+    await screen.findByText("Hyrox");
+    click("Modifica");
+    click("Salva");
+    await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
+    expect(writes("rpc", "save_workout_plan")[0].args[0]).toMatchObject({ _plan: { sport: "hyrox" } });
+  });
+
+  it("registro: descrive le voci, filtra e carica le pagine successive", async () => {
+    const entry = (id: number, over = {}) => ({
+      id, created_at: "2026-12-16T10:00:00Z", action: "workout.activated", actor_name: "Carl", is_mine: false,
+      subject_name: "Io", about_me: true, detail: "Forza", ...over,
+    });
+    db.rpc = { get_activity: [entry(99, { action: "role.added", detail: "coach", actor_name: "Amministrazione" }), ...Array.from({ length: 49 }, (_, i) => entry(98 - i))] };
+    open("/app/atleta/attivita", ["atleta"]);
+    const list = within(await screen.findByRole("list", { name: "Attività" }));
+    expect(list.getAllByRole("listitem")[0]).toHaveTextContent("Ruolo assegnato: CoachDa: Amministrazione, per: Te");
+    expect(list.getAllByRole("listitem")[1]).toHaveTextContent('Scheda attivata: "Forza"Da: Carl, per: Te');
+    click("Mostra altre");
+    await waitFor(() => expect(writes("rpc", "get_activity")).toHaveLength(2));
+    expect(writes("rpc")[1].args[0]).toMatchObject({ p_all: false, p_before: 50 });
+    click("Ruoli");
+    await waitFor(() => expect(writes("rpc")[2]?.args[0]).toMatchObject({ p_category: "role", p_before: null }));
+    db.rpc = {};
+  });
+
+  it("admin: registro di tutta la piattaforma", async () => {
+    db.rpc = { get_activity: [] };
+    open("/app/admin", ["admin"]);
+    await openTab(/Registro attività/);
+    await screen.findByText("Nessuna attività registrata.");
+    expect(writes("rpc")[0].args[0]).toMatchObject({ p_all: true });
+    db.rpc = {};
   });
 });

@@ -27,11 +27,18 @@ export function extendSponsorship(p: Sponsorship, now = Date.now()) {
   return new Date(start + SPONSOR_DAYS * 864e5).toISOString();
 }
 
-/** Prima gli sponsorizzati in corso, poi per nome. */
-export function sortDirectory<T extends Sponsorship & { display_name: string }>(profiles: T[], now = Date.now()): T[] {
+/** Prima gli sponsorizzati in corso, poi gli specializzati nello sport cercato, poi per nome. */
+export function sortDirectory<T extends Sponsorship & Pick<ProfessionalProfile, "display_name" | "specialized_sports">>(
+  profiles: T[],
+  sport: string | null = null,
+  now = Date.now(),
+): T[] {
+  const expert = (p: T) => Number(sport !== null && p.specialized_sports.includes(sport));
   return [...profiles].sort(
     (a, b) =>
-      Number(isSponsored(b, now)) - Number(isSponsored(a, now)) || a.display_name.localeCompare(b.display_name, "it"),
+      Number(isSponsored(b, now)) - Number(isSponsored(a, now)) ||
+      expert(b) - expert(a) ||
+      a.display_name.localeCompare(b.display_name, "it"),
   );
 }
 
@@ -52,21 +59,33 @@ export const parseSpecialties = (text: string) => unique(text.split(","));
 export type DirectoryFilters = {
   role: ProfessionalRole | null;
   specialty: string | null;
+  sport: string | null;
   online: boolean;
   city: string | null;
 };
 
 export function filterDirectory<
-  T extends Pick<ProfessionalProfile, "role_type" | "specialties" | "works_online" | "city">,
+  T extends Pick<ProfessionalProfile, "role_type" | "specialties" | "sports" | "works_online" | "city">,
 >(profiles: T[], f: DirectoryFilters): T[] {
   return profiles.filter(
     (p) =>
       (!f.role || p.role_type === f.role) &&
       (!f.specialty || p.specialties.some((s) => fold(s) === fold(f.specialty!))) &&
+      (!f.sport || p.sports.includes(f.sport)) &&
       (!f.online || p.works_online) &&
       (!f.city || fold(p.city ?? "") === fold(f.city)),
   );
 }
+
+export const fetchOwnProfile = async (userId: string, role: ProfessionalRole) =>
+  unwrap(
+    await supabase
+      .from("professional_profiles")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("role_type", role)
+      .maybeSingle(),
+  );
 
 export const fetchDirectory = () =>
   fetchAll((from, to) =>
