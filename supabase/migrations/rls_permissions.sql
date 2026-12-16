@@ -1,0 +1,232 @@
+-- =============================================================================
+-- Test dei permessi RLS / trigger / Storage. Tutto in UNA transazione con
+-- ROLLBACK finale: non lascia dati. Da lanciare su DB locale o di staging
+-- (MAI in produzione: inserisce utenti in auth.users).
+--
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_permissions.sql
+--
+-- Ogni asserzione stampa PASS; alla prima che fallisce lo script si ferma con FAIL.
+-- =============================================================================
+\set ON_ERROR_STOP on
+\set alice '''a0000000-0000-0000-0000-000000000001'''
+\set bob   '''a0000000-0000-0000-0000-000000000002'''
+\set carl  '''c0000000-0000-0000-0000-000000000001'''
+\set eve   '''c0000000-0000-0000-0000-000000000002'''
+\set nina  '''d0000000-0000-0000-0000-000000000001'''
+\set adm   '''f0000000-0000-0000-0000-000000000001'''
+begin;
+
+-- Esegue _sql come utente `authenticated` con JWT sub = _u. 'OK:<righe>' | 'ERR:<msg>'.
+create function pg_temp.try(_u uuid, _sql text) returns text language plpgsql as $$
+declare n bigint;
+begin
+  perform set_config('request.jwt.claim.sub', coalesce(_u::text, ''), true);
+  begin
+    execute 'set local role authenticated';
+    execute _sql; get diagnostics n = row_count;
+    execute 'reset role';
+    return 'OK:' || n;
+  exception when others then
+    execute 'reset role';
+    return 'ERR:' || sqlerrm;
+  end;
+end $$;
+create function pg_temp.rows(_u uuid, _sql text) returns bigint language plpgsql as $$
+declare r text := pg_temp.try(_u, _sql);
+begin return case when r like 'OK:%' then substr(r, 4)::bigint else -1 end; end $$;   -- -1 = errore
+create function pg_temp.denied(_u uuid, _sql text) returns boolean language sql as
+  $$ select pg_temp.try(_u, _sql) like 'ERR:%' $$;
+create function pg_temp.ok(_cond boolean, _msg text) returns void language plpgsql as $$
+begin
+  if _cond is not true then raise exception 'FAIL: %', _msg; end if;
+  raise notice 'PASS: %', _msg;
+end $$;
+-- Valuta una query booleana con snapshot nuovo (una subselect nello stesso SELECT
+-- di una funzione che fa DML NON vedrebbe gli effetti di quest'ultima).
+create function pg_temp.chk(_sql text) returns boolean language plpgsql as $$
+declare b boolean; begin execute _sql into b; return coalesce(b, false); end $$;
+-- "backend": nessun JWT => auth.uid() NULL (come service_role / Edge Function)
+create function pg_temp.as_backend() returns void language sql as
+  $$ select set_config('request.jwt.claim.sub', '', true) $$;
+
+-- ---------------------------------------------------------------- seed ------
+insert into auth.users (id, email, raw_user_meta_data) values
+  (:alice, 'alice@x', '{"role":"atleta"}'),  (:bob,  'bob@x',  '{"role":"atleta"}'),
+  (:carl,  'carl@x',  '{"role":"coach"}'),   (:eve,  'eve@x',  '{"role":"coach"}'),
+  (:nina,  'nina@x',  '{"role":"nutrizionista"}'),
+  (:adm,   'adm@x',   '{"role":"admin"}');            -- 'admin' dai metadati NON vale
+insert into public.user_roles (user_id, role) values (:adm, 'admin');
+grant select, insert, update on public.profiles, public.user_roles to authenticated; -- default privileges Supabase (assenti in un PG nudo)
+
+select pg_temp.ok((select count(*) from public.user_roles where user_id = :adm and role = 'admin') = 1
+              and (select count(*) from public.user_roles where role = 'admin') = 1,
+  'signup con role=admin nei metadati NON crea un admin');
+
+insert into public.athlete_assignments (athlete_id, professional_id, assignment_type, status) values
+  (:alice, :carl, 'coaching', 'active'), (:alice, :nina, 'nutrition', 'active');
+select pg_temp.ok(pg_temp.denied(null, $q$ select 1 $q$) is false, 'helper ok');
+
+insert into public.check_ins (athlete_id, checkin_date, weight_kg, shared) values
+  (:alice, current_date, 70, true), (:alice, current_date - 1, 71, false);
+insert into public.journal_entries (athlete_id, content) values (:alice, 'privato');
+insert into public.food_diary_entries (athlete_id, description) values (:alice, 'pasta');
+insert into public.workout_plans (id, athlete_id, title) values ('11111111-1111-1111-1111-111111111111', :alice, 'Scheda');
+insert into public.workout_blocks (id, plan_id, athlete_id, title) values ('11111111-1111-1111-1111-1111111111b1', '11111111-1111-1111-1111-111111111111', :alice, 'Blocco');
+insert into public.workout_exercises (block_id, athlete_id, exercise_name) values ('11111111-1111-1111-1111-1111111111b1', :alice, 'Squat');
+insert into public.nutrition_plans (id, athlete_id, title) values ('22222222-2222-2222-2222-222222222222', :alice, 'Dieta');
+insert into public.nutrition_meals (plan_id, athlete_id, name) values ('22222222-2222-2222-2222-222222222222', :alice, 'Colazione');
+insert into public.nutrition_anamnesis (athlete_id, allergies) values (:alice, 'noci');
+insert into public.coaching_notes (athlete_id, content) values (:alice, 'nota');
+
+-- ------------------------------------------------- 1. visibilità dati --------
+select pg_temp.ok(pg_temp.rows(:alice, 'select 1 from check_ins') = 2,        'atleta vede tutti i propri check-in');
+select pg_temp.ok(pg_temp.rows(:carl,  'select 1 from check_ins') = 1,        'coach vede solo check-in condivisi');
+select pg_temp.ok(pg_temp.rows(:nina,  'select 1 from check_ins') = 1,        'nutrizionista vede solo check-in condivisi');
+select pg_temp.ok(pg_temp.rows(:eve,   'select 1 from check_ins') = 0,        'coach NON assegnato non vede nulla');
+select pg_temp.ok(pg_temp.rows(:bob,   'select 1 from check_ins') = 0,        'altro atleta non vede check-in altrui');
+select pg_temp.ok(pg_temp.rows(:adm,   'select 1 from check_ins') = 0,        'admin NON legge dati sanitari');
+select pg_temp.ok(pg_temp.rows(:carl,  'select 1 from journal_entries') = 0
+              and pg_temp.rows(:nina,  'select 1 from journal_entries') = 0
+              and pg_temp.rows(:alice, 'select 1 from journal_entries') = 1,   'diario privato: solo atleta');
+select pg_temp.ok(pg_temp.rows(:carl, 'select 1 from food_diary_entries') = 1
+              and pg_temp.rows(:eve,  'select 1 from food_diary_entries') = 0,'diario alimentare: coach assegnato sì, non assegnato no');
+select pg_temp.ok(pg_temp.rows(:carl, 'select 1 from nutrition_anamnesis') = 0
+              and pg_temp.rows(:nina, 'select 1 from nutrition_anamnesis') = 1,'anamnesi: solo nutrizionista (e atleta, vedi 10)');
+select pg_temp.ok(pg_temp.rows(:nina, 'select 1 from coaching_notes') = 0
+              and pg_temp.rows(:carl, 'select 1 from coaching_notes') = 1,     'note coach: solo coach');
+
+-- ----------------------------------------- 2. scritture coach / nutrizionista --
+select pg_temp.ok(pg_temp.rows(:carl, $q$insert into workout_plans(athlete_id,title) values ('a0000000-0000-0000-0000-000000000001','x')$q$) = 1, 'coach CREA schede');
+select pg_temp.ok(pg_temp.rows(:carl, $q$update workout_plans set title='y' where id='11111111-1111-1111-1111-111111111111'$q$) = 1, 'coach MODIFICA schede');
+select pg_temp.ok(pg_temp.denied(:carl, $q$insert into nutrition_plans(athlete_id,title) values ('a0000000-0000-0000-0000-000000000001','x')$q$), 'coach NON inserisce piani alimentari');
+select pg_temp.ok(pg_temp.rows(:carl, $q$update nutrition_plans set title='h'$q$) = 0, 'coach NON modifica piani alimentari');
+select pg_temp.ok(pg_temp.rows(:carl, $q$delete from nutrition_plans$q$) = 0,           'coach NON elimina piani alimentari');
+select pg_temp.ok(pg_temp.rows(:carl, $q$update nutrition_meals set name='h'$q$) = 0,   'coach NON modifica pasti');
+select pg_temp.ok(pg_temp.rows(:nina, $q$insert into nutrition_plans(athlete_id,title) values ('a0000000-0000-0000-0000-000000000001','n2')$q$) = 1, 'nutrizionista CREA piani');
+select pg_temp.ok(pg_temp.rows(:nina, $q$update workout_plans set title='h'$q$) = 0,    'nutrizionista NON modifica schede');
+select pg_temp.ok(pg_temp.rows(:nina, $q$delete from workout_plans$q$) = 0,             'nutrizionista NON elimina schede');
+select pg_temp.ok(pg_temp.denied(:nina, $q$insert into workout_plans(athlete_id,title) values ('a0000000-0000-0000-0000-000000000001','x')$q$), 'nutrizionista NON crea schede');
+select pg_temp.ok(pg_temp.denied(:eve,  $q$insert into workout_plans(athlete_id,title) values ('a0000000-0000-0000-0000-000000000001','x')$q$), 'coach non assegnato NON scrive');
+select pg_temp.ok(pg_temp.denied(:carl, $q$update workout_plans set athlete_id='a0000000-0000-0000-0000-000000000002'$q$), 'athlete_id immutabile');
+select pg_temp.ok(pg_temp.denied(:carl, $q$insert into workout_blocks(plan_id,athlete_id,title) values ('11111111-1111-1111-1111-111111111111','a0000000-0000-0000-0000-000000000002','B')$q$), 'blocco con atleta diverso dal piano rifiutato (FK composita)');
+select pg_temp.ok(pg_temp.denied(:alice, $q$insert into user_roles(user_id,role) values ('a0000000-0000-0000-0000-000000000001','admin')$q$), 'atleta NON si auto-assegna ruoli');
+select pg_temp.ok(pg_temp.denied(:alice, $q$insert into athlete_assignments(athlete_id,professional_id,assignment_type,status) values ('a0000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000002','coaching','active')$q$), 'atleta NON crea assegnamenti attivi');
+select pg_temp.ok(pg_temp.denied(:bob, $q$insert into check_ins(athlete_id) values ('a0000000-0000-0000-0000-000000000001')$q$), 'atleta NON scrive check-in di altri');
+
+-- ------------------------------------------------ 3. bozze nascoste (9) ------
+select pg_temp.ok(pg_temp.rows(:alice, $q$select 1 from workout_plans where id='11111111-1111-1111-1111-111111111111'$q$) = 0
+              and pg_temp.rows(:alice, 'select 1 from workout_blocks') = 0
+              and pg_temp.rows(:alice, 'select 1 from workout_exercises') = 0, 'atleta NON vede scheda in bozza (né blocchi/esercizi)');
+select pg_temp.ok(pg_temp.rows(:alice, $q$select 1 from nutrition_plans where id='22222222-2222-2222-2222-222222222222'$q$) = 0
+              and pg_temp.rows(:alice, 'select 1 from nutrition_meals') = 0, 'atleta NON vede piano alimentare in bozza (né pasti)');
+select pg_temp.ok(pg_temp.rows(:carl, 'select 1 from workout_blocks') = 1
+              and pg_temp.rows(:carl, $q$select 1 from nutrition_plans where id='22222222-2222-2222-2222-222222222222'$q$) = 1, 'coach vede le bozze');
+select pg_temp.ok(pg_temp.rows(:carl, $q$update workout_plans set status='active' where id='11111111-1111-1111-1111-111111111111'$q$) = 1
+              and pg_temp.rows(:alice, 'select 1 from workout_blocks') = 1
+              and pg_temp.rows(:alice, 'select 1 from workout_exercises') = 1, 'scheda attiva: atleta vede piano, blocchi, esercizi');
+select pg_temp.ok(pg_temp.rows(:nina, $q$update nutrition_plans set status='active' where id='22222222-2222-2222-2222-222222222222'$q$) = 1
+              and pg_temp.rows(:alice, 'select 1 from nutrition_meals') = 1, 'piano attivo: atleta vede piano e pasti');
+select pg_temp.ok(pg_temp.rows(:alice, $q$update workout_plans set title='h'$q$) = 0, 'atleta NON modifica schede');
+
+-- ------------------------------------------------ 4. anamnesi GDPR (10) ------
+select pg_temp.ok(pg_temp.rows(:alice, 'select 1 from nutrition_anamnesis') = 1, 'atleta LEGGE la propria anamnesi');
+select pg_temp.ok(pg_temp.rows(:alice, $q$update nutrition_anamnesis set allergies='x'$q$) = 0
+              and pg_temp.denied(:alice, $q$insert into nutrition_anamnesis(athlete_id) values ('a0000000-0000-0000-0000-000000000001')$q$), 'atleta NON scrive anamnesi');
+select pg_temp.ok(pg_temp.rows(:bob, 'select 1 from nutrition_anamnesis') = 0, 'altri atleti non leggono anamnesi');
+
+-- ------------------------------------ 5. check_ins: source / field_sources (11) --
+select pg_temp.ok(pg_temp.rows(:alice, $q$insert into check_ins(athlete_id,checkin_date,steps,resting_hr,hrv_ms,soreness_level,hunger_level,water_liters,active_kcal,source,field_sources)
+     values ('a0000000-0000-0000-0000-000000000001',current_date+1,9000,52,68.5,4,3,2.5,450,'garmin','{"steps":"garmin"}')$q$) = 1,
+  'atleta inserisce il log mattutino completo (tutte le nuove metriche)');
+select pg_temp.ok(pg_temp.chk($q$select source = 'manual' and field_sources = '{}' from check_ins where checkin_date = current_date + 1 and athlete_id = 'a0000000-0000-0000-0000-000000000001'$q$),
+  'atleta non può dichiararsi "garmin": source forzato a manual');
+select pg_temp.ok(pg_temp.denied(:alice, $q$update check_ins set steps=-5$q$), 'vincoli CHECK sulle metriche');
+select pg_temp.as_backend();
+update check_ins set source = 'garmin', field_sources = '{"steps":"garmin","hrv_ms":"garmin"}', steps = 12000, hrv_ms = 70
+  where athlete_id = :alice and checkin_date = current_date + 1;
+select pg_temp.ok((select source = 'garmin' and field_sources ->> 'steps' = 'garmin' from check_ins where checkin_date = current_date + 1 and athlete_id = :alice),
+  'backend (auth.uid NULL) può impostare source/field_sources');
+select pg_temp.ok(pg_temp.rows(:alice, $q$update check_ins set steps=13000 where checkin_date=current_date+1$q$) = 1, 'atleta corregge a mano i passi');
+select pg_temp.ok(pg_temp.chk($q$select not (field_sources ? 'steps') and field_sources ? 'hrv_ms' and source = 'garmin'
+         from check_ins where checkin_date = current_date + 1 and athlete_id = 'a0000000-0000-0000-0000-000000000001'$q$),
+  'correzione manuale di un campo sincronizzato: solo quel campo torna manuale');
+
+-- ------------------------------------------------------ 6. wearable (12) -----
+select pg_temp.ok(pg_temp.rows(:alice, $q$insert into wearable_connections(athlete_id,provider,status,external_user_id,last_synced_at,scopes)
+     values ('a0000000-0000-0000-0000-000000000001','garmin','connected','fake',now(),'{x}')$q$) = 1, 'atleta crea una connessione');
+select pg_temp.ok(pg_temp.chk($q$select status = 'disconnected' and external_user_id is null and last_synced_at is null and scopes = '{}'
+         from wearable_connections where athlete_id = 'a0000000-0000-0000-0000-000000000001' and provider = 'garmin'$q$),
+  'atleta non può creare una connessione "connected" né falsificare il sync');
+select pg_temp.ok(pg_temp.denied(:alice, $q$update wearable_connections set status='connected'$q$), 'atleta non porta una connessione a connected');
+select pg_temp.as_backend();
+update wearable_connections set status='connected', external_user_id='g-123', last_synced_at=now(), scopes='{activity,sleep}' where athlete_id=:alice and provider='garmin';
+insert into wearable_credentials (connection_id, credentials) select id, '{"refresh_token":"secret"}' from wearable_connections where athlete_id=:alice;
+insert into wearable_sync_logs (connection_id, athlete_id, provider, status, records_processed)
+  select id, athlete_id, provider, 'success', 3 from wearable_connections where athlete_id=:alice;
+select pg_temp.ok(pg_temp.rows(:alice, $q$update wearable_connections set external_user_id='hack', last_synced_at=null$q$) = 1, 'atleta aggiorna la propria connessione');
+select pg_temp.ok(pg_temp.chk($q$select external_user_id = 'g-123' and last_synced_at is not null from wearable_connections where athlete_id = 'a0000000-0000-0000-0000-000000000001'$q$),
+  'atleta non altera external_user_id / last_synced_at');
+select pg_temp.ok(pg_temp.rows(:carl, 'select 1 from wearable_connections') = 1
+              and pg_temp.rows(:nina, 'select 1 from wearable_connections') = 1
+              and pg_temp.rows(:eve,  'select 1 from wearable_connections') = 0, 'coach/nutrizionista attivi vedono i dispositivi; i non assegnati no');
+select pg_temp.ok(pg_temp.denied(:carl,  'select 1 from wearable_credentials')
+              and pg_temp.denied(:alice, 'select 1 from wearable_credentials'), 'token INACCESSIBILI a client (nemmeno all''atleta)');
+select pg_temp.ok(pg_temp.denied(:carl, $q$update wearable_connections set status='disconnected'$q$) or pg_temp.rows(:carl, $q$update wearable_connections set status='disconnected'$q$) = 0,
+  'coach non modifica le connessioni');
+select pg_temp.ok(pg_temp.rows(:alice, 'select 1 from wearable_sync_logs') = 1
+              and pg_temp.rows(:carl,  'select 1 from wearable_sync_logs') = 0
+              and pg_temp.denied(:alice, $q$insert into wearable_sync_logs(connection_id,athlete_id,provider,status) select id,athlete_id,provider,'success' from wearable_connections$q$),
+  'log di sync: letti dall''atleta, scritti solo dal backend');
+select pg_temp.ok(pg_temp.rows(:alice, $q$update wearable_connections set status='disconnected'$q$) = 1, 'atleta scollega il dispositivo');
+select pg_temp.ok(pg_temp.chk($q$select count(*) = 0 from wearable_credentials$q$), 'scollegare cancella i token');
+
+-- --------------------------------------------------- 7. Storage (14) --------
+do $$ begin
+  if to_regclass('storage.objects') is null then raise notice 'SKIP: storage assente'; return; end if;
+  perform pg_temp.ok((select count(*) from storage.buckets where id in ('progress-photos','workout-files','nutrition-files') and not public) = 3, 'bucket creati e privati');
+  perform pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-000000000001', $q$insert into storage.objects(bucket_id,name) values ('progress-photos','a0000000-0000-0000-0000-000000000001/front.jpg')$q$) = 1, 'atleta carica foto nella propria cartella');
+  perform pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-000000000001', $q$insert into storage.objects(bucket_id,name) values ('progress-photos','a0000000-0000-0000-0000-000000000002/x.jpg')$q$), 'atleta NON scrive nella cartella di un altro');
+  perform pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-000000000001', $q$select 1 from storage.objects where bucket_id='progress-photos'$q$) = 1
+                 and pg_temp.rows('d0000000-0000-0000-0000-000000000001', $q$select 1 from storage.objects where bucket_id='progress-photos'$q$) = 1
+                 and pg_temp.rows('c0000000-0000-0000-0000-000000000002', $q$select 1 from storage.objects where bucket_id='progress-photos'$q$) = 0, 'foto: coach e nutrizionista attivi leggono, non assegnati no');
+  perform pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-000000000001', $q$insert into storage.objects(bucket_id,name) values ('progress-photos','a0000000-0000-0000-0000-000000000001/c.jpg')$q$), 'coach NON carica foto progressi');
+  perform pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-000000000001', $q$insert into storage.objects(bucket_id,name) values ('workout-files','a0000000-0000-0000-0000-000000000001/scheda.pdf')$q$) = 1, 'coach carica workout-files');
+  perform pg_temp.ok(pg_temp.denied('d0000000-0000-0000-0000-000000000001', $q$insert into storage.objects(bucket_id,name) values ('workout-files','a0000000-0000-0000-0000-000000000001/x.pdf')$q$), 'nutrizionista NON carica workout-files');
+  perform pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-000000000001', $q$select 1 from storage.objects where bucket_id='workout-files'$q$) = 1
+                 and pg_temp.rows('d0000000-0000-0000-0000-000000000001', $q$select 1 from storage.objects where bucket_id='workout-files'$q$) = 1, 'workout-files: leggono atleta e nutrizionista');
+  perform pg_temp.ok(pg_temp.rows('d0000000-0000-0000-0000-000000000001', $q$insert into storage.objects(bucket_id,name) values ('nutrition-files','a0000000-0000-0000-0000-000000000001/dieta.pdf')$q$) = 1
+                 and pg_temp.denied('c0000000-0000-0000-0000-000000000001', $q$insert into storage.objects(bucket_id,name) values ('nutrition-files','a0000000-0000-0000-0000-000000000001/x.pdf')$q$)
+                 and pg_temp.rows('c0000000-0000-0000-0000-000000000001', $q$select 1 from storage.objects where bucket_id='nutrition-files'$q$) = 1, 'nutrition-files: scrive nutrizionista, coach in sola lettura');
+  perform pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-000000000002', $q$select 1 from storage.objects$q$) = 0, 'altro atleta non vede alcun file');
+end $$;
+
+-- ----------------------------------------------- 8. inviti pending (4) -------
+select pg_temp.ok(pg_temp.denied(:nina, $q$select invite_athlete('alice@x','coaching')$q$), 'solo un coach può invitare per coaching');
+select pg_temp.ok(pg_temp.try(:eve, $q$select invite_athlete('nessuno@x','coaching')$q$) like 'OK:%'
+              and pg_temp.try(:eve, $q$select invite_athlete('carl@x','coaching')$q$)    like 'OK:%', 'email sconosciuta / non-atleta: stessa risposta, nessun errore (no enumerazione)');
+select pg_temp.ok(pg_temp.try(:eve, $q$select invite_athlete('alice@x','coaching')$q$) like 'OK:%', 'coach invia invito');
+select pg_temp.ok(pg_temp.chk($q$select status = 'pending' from athlete_assignments where professional_id = 'c0000000-0000-0000-0000-000000000002' and athlete_id = 'a0000000-0000-0000-0000-000000000001'$q$), 'invito creato in stato pending');
+select pg_temp.ok(pg_temp.rows(:eve, 'select 1 from check_ins') = 0
+              and pg_temp.rows(:eve, $q$select 1 from profiles where id='a0000000-0000-0000-0000-000000000001'$q$) = 0
+              and pg_temp.rows(:eve, 'select 1 from workout_plans') = 0, 'pending NON sblocca dati né profilo');
+select pg_temp.ok(pg_temp.rows(:alice, $q$select 1 from profiles where id='c0000000-0000-0000-0000-000000000002'$q$) = 1, 'atleta vede chi lo ha invitato');
+select pg_temp.ok(pg_temp.denied(:eve, $q$update athlete_assignments set status='active' where professional_id='c0000000-0000-0000-0000-000000000002'$q$), 'il professionista NON si auto-attiva');
+select pg_temp.ok(pg_temp.rows(:bob, $q$update athlete_assignments set status='active' where professional_id='c0000000-0000-0000-0000-000000000002'$q$) = 0, 'altro atleta non accetta inviti altrui');
+select pg_temp.ok(pg_temp.rows(:alice, $q$update athlete_assignments set status='active' where professional_id='c0000000-0000-0000-0000-000000000002'$q$) = 1
+              and pg_temp.rows(:eve, 'select 1 from check_ins') = 2, 'atleta accetta -> active -> dati condivisi visibili (2 check-in shared)');
+select pg_temp.ok(pg_temp.rows(:eve, $q$update athlete_assignments set status='paused' where professional_id='c0000000-0000-0000-0000-000000000002'$q$) = 1
+              and pg_temp.rows(:eve, 'select 1 from check_ins') = 0, 'pausa: accesso revocato subito');
+select pg_temp.ok(pg_temp.denied(:eve, $q$update athlete_assignments set status='active' where professional_id='c0000000-0000-0000-0000-000000000002'$q$), 'il professionista non riattiva una pausa');
+-- rifiuto e re-invito
+select pg_temp.ok(pg_temp.try(:carl, $q$select invite_athlete('bob@x','coaching')$q$) like 'OK:%'
+              and pg_temp.rows(:bob, $q$update athlete_assignments set status='ended' where professional_id='c0000000-0000-0000-0000-000000000001'$q$) = 1, 'atleta rifiuta l''invito');
+select pg_temp.ok(pg_temp.chk($q$select status = 'ended' and ended_at is not null from athlete_assignments where athlete_id = 'a0000000-0000-0000-0000-000000000002'$q$), 'rifiuto -> ended con ended_at');
+select pg_temp.ok(pg_temp.try(:carl, $q$select invite_athlete('bob@x','coaching')$q$) like 'OK:%', 're-invito: nessun errore');
+select pg_temp.ok(pg_temp.chk($q$select status = 'ended' from athlete_assignments where athlete_id = 'a0000000-0000-0000-0000-000000000002'$q$), 'invito rifiutato NON viene riaperto dal professionista');
+select pg_temp.ok(pg_temp.denied(:bob, $q$update athlete_assignments set status='pending'$q$), 'ended è terminale per i client');
+select pg_temp.ok(pg_temp.rows(:adm, $q$update athlete_assignments set status='pending' where athlete_id='a0000000-0000-0000-0000-000000000002'$q$) = 1, 'admin può riaprire');
+select pg_temp.ok(pg_temp.rows(:adm, $q$select 1 from athlete_assignments$q$) >= 3 and pg_temp.rows(:adm, 'select 1 from workout_plans') = 0, 'admin gestisce assegnamenti ma non legge dati sanitari');
+
+\echo ''
+\echo '== TUTTI I TEST SUPERATI =='
+rollback;
