@@ -9,7 +9,12 @@ const ALL = "tutti";
 export function useSelectedAthlete(athletes: LinkedAthlete[]) {
   const [params, setParams] = useSearchParams();
   const selected = athletes.find((a) => a.id === params.get(PARAM)) ?? null;
-  const select = (id: string | null) => setParams(id ? { [PARAM]: id } : {});
+  const select = (id: string | null) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (id) next.set(PARAM, id);
+    else next.delete(PARAM);
+    return next;
+  });
   return [selected, select] as const;
 }
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Apple, ClipboardCheck, Download, Dumbbell, MailQuestion, Users } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Upcoming } from "@/components/agenda/Upcoming";
 import { CoachExportDialog } from "@/components/CoachExportDialog";
 import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/StatCard";
@@ -68,6 +69,7 @@ export function ProfessionalDashboard({ greetingName }: { greetingName: string }
         </Button>
         <Button asChild><Link to={`${base}/atleti`}>I tuoi atleti</Link></Button>
       </PageHeader>
+      <Upcoming />
 
       {error ? (
         <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>

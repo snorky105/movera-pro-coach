@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PrivateNotes } from "@/components/PrivateNotes";
 import { NutritionPlans } from "@/components/plans/NutritionPlans";
 import { WorkoutPlans } from "@/components/plans/WorkoutPlans";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
@@ -59,7 +60,11 @@ export default function AthleteProfile() {
         </p>
       ) : (
         <>
-          <PageHeader eyebrow="Scheda atleta" title={link.data.athlete?.full_name || link.data.invited_email || "Atleta"} />
+          <PageHeader eyebrow="Scheda atleta" title={link.data.athlete?.full_name || link.data.invited_email || "Atleta"}>
+            <Button variant="outline" asChild>
+              <Link to={`${ROLE_HOME[isCoach ? "coach" : "nutrizionista"]}/calendario?atleta=${athleteId}`}>Calendario</Link>
+            </Button>
+          </PageHeader>
           <Tabs key={`${athleteId}-${type}`} defaultValue="andamento">
             <TabsList className="mb-6 h-auto flex-wrap">
               <TabsTrigger value="andamento">Andamento</TabsTrigger>

@@ -1,20 +1,31 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { AppointmentDialog } from "@/components/agenda/AppointmentDialog";
+import { AppointmentItem } from "@/components/agenda/AppointmentItem";
+import { PlannedDialog } from "@/components/agenda/PlannedDialog";
+import { PlannedItem } from "@/components/agenda/PlannedItem";
+import { ScheduleDialog } from "@/components/agenda/ScheduleDialog";
+import { AthletePicker, useSelectedAthlete } from "@/components/AthletePicker";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { useLinkedAthletes } from "@/hooks/useLinkedAthletes";
 import { useToday } from "@/hooks/useToday";
+import {
+  CALENDAR_KEY, fetchAppointments, fetchHasCoach, fetchPlanned, isCurrent, plannedTitle, type Appointment,
+} from "@/lib/agenda";
 import { fetchEvents, monthGrid, shiftMonth, type CalendarEvent, type EventKind } from "@/lib/calendar";
-import { formatDate } from "@/lib/dates";
+import { formatDate, toDay } from "@/lib/dates";
 import { ROLE_HOME } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 const WEEKDAYS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 const KINDS: Record<EventKind, { label: string; dot: string }> = {
+  planned: { label: "Allenamenti in programma", dot: "border-2 border-primary" },
+  appointment: { label: "Appuntamenti", dot: "bg-amber-400" },
   workout: { label: "Allenamenti svolti", dot: "bg-primary" },
   "check-in": { label: "Check-in", dot: "bg-accent" },
   measure: { label: "Misure", dot: "bg-sky-400" },
@@ -24,25 +35,75 @@ const MAX_IN_CELL = 2;
 
 /** L'atleta vede i propri eventi, il professionista quelli degli atleti collegati. */
 export default function Calendario() {
+  const [params] = useSearchParams();
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get("giorno") ?? "") ? params.get("giorno") : null;
+  return <CalendarView key={day} initialDay={day} />; // un link a un altro giorno riparte da lì
+}
+
+function CalendarView({ initialDay }: { initialDay: string | null }) {
   const { user, activeRole } = useAuth();
   const today = useToday();
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const [selected, setSelected] = useState(today);
+  const [month, setMonth] = useState((initialDay ?? today).slice(0, 7));
+  const [selected, setSelected] = useState(initialDay ?? today);
+  const [dialog, setDialog] = useState<"schedule" | "planned" | "appointment" | Appointment | null>(null);
   const isAthlete = activeRole === "atleta";
   const linked = useLinkedAthletes();
   const athletes = linked.data?.athletes ?? [];
-  const ids = isAthlete ? (user ? [user.id] : []) : athletes.map((a) => a.id);
+  const [athlete, selectAthlete] = useSelectedAthlete(athletes);
+  const ids = isAthlete ? (user ? [user.id] : []) : athlete ? [athlete.id] : athletes.map((a) => a.id);
 
   const days = monthGrid(month);
+  const range = [days[0], days[days.length - 1]] as const;
   const events = useQuery({
-    queryKey: ["calendar", month, ids],
-    queryFn: () => fetchEvents(ids, days[0], days[days.length - 1]),
+    queryKey: [...CALENDAR_KEY, "events", month, ids],
+    queryFn: () => fetchEvents(ids, ...range),
     enabled: ids.length > 0,
   });
-  const error = linked.error ?? events.error;
-  const on = (day: string) => events.data?.filter((e) => e.day === day) ?? [];
+  const plannedQuery = useQuery({
+    queryKey: [...CALENDAR_KEY, "planned", month, ids],
+    queryFn: () => fetchPlanned(ids, ...range),
+    enabled: ids.length > 0,
+  });
+  const appointmentsQuery = useQuery({
+    queryKey: [...CALENDAR_KEY, "appointments", month, user?.id, isAthlete],
+    queryFn: () => fetchAppointments(isAthlete ? "athlete_id" : "professional_id", user!.id, ...range),
+    enabled: !!user,
+  });
+  const hasCoach = useQuery({
+    queryKey: [...CALENDAR_KEY, "has-coach", user?.id],
+    queryFn: fetchHasCoach,
+    enabled: !!user && isAthlete,
+  });
+  const error = linked.error ?? events.error ?? plannedQuery.error ?? appointmentsQuery.error ?? hasCoach.error;
+  // Stesse regole delle policy: i giorni sono del coach o, se non c'è, dell'atleta.
+  const managesPlan = isAthlete ? hasCoach.data === false : activeRole === "coach" && athletes.length > 0;
+
+  const planned = plannedQuery.data?.filter((p) => isCurrent(p, today)) ?? [];
+  const appointments = appointmentsQuery.data?.filter((a) => !athlete || a.athlete_id === athlete.id) ?? [];
+  const dayOf = (a: Appointment) => toDay(new Date(a.starts_at));
+  const all: CalendarEvent[] = [
+    ...appointments.map((a) => ({
+      day: dayOf(a), athleteId: a.athlete_id, kind: "appointment" as const,
+      label: `${a.cancelled_at ? "Annullato: " : `${formatDate(a.starts_at, "HH:mm")} `}${a.title}`,
+    })),
+    ...planned.map((p) => ({ day: p.day, athleteId: p.athlete_id, kind: "planned" as const, label: plannedTitle(p) })),
+    ...(events.data ?? []),
+  ];
+  const on = (day: string) => all.filter((e) => e.day === day);
+  const nameOf = (id: string) => athletes.find((a) => a.id === id)?.name ?? "Atleta";
+  const personOf = (a: Appointment) =>
+    isAthlete ? a.professional?.full_name || "il tuo professionista" : a.athlete?.full_name || nameOf(a.athlete_id);
+  const trained = (athleteId: string, day: string) =>
+    !!events.data?.some((e) => e.kind === "workout" && e.athleteId === athleteId && e.day === day);
+
+  const dayAppointments = appointments.filter((a) => dayOf(a) === selected);
+  const dayPlanned = planned.filter((p) => p.day === selected);
+  const dayEvents = events.data?.filter((e) => e.day === selected) ?? [];
+  const loading = [events, plannedQuery, appointmentsQuery].some((q) => q.isLoading);
+  const base = ROLE_HOME[activeRole === "nutrizionista" ? "nutrizionista" : "coach"];
+  const forWhom = { athleteId: isAthlete ? (user?.id ?? "") : (athlete?.id ?? ""), athletes: isAthlete ? undefined : athletes };
   const describe = (e: CalendarEvent) =>
-    isAthlete ? e.label : `${athletes.find((a) => a.id === e.athleteId)?.name ?? "Atleta"}: ${e.label}`;
+    isAthlete || athlete ? e.label : `${nameOf(e.athleteId)}: ${e.label}`;
 
   const goTo = (next: string) => {
     setMonth(next);
@@ -56,10 +117,20 @@ export default function Calendario() {
         title="Calendario"
         description={
           isAthlete
-            ? "I tuoi check-in, allenamenti e misure, con le date dei tuoi piani."
-            : "Check-in, allenamenti e misure condivisi dai tuoi atleti, con le date dei loro piani."
+            ? hasCoach.data
+              ? "I giorni in cui ti alleni li decide il tuo coach. Qui trovi anche appuntamenti, check-in e misure."
+              : "Scegli in quali giorni allenarti e con quale scheda. Qui trovi anche appuntamenti, check-in e misure."
+            : "Allenamenti in programma, appuntamenti e attività dei tuoi atleti."
         }
-      />
+      >
+        {managesPlan && (
+          <Button variant={isAthlete ? "default" : "outline"} onClick={() => setDialog("schedule")}>Programma la settimana</Button>
+        )}
+        {!isAthlete && athletes.length > 0 && <Button onClick={() => setDialog("appointment")}>Nuovo appuntamento</Button>}
+      </PageHeader>
+      {athletes.length > 0 && (
+        <div className="mb-5"><AthletePicker athletes={athletes} selected={athlete} onSelect={selectAthlete} /></div>
+      )}
       {error && <p className="text-sm text-destructive mb-4">Errore caricamento: {error.message}</p>}
       {!isAthlete && linked.data && athletes.length === 0 && (
         <p className="text-sm text-muted-foreground mb-4">Non hai ancora atleti collegati: il calendario è vuoto.</p>
@@ -121,13 +192,38 @@ export default function Calendario() {
 
         <Card className="p-5 border-border/60" role="region" aria-label="Eventi del giorno">
           <h2 className="font-display text-lg font-semibold mb-3">{formatDate(selected, "d MMMM yyyy")}</h2>
-          {events.isFetching && !events.data ? (
+          {loading ? (
             <p className="text-sm text-muted-foreground">Caricamento...</p>
-          ) : on(selected).length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nessun evento.</p>
           ) : (
+            on(selected).length === 0 && <p className="text-sm text-muted-foreground">Nessun evento.</p>
+          )}
+          {(dayAppointments.length > 0 || dayPlanned.length > 0) && (
+            <ul className="divide-y divide-border/60 mb-4">
+              {dayAppointments.map((a) => (
+                <li key={a.id} className="py-3 first:pt-0">
+                  <AppointmentItem
+                    appointment={a}
+                    person={personOf(a)}
+                    onEdit={!isAthlete && athletes.some((x) => x.id === a.athlete_id) ? () => setDialog(a) : undefined}
+                  />
+                </li>
+              ))}
+              {dayPlanned.map((p) => (
+                <li key={p.id} className="py-3 first:pt-0">
+                  <PlannedItem
+                    planned={p}
+                    athleteName={isAthlete ? undefined : nameOf(p.athlete_id)}
+                    canManage={managesPlan}
+                    to={isAthlete ? "/app/atleta/schede" : `${base}/atleti/${p.athlete_id}`}
+                    state={trained(p.athlete_id, p.day) ? "done" : p.day < today ? "missed" : p.day === today ? "today" : "future"}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {dayEvents.length > 0 && (
             <ul className="space-y-2.5">
-              {on(selected).map((e) => (
+              {dayEvents.map((e) => (
                 <li key={`${e.athleteId}-${e.label}`} className="flex items-start gap-2.5 text-sm">
                   <span className="pt-1.5"><Dot kind={e.kind} /></span>
                   {isAthlete ? (
@@ -135,7 +231,7 @@ export default function Calendario() {
                   ) : (
                     <Link
                       className="hover:underline"
-                      to={`${ROLE_HOME[activeRole === "nutrizionista" ? "nutrizionista" : "coach"]}/atleti/${e.athleteId}`}
+                      to={`${base}/atleti/${e.athleteId}`}
                     >
                       {describe(e)}
                     </Link>
@@ -144,6 +240,9 @@ export default function Calendario() {
               ))}
             </ul>
           )}
+          {managesPlan && selected >= today && (
+            <Button size="sm" variant="outline" className="mt-4" onClick={() => setDialog("planned")}>Aggiungi allenamento</Button>
+          )}
           <ul className="mt-6 pt-4 border-t border-border/60 space-y-1.5 text-xs text-muted-foreground">
             {Object.entries(KINDS).map(([kind, k]) => (
               <li key={kind} className="flex items-center gap-2"><Dot kind={kind as EventKind} /> {k.label}</li>
@@ -151,6 +250,19 @@ export default function Calendario() {
           </ul>
         </Card>
       </div>
+      {dialog === "schedule" ? (
+        <ScheduleDialog {...forWhom} onClose={() => setDialog(null)} />
+      ) : dialog === "planned" ? (
+        <PlannedDialog {...forWhom} day={selected} onClose={() => setDialog(null)} />
+      ) : dialog !== null && (
+        <AppointmentDialog
+          athletes={athletes}
+          athleteId={athlete?.id ?? ""}
+          day={selected < today ? today : selected}
+          appointment={dialog === "appointment" ? undefined : dialog}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </div>
   );
 }

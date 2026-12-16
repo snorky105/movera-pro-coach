@@ -125,3 +125,8 @@
   .bg-gradient-hero { background: var(--gradient-hero); }
   .transition-base { transition: all var(--transition-base); }
 }
+
+/* Tema scuro: icona dell'orologio leggibile */
+input[type="time"] {
+  color-scheme: dark;
+}

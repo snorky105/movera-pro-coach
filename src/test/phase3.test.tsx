@@ -29,7 +29,7 @@ vi.mock("@/integrations/supabase/client", () => {
     for (const op of ["insert", "update", "upsert", "delete"])
       q[op] = (...args: unknown[]) => (Object.assign(call, { op, args }), q);
     for (const m of ["select", "order", "limit", "range"]) q[m] = () => q;
-    for (const m of ["eq", "neq", "gte", "lte", "in"])
+    for (const m of ["eq", "neq", "gte", "lte", "lt", "in", "is"])
       q[m] = (...a: unknown[]) => (call.filters.push([m, ...a]), q);
     return q;
   };
@@ -743,7 +743,8 @@ describe("fase 6: account, ricerca, elenco atleti", () => {
     open("/app/atleta/calendario", ["atleta"], {
       athlete_assignments: [link("a", { status: "pending" }), link("b", { status: "pending", initiated_by: "athlete" }), link("c", {})],
     });
-    expect(await screen.findByRole("link", { name: "Da rispondere: 1" })).toHaveAttribute("href", "/app/atleta/team");
+    fireEvent.click(await screen.findByRole("button", { name: "Notifiche: 1 da leggere" }));
+    expect(await screen.findByRole("link", { name: "Inviti da rispondere: 1" })).toHaveAttribute("href", "/app/atleta/team");
   });
 
   it("il vecchio elenco compare solo a chi ce l'ha, e propone l'invito con l'email già scritta", async () => {
@@ -920,5 +921,111 @@ describe("fase 8: note private e diario alimentare", () => {
     expect(writes("delete")).toHaveLength(0);
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Elimina" }));
     await waitFor(() => expect(writes("delete", table)[0]?.filters).toEqual([["eq", "id", "n1"]]));
+  });
+});
+
+describe("fase 9: agenda e notifiche", () => {
+  const me = { ...workout("active"), id: "w1", athlete_id: "me", owner: "athlete", title: "Forza" };
+  const planned = (over = {}) => ({
+    id: "p1", athlete_id: "me", plan_id: "w1", block_id: "b1", day: today, notes: null,
+    plan: { title: "Forza", status: "active" }, block: { title: "Giorno A" }, ...over,
+  });
+  const visit = (over = {}) => ({
+    id: "ap", professional_id: "me", athlete_id: "ath", title: "Check mensile", starts_at: new Date(Date.now() + 36e5).toISOString(),
+    duration_min: 60, place: null, notes: null, cancelled_at: null, athlete: { full_name: "Alice" }, professional: { full_name: "Carl" }, ...over,
+  });
+  afterEach(() => { db.rpc = {}; });
+
+  it("senza coach l'atleta programma la settimana e gestisce il singolo giorno", async () => {
+    db.rpc.i_have_a_coach = false;
+    open("/app/atleta/calendario", ["atleta"], { planned_workouts: [planned()], workout_plans: [me] });
+    const day = within(await screen.findByRole("region", { name: "Eventi del giorno" }));
+    await day.findByText("Forza - Giorno A");
+    day.getByText("Da fare oggi");
+    await day.findByText("Squat");
+    fireEvent.click(await day.findByRole("button", { name: "Togli" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Togli" }));
+    await waitFor(() => expect(writes("delete", "planned_workouts")[0].filters).toEqual([["eq", "id", "p1"]]));
+
+    click("Programma la settimana");
+    await screen.findByRole("combobox", { name: "Lunedì" });
+    click("Programma");
+    await screen.findByText(/Scegli almeno un giorno/);
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Lunedì" }), { key: "Enter" });
+    fireEvent.keyDown(await screen.findByRole("option", { name: "Giorno A" }), { key: "Enter" });
+    click("Programma");
+    await waitFor(() => expect(writes("rpc", "schedule_workouts")).toHaveLength(1));
+    const args = writes("rpc", "schedule_workouts")[0].args[0] as { _items: { day: string; block_id: string }[] };
+    expect(args).toMatchObject({ _athlete_id: "me", _plan_id: "w1", _from: today });
+    expect(args._items).toHaveLength(4);
+    expect(args._items.every((i) => i.block_id === "b1" && new Date(`${i.day}T00:00:00Z`).getUTCDay() === 1)).toBe(true);
+  });
+
+  it("con un coach l'atleta vede scheda e giorni ma non li modifica", async () => {
+    db.rpc.i_have_a_coach = true;
+    open("/app/atleta/calendario", ["atleta"], { planned_workouts: [planned()], workout_plans: [me] });
+    await screen.findByText(/li decide il tuo coach/);
+    const day = within(screen.getByRole("region", { name: "Eventi del giorno" }));
+    await day.findByText("Squat");
+    expect(day.getByRole("link", { name: "Registra allenamento" })).toHaveAttribute("href", "/app/atleta/schede");
+    expect(screen.queryByRole("button", { name: /Programma|Togli|Modifica|Aggiungi|Nuovo appuntamento/ })).toBeNull();
+  });
+
+  it("i giorni di oggi di una scheda archiviata non compaiono", async () => {
+    db.rpc.i_have_a_coach = true;
+    open("/app/atleta/calendario", ["atleta"], { planned_workouts: [planned({ plan: { title: "Vecchia", status: "archived" } })] });
+    await screen.findByText("Nessun evento.");
+  });
+
+  it("il nutrizionista legge i giorni e crea appuntamenti", async () => {
+    open("/app/nutrizione/calendario?atleta=ath", ["nutrizionista"], {
+      athlete_assignments: [linked("nutrition")], planned_workouts: [planned({ athlete_id: "ath" })],
+    });
+    await screen.findByText("Alice: Forza - Giorno A", { selector: "p" });
+    expect(screen.queryByRole("button", { name: /Programma|Togli|Aggiungi/ })).toBeNull();
+    click("Nuovo appuntamento");
+    click("Salva appuntamento");
+    await screen.findByText("Scrivi un titolo.");
+    type("Titolo", " Visita ");
+    type("Giorno", "2099-03-10");
+    type("Ora", "10:30");
+    click("Salva appuntamento");
+    await waitFor(() => expect(writes("insert", "appointments")).toHaveLength(1));
+    expect(writes("insert", "appointments")[0].args[0]).toEqual({
+      athlete_id: "ath", title: "Visita", starts_at: new Date("2099-03-10T10:30:00").toISOString(),
+      duration_min: 60, place: null, notes: null,
+    });
+  });
+
+  it("l'atleta annulla un appuntamento ma non lo modifica", async () => {
+    const a = visit({ athlete_id: "me", professional_id: "pro" });
+    open(`/app/atleta/calendario?giorno=${toDay(new Date(a.starts_at))}`, ["atleta"], { appointments: [a] });
+    const day = within(await screen.findByRole("region", { name: "Eventi del giorno" }));
+    await day.findByText(/con Carl/);
+    expect(day.queryByRole("button", { name: "Modifica" })).toBeNull();
+    fireEvent.click(day.getByRole("button", { name: "Annulla appuntamento" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Annulla appuntamento" }));
+    await waitFor(() => expect(writes("rpc", "cancel_appointment")[0].args[0]).toEqual({ _id: "ap" }));
+  });
+
+  it("notifiche: link giusti, segnate come lette alla chiusura", async () => {
+    const note = (id: string, kind: string, over = {}) => ({
+      id, user_id: "me", kind, detail: null, event_at: null, created_at: "2026-12-16T08:00:00Z", read_at: null, actor: { full_name: "Carl" }, ...over,
+    });
+    open("/app/atleta/team", ["atleta"], {
+      notifications: [
+        note("1", "appointment.created", { detail: "Check", event_at: "2027-01-20T10:00:00Z" }),
+        note("2", "workout.activated", { detail: "Forza", read_at: "2026-12-16T09:00:00Z" }),
+      ],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Notifiche: 1 da leggere" }));
+    expect(await screen.findByRole("link", { name: /Nuova scheda di allenamento/ })).toHaveAttribute("href", "/app/atleta/schede");
+    expect(writes("update", "notifications")).toHaveLength(0);
+    const link = screen.getByRole("link", { name: /Nuovo appuntamento \(nuova\)/ });
+    expect(link).toHaveAttribute("href", "/app/atleta/calendario?giorno=2027-01-20");
+    fireEvent.click(link);
+    await waitFor(() => expect(writes("update", "notifications")).toHaveLength(1));
+    expect(writes("update", "notifications")[0].filters).toContainEqual(["lte", "created_at", "2026-12-16T08:00:00Z"]);
+    await screen.findByText("20 gennaio 2027");
   });
 });
