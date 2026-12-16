@@ -3,7 +3,7 @@ import { addDays } from "@/lib/dates";
 import { fetchAll } from "@/lib/query";
 import { fetchRosterCheckIns, fetchRosterPlans } from "@/lib/roster";
 
-export type EventKind = "workout" | "check-in" | "measure" | "plan";
+export type EventKind = "planned" | "appointment" | "workout" | "check-in" | "measure" | "plan";
 export type CalendarEvent = { day: string; athleteId: string; kind: EventKind; label: string };
 
 /** Le settimane (lunedì-domenica) che coprono il mese 'yyyy-MM', come elenco di giorni. */
@@ -21,10 +21,7 @@ export function shiftMonth(month: string, delta: number): string {
   return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7);
 }
 
-/**
- * Eventi con una data reale a schema. Non esiste una tabella di appuntamenti, quindi
- * il calendario non mostra né crea sessioni programmate.
- */
+/** Ciò che è già avvenuto, più le date dei piani. Programma e appuntamenti sono in lib/agenda. */
 export async function fetchEvents(ids: string[], from: string, to: string): Promise<CalendarEvent[]> {
   const [checkIns, sets, measures, workouts, diets] = await Promise.all([
     fetchRosterCheckIns(ids, from, to),

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Apple, Dumbbell, Search, Users } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Upcoming } from "@/components/agenda/Upcoming";
 import { MorningCheckIn } from "@/components/MorningCheckIn";
 import { PageHeader } from "@/components/PageHeader";
 import { ProgressPhotos } from "@/components/ProgressPhotos";
@@ -54,6 +55,7 @@ export function AthleteDashboard({ greetingName }: { greetingName: string }) {
         </Card>
       )}
 
+      <Upcoming />
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
         <MorningCheckIn athleteId={user.id} />
         <WeightTrend athleteId={user.id} />

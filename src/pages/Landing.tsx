@@ -36,7 +36,7 @@ const modules = [
   {
     icon: CalendarDays,
     title: "Calendario",
-    desc: "Allenamenti svolti, check-in, misure e scadenze dei piani dei tuoi atleti, mese per mese.",
+    desc: "Giorni di allenamento, appuntamenti, check-in e misure dei tuoi atleti, mese per mese.",
   },
 ];
 
@@ -51,8 +51,8 @@ const plans = [
     name: "Starter",
     price: "29",
     desc: "Per coach in crescita",
-    features: ["Fino a 15 atleti", "Schede e progressi", "Inviti via email", "Profilo in vetrina"],
-    soon: ["Agenda appuntamenti"],
+    features: ["Fino a 15 atleti", "Schede e progressi", "Inviti via email", "Profilo in vetrina", "Agenda appuntamenti"],
+    soon: [],
     cta: "Inizia gratis",
     highlight: false,
   },

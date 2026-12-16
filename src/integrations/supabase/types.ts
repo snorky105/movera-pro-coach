@@ -117,6 +117,74 @@ export type Database = {
           },
         ]
       }
+      appointments: {
+        Row: {
+          athlete_id: string
+          cancelled_at: string | null
+          cancelled_by: string | null
+          created_at: string
+          duration_min: number
+          id: string
+          notes: string | null
+          place: string | null
+          professional_id: string
+          starts_at: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          duration_min?: number
+          id?: string
+          notes?: string | null
+          place?: string | null
+          professional_id?: string
+          starts_at: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          duration_min?: number
+          id?: string
+          notes?: string | null
+          place?: string | null
+          professional_id?: string
+          starts_at?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointments_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assignment_invitations: {
         Row: {
           assignment_type: Database["public"]["Enums"]["assignment_type"]
@@ -714,6 +782,58 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          detail: string | null
+          entity_id: string | null
+          event_at: string | null
+          id: string
+          kind: string
+          read_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          detail?: string | null
+          entity_id?: string | null
+          event_at?: string | null
+          id?: string
+          kind: string
+          read_at?: string | null
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          detail?: string | null
+          entity_id?: string | null
+          event_at?: string | null
+          id?: string
+          kind?: string
+          read_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       nutrition_anamnesis: {
         Row: {
           allergies: string | null
@@ -933,6 +1053,65 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      planned_workouts: {
+        Row: {
+          athlete_id: string
+          block_id: string | null
+          created_at: string
+          created_by: string | null
+          day: string
+          id: string
+          notes: string | null
+          plan_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          block_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          day: string
+          id?: string
+          notes?: string | null
+          plan_id: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          block_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          day?: string
+          id?: string
+          notes?: string | null
+          plan_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planned_workouts_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planned_workouts_block_fk"
+            columns: ["block_id", "plan_id"]
+            isOneToOne: false
+            referencedRelation: "workout_blocks"
+            referencedColumns: ["id", "plan_id"]
+          },
+          {
+            foreignKeyName: "planned_workouts_plan_fk"
+            columns: ["plan_id", "athlete_id"]
+            isOneToOne: false
+            referencedRelation: "workout_plans"
+            referencedColumns: ["id", "athlete_id"]
           },
         ]
       }
@@ -1523,6 +1702,12 @@ export type Database = {
         }
         Returns: undefined
       }
+      cancel_appointment: {
+        Args: {
+          _id: string
+        }
+        Returns: undefined
+      }
       claim_emails: {
         Args: {
           _limit?: number
@@ -1577,6 +1762,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      i_have_a_coach: {
+        Args: never
+        Returns: boolean
+      }
       invite_athlete: {
         Args: {
           _email: string
@@ -1620,6 +1809,16 @@ export type Database = {
         Args: never
         Returns: string[]
       }
+      notify_user: {
+        Args: {
+          _detail?: string
+          _entity: string
+          _event_at?: string
+          _kind: string
+          _user: string
+        }
+        Returns: undefined
+      }
       queue_email: {
         Args: {
           _actor: string
@@ -1662,6 +1861,16 @@ export type Database = {
           _plan: Json
         }
         Returns: string
+      }
+      schedule_workouts: {
+        Args: {
+          _athlete_id: string
+          _from: string
+          _items: Json
+          _plan_id: string
+          _to: string
+        }
+        Returns: undefined
       }
     }
     Enums: {

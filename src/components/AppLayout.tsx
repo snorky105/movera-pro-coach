@@ -2,7 +2,7 @@ import { Outlet } from "react-router-dom";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { GlobalSearch } from "@/components/GlobalSearch";
-import { PendingBell } from "@/components/PendingBell";
+import { NotificationBell } from "@/components/NotificationBell";
 import RoleSwitcher from "@/components/RoleSwitcher";
 
 export default function AppLayout() {
@@ -20,7 +20,7 @@ export default function AppLayout() {
 
             <div className="flex items-center gap-2">
               <RoleSwitcher />
-              <PendingBell />
+              <NotificationBell />
             </div>
           </header>
 

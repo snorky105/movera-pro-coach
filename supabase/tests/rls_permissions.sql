@@ -742,6 +742,73 @@ select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000000ff', 'select 1
 select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000000ee', 'select delete_my_account()') like 'OK:%'
               and pg_temp.chk($q$select not exists (select 1 from coaching_notes where content like 'di Leo%')$q$), 'le note si cancellano con l''autore');
 
+-- ------------- 21. giorni di allenamento, appuntamenti, notifiche (fase 9) ----
+select pg_temp.as_backend();
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a0000000-0000-0000-0000-0000000009a1', 'at-f9@x', '{"role":"atleta","full_name":"Ada"}'), ('c0000000-0000-0000-0000-0000000009a1', 'co-f9@x', '{"role":"coach","full_name":"Coach9"}'),
+  ('c0000000-0000-0000-0000-0000000009a2', 'cx-f9@x', '{"role":"coach","full_name":"Altro9"}'), ('d0000000-0000-0000-0000-0000000009a1', 'nu-f9@x', '{"role":"nutrizionista","full_name":"Nutri9"}');
+insert into workout_plans(id,athlete_id,title,status,owner) values
+  ('91111111-1111-1111-1111-111111111111','a0000000-0000-0000-0000-0000000009a1','Mia','active','athlete'), ('91111111-1111-1111-1111-111111111112','a0000000-0000-0000-0000-0000000009a1','Bozza','draft','athlete');
+insert into workout_blocks(id,plan_id,athlete_id,position,title) values
+  ('92222222-2222-2222-2222-222222222221','91111111-1111-1111-1111-111111111111','a0000000-0000-0000-0000-0000000009a1',0,'A'),
+  ('92222222-2222-2222-2222-222222222222','91111111-1111-1111-1111-111111111112','a0000000-0000-0000-0000-0000000009a1',0,'B');
+
+select pg_temp.ok(pg_temp.try('a0000000-0000-0000-0000-0000000009a1', $q$select schedule_workouts('a0000000-0000-0000-0000-0000000009a1','91111111-1111-1111-1111-111111111111','2027-01-04','2027-01-10','[{"day":"2027-01-04","block_id":"92222222-2222-2222-2222-222222222221"},{"day":"2027-01-06","block_id":null}]')$q$) like 'OK:%'
+              and pg_temp.try('a0000000-0000-0000-0000-0000000009a1', $q$select schedule_workouts('a0000000-0000-0000-0000-0000000009a1','91111111-1111-1111-1111-111111111111','2027-01-04','2027-01-10','[{"day":"2027-01-05"}]')$q$) like 'OK:%'
+              and pg_temp.chk($q$select array_agg(day) = '{2027-01-05}' from planned_workouts where athlete_id='a0000000-0000-0000-0000-0000000009a1'$q$), 'senza coach l''atleta programma da solo, riprogrammare sostituisce il periodo');
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000009a1', $q$insert into planned_workouts(athlete_id,plan_id,day) values ('a0000000-0000-0000-0000-0000000009a1','91111111-1111-1111-1111-111111111112','2027-01-07')$q$)
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000009a1', $q$insert into planned_workouts(athlete_id,plan_id,block_id,day) values ('a0000000-0000-0000-0000-0000000009a1','91111111-1111-1111-1111-111111111111','92222222-2222-2222-2222-222222222222','2027-01-07')$q$)
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000009a1', $q$insert into planned_workouts(athlete_id,plan_id,day) values ('a0000000-0000-0000-0000-0000000009a1','91111111-1111-1111-1111-111111111111','2027-01-05')$q$)
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000009a1', $q$select schedule_workouts('a0000000-0000-0000-0000-0000000009a1','91111111-1111-1111-1111-111111111111','2027-01-04','2027-01-10','[{"day":"2027-02-05"}]')$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000009a2', $q$insert into planned_workouts(athlete_id,plan_id,day) values ('a0000000-0000-0000-0000-0000000009a1','91111111-1111-1111-1111-111111111111','2027-01-08')$q$), 'rifiutati: bozze, blocchi di altre schede, doppioni, fuori periodo, estranei');
+select pg_temp.as_backend();
+select pg_temp.ok((select count(*) = 0 from notifications where user_id = 'a0000000-0000-0000-0000-0000000009a1'), 'nessuna notifica per ciò che si fa da soli');
+insert into athlete_assignments(athlete_id,professional_id,assignment_type,status) values ('a0000000-0000-0000-0000-0000000009a1','c0000000-0000-0000-0000-0000000009a1','coaching','active'), ('a0000000-0000-0000-0000-0000000009a1','d0000000-0000-0000-0000-0000000009a1','nutrition','active');
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000009a1', $q$insert into planned_workouts(athlete_id,plan_id,day) values ('a0000000-0000-0000-0000-0000000009a1','91111111-1111-1111-1111-111111111111','2027-01-08')$q$)
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', $q$update planned_workouts set day='2027-01-09'$q$) = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', 'delete from planned_workouts') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', 'select 1 from planned_workouts') = 1, 'con un coach l''atleta vede i giorni ma non li cambia');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000009a1', $q$select schedule_workouts('a0000000-0000-0000-0000-0000000009a1','91111111-1111-1111-1111-111111111111','2027-01-04','2027-01-31','[{"day":"2027-01-11"},{"day":"2027-01-13"},{"day":"2027-01-15"}]')$q$) like 'OK:%'
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000009a1', $q$update planned_workouts set day='2027-01-16' where day='2027-01-15'$q$) = 1
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000009a1', 'select 1 from planned_workouts') = 3
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000009a1', 'delete from planned_workouts') = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000009a2', 'select 1 from planned_workouts') = 0, 'i giorni li gestisce il coach, il nutrizionista li legge');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', $q$select 1 from notifications where kind='schedule.updated'$q$) = 1, 'tante modifiche al calendario, una sola notifica');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000009a1', $q$select save_workout_plan('a0000000-0000-0000-0000-0000000009a1','{"title":"Nuova9"}')$q$) like 'OK:%'
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', $q$select 1 from notifications where kind='workout.activated'$q$) = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000009a1', $q$update workout_plans set status='active' where title='Nuova9'$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', $q$select 1 from notifications where kind='workout.activated' and detail='Nuova9' and actor_id='c0000000-0000-0000-0000-0000000009a1'$q$) = 1, 'scheda notificata solo quando diventa attiva');
+
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000009a1', $q$insert into appointments(athlete_id,title,starts_at) values ('a0000000-0000-0000-0000-0000000009a1','Test iniziale','2027-01-20 10:00+01')$q$) = 1
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000009a1', $q$insert into appointments(athlete_id,title,starts_at) values ('a0000000-0000-0000-0000-0000000009a1','Visita','2027-01-21 10:00+01')$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', 'select 1 from appointments') = 2
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000009a1', 'select 1 from appointments') = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000009a2', 'select 1 from appointments') = 0, 'appuntamenti visibili solo ai due interessati');
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000009a1', $q$insert into appointments(athlete_id,title,starts_at) values ('c0000000-0000-0000-0000-0000000009a1','x',now())$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000009a2', $q$insert into appointments(athlete_id,title,starts_at) values ('a0000000-0000-0000-0000-0000000009a1','x',now())$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000009a1', $q$insert into appointments(athlete_id,professional_id,title,starts_at) values ('a0000000-0000-0000-0000-0000000009a1','d0000000-0000-0000-0000-0000000009a1','x',now())$q$)
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', $q$update appointments set title='x'$q$) = 0
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000009a1', $q$update appointments set cancelled_at=now()$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000009a2', $q$select cancel_appointment((select id from appointments limit 1))$q$), 'appuntamenti: creano solo i professionisti dell''atleta');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000009a1', $q$update appointments set starts_at='2027-01-22 10:00+01'$q$) = 1
+              and pg_temp.try('a0000000-0000-0000-0000-0000000009a1', $q$select cancel_appointment((select id from appointments where title='Test iniziale'))$q$) like 'OK:%'
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000009a1', $q$update appointments set title='x'$q$) = 0
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000009a1', $q$select cancel_appointment((select id from appointments where title='Test iniziale'))$q$)
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000009a1', $q$select 1 from notifications where kind='appointment.cancelled' and actor_id='a0000000-0000-0000-0000-0000000009a1' and event_at='2027-01-22 10:00+01'$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', $q$select 1 from notifications where kind like 'appointment.%'$q$) = 3, 'spostamenti e annullamenti avvisano l''altra persona');
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000009a1', $q$insert into notifications(user_id,kind) values ('c0000000-0000-0000-0000-0000000009a1','schedule.updated')$q$)
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000009a1', $q$update notifications set detail='x'$q$)
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000009a1', $q$select notify_user('c0000000-0000-0000-0000-0000000009a1','schedule.updated',null)$q$)
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', $q$update notifications set read_at=now() where read_at is null$q$) = 5
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000009a1', 'select 1 from notifications') = 1, 'notifiche: si leggono le proprie e si segnano solo come lette');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', $q$select 1 where jsonb_array_length(export_my_data()->'planned_workouts') = 3 and jsonb_array_length(export_my_data()->'appointments') = 2$q$) = 1, 'agenda nella copia dei dati');
+select pg_temp.as_backend();
+update athlete_assignments set status='ended' where professional_id='c0000000-0000-0000-0000-0000000009a1';
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', $q$delete from planned_workouts where day='2027-01-11'$q$) = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000009a1', 'select 1 from planned_workouts') = 0, 'finita la collaborazione i giorni tornano all''atleta');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000009a1', 'select delete_my_account()') like 'OK:%' and pg_temp.try('a0000000-0000-0000-0000-0000000009a1', 'select delete_my_account()') like 'OK:%'
+              and pg_temp.chk($q$select not exists (select 1 from planned_workouts) and not exists (select 1 from appointments) and not exists (select 1 from notifications where user_id='a0000000-0000-0000-0000-0000000009a1')$q$), 'agenda e notifiche si cancellano con l''account');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;
