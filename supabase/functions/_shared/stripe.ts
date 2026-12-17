@@ -228,6 +228,8 @@ export function billing(config: Config, http: Http = fetch) {
       const trialEnd = Date.parse(acc.trial_ends_at);
       const session = await stripe("POST", "checkout/sessions", {
         mode: "subscription",
+        // Attivo di base sui conti nuovi, ma non ammette la raccolta di partita IVA: qui vende Movera, non Stripe.
+        managed_payments: { enabled: false },
         customer: customerId,
         locale: "it",
         line_items: [{ price: await price(chosen), quantity: 1, tax_rates: [await vat()] }],

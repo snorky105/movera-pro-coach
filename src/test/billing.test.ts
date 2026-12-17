@@ -52,7 +52,7 @@ describe("pagamento", () => {
     expect(Object.fromEntries(post("tax_rates")!)).toMatchObject({ percentage: "22", inclusive: "false" });
     const session = Object.fromEntries(post("checkout/sessions")!);
     expect(session).toMatchObject({
-      mode: "subscription", customer: "cus_1", "line_items[0][price]": "new_prices", "line_items[0][tax_rates][0]": "new_tax_rates",
+      mode: "subscription", "managed_payments[enabled]": "false", customer: "cus_1", "line_items[0][price]": "new_prices", "line_items[0][tax_rates][0]": "new_tax_rates",
       "subscription_data[metadata][user_id]": "u1", success_url: "https://staging.it/app/abbonamento?esito=ok",
     });
     expect(session).not.toHaveProperty("subscription_data[trial_end]");
