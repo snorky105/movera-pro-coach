@@ -22,8 +22,8 @@ inviti, richieste degli atleti e risposte.
 - I trigger del database accodano l'email insieme all'evento. L'app chiama la funzione subito dopo.
 - La stessa email non riparte entro 24 ore. Ogni utente può avviare 30 inviti o richieste al giorno.
 - Se l'invio fallisce per un problema temporaneo, l'email resta in coda e riparte alla prossima
-  chiamata utile: fino a 5 tentativi in 23 ore. Per non dipendere dall'attività degli utenti,
-  programma una chiamata ogni 10 minuti da Integrations > Cron.
+  chiamata utile: fino a 5 tentativi in 23 ore. Un job ogni 10 minuti (`20261217110000`) la
+  garantisce anche senza attività degli utenti: richiede `project_url` e `anon_key` nel Vault.
 - Le righe vengono eliminate dopo 30 giorni.
 
 Per vedere cosa non è partito (SQL Editor):

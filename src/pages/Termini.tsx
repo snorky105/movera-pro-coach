@@ -97,7 +97,7 @@ export default function Termini() {
         <h2 className="font-display text-2xl font-bold">11. Contatti</h2>
         <p className="text-muted-foreground leading-relaxed">
           Per qualsiasi domanda scrivi a
-          <a href="mailto:legal@movera.app" className="text-primary hover:underline"> legal@movera.app</a>.
+          <a href="mailto:legal@fitnessbymovera.com" className="text-primary hover:underline"> legal@fitnessbymovera.com</a>.
         </p>
       </section>
     </article>

@@ -1,4 +1,4 @@
-project_id = "gsikodwdmzenbpolzpnz"
+project_id = "movera-pro-coach"
 
 [functions.send-emails]
 verify_jwt = true

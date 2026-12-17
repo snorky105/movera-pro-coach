@@ -13,7 +13,7 @@ export default function Privacy() {
         <p className="text-muted-foreground leading-relaxed">
           Il titolare del trattamento dei dati è <strong className="text-foreground">Movera S.r.l.</strong>,
           con sede legale in Italia. Per qualsiasi richiesta puoi contattarci all'indirizzo
-          <a href="mailto:privacy@movera.app" className="text-primary hover:underline"> privacy@movera.app</a>.
+          <a href="mailto:privacy@fitnessbymovera.com" className="text-primary hover:underline"> privacy@fitnessbymovera.com</a>.
         </p>
       </section>
 
@@ -75,7 +75,7 @@ export default function Privacy() {
         <h2 className="font-display text-2xl font-bold">8. Contatti</h2>
         <p className="text-muted-foreground leading-relaxed">
           Per qualsiasi domanda relativa alla privacy, scrivi a
-          <a href="mailto:privacy@movera.app" className="text-primary hover:underline"> privacy@movera.app</a>.
+          <a href="mailto:privacy@fitnessbymovera.com" className="text-primary hover:underline"> privacy@fitnessbymovera.com</a>.
         </p>
       </section>
     </article>

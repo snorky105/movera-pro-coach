@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
-import { Dumbbell, Moon, Footprints, TrendingUp, Save, Scale, Eye } from "lucide-react";
+import { Dumbbell, Moon, Footprints, TrendingUp, Save, Scale, Eye, type LucideIcon } from "lucide-react";
 import {
   ResponsiveContainer,
   BarChart,
@@ -114,7 +114,7 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("athlete_daily_logs")
         .select("log_date, trained, volume_kg, session_result, sleep_hours, steps, weight_kg")
         .eq("athlete_id", athlete.id)
@@ -127,7 +127,7 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
       }
       const map: Record<string, DayLog> = {};
       chartDates.forEach((d) => (map[d] = emptyLog(d)));
-      (data ?? []).forEach((row: any) => {
+      (data ?? []).forEach((row) => {
         map[row.log_date] = { ...emptyLog(row.log_date), ...row };
       });
       setLogs(map);
@@ -194,7 +194,7 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
       steps: logs[d]?.steps ?? null,
       weight_kg: logs[d]?.weight_kg ?? null,
     }));
-    const { error } = await (supabase as any)
+    const { error } = await supabase
       .from("athlete_daily_logs")
       .upsert(rows, { onConflict: "athlete_id,log_date" });
     setSaving(false);
@@ -213,7 +213,7 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
 
   const weekLabel = `${dates[0]} → ${dates[6]}`;
   const showBrush = chartData.length > 14;
-  const handleMove = (state: any) => {
+  const handleMove = (state: { activePayload?: { payload?: { date?: string } }[] } | null) => {
     const d = state?.activePayload?.[0]?.payload?.date;
     if (d && d !== activeDate) setActiveDate(d);
   };
@@ -434,7 +434,7 @@ export function AthleteDetailDialog({ athlete, open, onOpenChange }: Props) {
   );
 }
 
-function StatMini({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
+function StatMini({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
     <Card className="p-3 border-border/60">
       <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
@@ -458,7 +458,14 @@ function ChartCard({ title, children }: { title: string; children: React.ReactEl
   );
 }
 
-function DayTooltip({ active, payload, name, unit = "" }: any) {
+type DayTooltipProps = {
+  active?: boolean;
+  payload?: { value?: number | string; payload: { fullLabel: string; volume: number } }[];
+  name: string;
+  unit?: string;
+};
+
+function DayTooltip({ active, payload, name, unit = "" }: DayTooltipProps) {
   if (!active || !payload?.length) return null;
   const p = payload[0];
   const row = p.payload;

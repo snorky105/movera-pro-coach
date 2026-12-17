@@ -1056,6 +1056,21 @@ export type Database = {
           },
         ]
       }
+      pending_role_choices: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       planned_workouts: {
         Row: {
           athlete_id: string
@@ -1720,6 +1735,10 @@ export type Database = {
           recipient: string
           to_professional: boolean
         }[]
+      }
+      choose_initial_role: {
+        Args: { _role: Database["public"]["Enums"]["app_role"] }
+        Returns: undefined
       }
       delete_my_account: {
         Args: never

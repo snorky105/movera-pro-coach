@@ -17,14 +17,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
-
-const ROLES = [
-  { value: "coach", label: "Coach / Personal Trainer" },
-  { value: "atleta", label: "Atleta" },
-  { value: "nutrizionista", label: "Nutrizionista" },
-] as const;
-type RoleValue = (typeof ROLES)[number]["value"];
+import { SIGNUP_ROLES, type SignupRole } from "@/lib/roles";
 
 const emailSchema = z
   .string()
@@ -70,7 +63,7 @@ export default function AuthPage() {
   const [signupName, setSignupName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
-  const [signupRole, setSignupRole] = useState<RoleValue>("coach");
+  const [signupRole, setSignupRole] = useState<SignupRole>("coach");
 
   useEffect(() => {
     if (!authLoading && user) navigate(from, { replace: true });
@@ -133,7 +126,7 @@ export default function AuthPage() {
       return;
     }
     setSubmitting(true);
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: parsed.data.email,
       password: parsed.data.password,
       options: {
@@ -152,28 +145,29 @@ export default function AuthPage() {
       });
       return;
     }
-    toast({
-      title: "Account creato",
-      description: "Stai per essere reindirizzato alla dashboard.",
-    });
+    // Senza sessione Supabase aspetta la conferma dell'indirizzo.
+    toast(
+      data.session
+        ? { title: "Account creato", description: "Stai per essere reindirizzato alla dashboard." }
+        : { title: "Controlla la tua email", description: "Apri il link che ti abbiamo inviato per attivare l'account." },
+    );
   };
 
   const handleGoogle = async () => {
     setGoogleLoading(true);
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin + "/app",
+    // Se va a buon fine il browser lascia la pagina per quella di Google.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/app` },
     });
-    if (result.error) {
+    if (error) {
       setGoogleLoading(false);
       toast({
         variant: "destructive",
         title: "Login Google fallito",
-        description: result.error.message ?? "Riprova.",
+        description: error.message,
       });
-      return;
     }
-    if (result.redirected) return;
-    setGoogleLoading(false);
   };
 
   const handleForgot = async (e: React.FormEvent) => {
@@ -420,14 +414,14 @@ export default function AuthPage() {
                     <Label htmlFor="signup-role">Sono un</Label>
                     <Select
                       value={signupRole}
-                      onValueChange={(v) => setSignupRole(v as RoleValue)}
+                      onValueChange={(v) => setSignupRole(v as SignupRole)}
                     >
                       <SelectTrigger id="signup-role" className="h-11 pl-9 relative">
                         <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <SelectValue placeholder="Seleziona il tuo ruolo" />
                       </SelectTrigger>
                       <SelectContent>
-                        {ROLES.map((r) => (
+                        {SIGNUP_ROLES.map((r) => (
                           <SelectItem key={r.value} value={r.value}>
                             {r.label}
                           </SelectItem>

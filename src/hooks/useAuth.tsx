@@ -25,6 +25,8 @@ type AuthContextValue = {
   /** Alias di activeRole. */
   role: AreaRole | null;
   roleLoading: boolean;
+  /** Registrato senza ruolo (es. con Google): deve sceglierlo prima di usare l'app. */
+  needsRoleChoice: boolean;
   isAdmin: boolean;
   fullName: string | null;
   avatarUrl: string | null;
@@ -36,6 +38,7 @@ type AuthContextValue = {
 type Account = {
   userId: string;
   roles: AppRole[];
+  needsRoleChoice: boolean;
   preferredRole: string | null;
   fullName: string | null;
   avatarUrl: string | null;
@@ -83,6 +86,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         supabase.from("user_roles").select("role").eq("user_id", user.id),
         supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).maybeSingle(),
       ]);
+      const pending =
+        !rolesRes.error && !rolesRes.data?.length
+          ? await supabase.from("pending_role_choices").select("user_id").eq("user_id", user.id)
+          : null;
       if (cancelled) return;
       setLoadedAccount((prev) => {
         const known = prev?.userId === user.id ? prev : null;
@@ -91,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return {
           userId: user.id,
           roles: (rolesRes.data ?? []).map((r) => r.role),
+          needsRoleChoice: !!pending?.data?.length,
           preferredRole: known ? known.preferredRole : readStoredRole(user.id),
           fullName: profileRes.data?.full_name ?? null,
           avatarUrl: profileRes.data?.avatar_url ?? null,
@@ -134,6 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setActiveRole,
         role: activeRole,
         roleLoading: !!user && !account,
+        needsRoleChoice: account?.needsRoleChoice ?? false,
         isAdmin: roles.includes("admin"),
         fullName: account?.fullName ?? null,
         avatarUrl: account?.avatarUrl ?? null,

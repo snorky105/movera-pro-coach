@@ -27,3 +27,7 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Supabase CLI e Wrangler
+supabase/.temp
+.wrangler

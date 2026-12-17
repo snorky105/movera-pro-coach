@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "movera-staging",
+  "compatibility_date": "2026-12-01",
+  // Con un dominio proprio workers.dev si spegne da solo: qui resta attivo di proposito.
+  "workers_dev": true,
+  "routes": [{ "pattern": "staging.fitnessbymovera.com", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

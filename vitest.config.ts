@@ -8,6 +8,11 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    // Valori finti: i test non devono dipendere dal .env né raggiungere un progetto vero.
+    env: {
+      VITE_SUPABASE_URL: "http://supabase.test",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "test",
+    },
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
   },
   resolve: {
