@@ -53,7 +53,7 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
     }
     fetchCustomExercises()
       .then(setCustom)
-      .catch((e) => toast({ title: "Errore caricamento libreria", description: e.message, variant: "destructive" }));
+      .catch((e) => toast({ title: "Errore caricamento libreria", description: (e as Error).message, variant: "destructive" }));
   }, [open, userId]);
 
   const handleAdd = async () => {
@@ -71,8 +71,8 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
       setCustom((prev) => [...prev, created]);
       setNewName("");
       toast({ title: "Esercizio aggiunto", description: `${name} · ${newGroup}` });
-    } catch (e: any) {
-      toast({ title: "Errore", description: e.message, variant: "destructive" });
+    } catch (e) {
+      toast({ title: "Errore", description: (e as Error).message, variant: "destructive" });
     }
   };
 
@@ -81,8 +81,8 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
       await deleteCustomExercise(id);
       setCustom((prev) => prev.filter((e) => e.id !== id));
       if (editingId === id) setEditingId(null);
-    } catch (e: any) {
-      toast({ title: "Errore eliminazione", description: e.message, variant: "destructive" });
+    } catch (e) {
+      toast({ title: "Errore eliminazione", description: (e as Error).message, variant: "destructive" });
     }
   };
 
@@ -105,8 +105,8 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
       setCustom((prev) => prev.map((e) => (e.id === id ? { ...e, name, group: editGroup } : e)));
       setEditingId(null);
       toast({ title: "Esercizio aggiornato" });
-    } catch (e: any) {
-      toast({ title: "Errore aggiornamento", description: e.message, variant: "destructive" });
+    } catch (e) {
+      toast({ title: "Errore aggiornamento", description: (e as Error).message, variant: "destructive" });
     }
   };
 
