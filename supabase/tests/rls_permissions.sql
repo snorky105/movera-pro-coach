@@ -647,6 +647,9 @@ select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000000bb', $q$update
 select pg_temp.as_backend();
 insert into storage.objects(bucket_id,name) values ('progress-photos','a0000000-0000-0000-0000-0000000000bb/f.jpg');
 select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000000bb', 'select delete_my_account()'), 'non si cancella l''account lasciando foto orfane');
+-- Supabase vieta i DELETE diretti sullo Storage: qui si imita l'API Storage, che li abilita
+-- così. Le policy restano attive e sono quelle sotto esame.
+select set_config('storage.allow_delete_query', 'true', true);
 select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000000bb', $q$insert into storage.objects(bucket_id,name) values ('avatars','a0000000-0000-0000-0000-0000000000bb/avatar')$q$) = 1
               and pg_temp.denied('a0000000-0000-0000-0000-0000000000bb', $q$insert into storage.objects(bucket_id,name) values ('avatars','c0000000-0000-0000-0000-0000000000bb/avatar')$q$)
               and pg_temp.rows('c0000000-0000-0000-0000-0000000000bb', $q$delete from storage.objects where bucket_id='avatars'$q$) = 0
