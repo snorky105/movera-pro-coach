@@ -1,11 +1,14 @@
 import { supabase } from "@/integrations/supabase/client";
 import { guessMuscles, MUSCLES } from "@/lib/muscles";
+import type { Preset } from "@/lib/sports";
 
 export type LibraryExercise = {
   id: string;
   name: string;
   /** "Gambe" resta solo per vecchi esercizi personali che il nome non permette di assegnare. */
-  group: MuscleGroup | "Gambe";
+  group: MuscleGroup | "Gambe" | "Sport";
+  /** Serie, distanze e recuperi già compilati, per gli esercizi di uno sport. */
+  preset?: Preset;
   custom?: boolean;
 };
 

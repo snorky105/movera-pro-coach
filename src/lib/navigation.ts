@@ -12,6 +12,7 @@ import {
   Search,
   Shield,
   Store,
+  Timer,
   type LucideIcon,
 } from "lucide-react";
 import type { AreaRole } from "@/lib/roles";
@@ -71,6 +72,7 @@ export const NAV: Record<AreaRole, NavGroup[]> = {
       items: [
         { title: "Dashboard", url: "/app/atleta", icon: LayoutDashboard },
         { title: "Le mie schede", url: "/app/atleta/schede", icon: Dumbbell },
+        { title: "Il mio sport", url: "/app/atleta/sport", icon: Timer },
         { title: "Piano nutrizionale", url: "/app/atleta/nutrizione", icon: Apple },
         { title: "Diario alimentare", url: "/app/atleta/diario", icon: NotebookPen },
         { title: "Progressi e misure", url: "/app/atleta/progressi", icon: LineChart },

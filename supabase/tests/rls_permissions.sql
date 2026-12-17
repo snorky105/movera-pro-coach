@@ -1003,6 +1003,30 @@ select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000027a1', $q$select 
 select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000027a1', $q$select save_workout_plan('a0000000-0000-0000-0000-0000000027a1', '{"id":"27000000-0000-0000-0000-000000000001","title":"V","blocks":[{"id":"27000000-0000-0000-0000-000000000002","title":"G","exercises":[{"id":"27000000-0000-0000-0000-000000000003","exercise_name":"Macchina X","sets":3,"muscle":"Orecchie"}]}]}')$q$) like 'ERR:%'
               and pg_temp.try('c0000000-0000-0000-0000-0000000027a1', $q$select save_workout_plan('a0000000-0000-0000-0000-0000000027a1', '{"id":"27000000-0000-0000-0000-000000000001","title":"V","blocks":[{"id":"27000000-0000-0000-0000-000000000002","title":"G","exercises":[{"id":"27000000-0000-0000-0000-000000000003","exercise_name":"Macchina X","sets":3,"muscle":"Petto","secondary_muscles":["Orecchie"]}]}]}')$q$) like 'ERR:%', 'solo muscoli conosciuti');
 
+-- ---------------- 28. funzioni per sport: test, sedute e gare ----------------
+select pg_temp.as_backend();
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
+  ('c0000000-0000-0000-0000-0000000028a1', 'sportc@x', now(), '{"role":"coach"}'), ('c0000000-0000-0000-0000-0000000028a2', 'sportc2@x', now(), '{"role":"coach"}'),
+  ('d0000000-0000-0000-0000-0000000028a1', 'sportn@x', now(), '{"role":"nutrizionista"}'), ('a0000000-0000-0000-0000-0000000028a1', 'sporta@x', now(), '{"role":"atleta"}');
+insert into athlete_assignments (athlete_id, professional_id, assignment_type, status) values
+  ('a0000000-0000-0000-0000-0000000028a1', 'c0000000-0000-0000-0000-0000000028a1', 'coaching', 'active'), ('a0000000-0000-0000-0000-0000000028a1', 'd0000000-0000-0000-0000-0000000028a1', 'nutrition', 'active');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000028a1', $q$insert into performance_tests (athlete_id, test, value) values ('a0000000-0000-0000-0000-0000000028a1', 'run-5k', 1500)$q$) = 1 and pg_temp.rows('c0000000-0000-0000-0000-0000000028a1', $q$insert into performance_tests (athlete_id, test, value) values ('a0000000-0000-0000-0000-0000000028a1', 'run-5k', 1450)$q$) = 1, 'atleta e coach registrano i test');
+select pg_temp.ok(pg_temp.denied('d0000000-0000-0000-0000-0000000028a1', $q$insert into performance_tests (athlete_id, test, value) values ('a0000000-0000-0000-0000-0000000028a1', 'run-5k', 1400)$q$) and pg_temp.denied('c0000000-0000-0000-0000-0000000028a2', $q$insert into performance_tests (athlete_id, test, value) values ('a0000000-0000-0000-0000-0000000028a1', 'run-5k', 1400)$q$), 'nutrizionista ed estranei no');
+select pg_temp.ok(pg_temp.rows('d0000000-0000-0000-0000-0000000028a1', 'select 1 from performance_tests') = 2 and pg_temp.rows('c0000000-0000-0000-0000-0000000028a2', 'select 1 from performance_tests') = 0, 'li legge solo il team');
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000028a1', 'update performance_tests set value = 1'), 'un test non si modifica');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000028a1', 'delete from performance_tests') = 1 and pg_temp.rows('a0000000-0000-0000-0000-0000000028a1', 'delete from performance_tests') = 1, 'il coach elimina solo i propri test');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000028a1', $q$insert into sport_sessions (athlete_id, sport, duration_min, rpe) values ('a0000000-0000-0000-0000-0000000028a1', 'tennis', 90, 7)$q$) = 1 and pg_temp.denied('c0000000-0000-0000-0000-0000000028a1', $q$insert into sport_sessions (athlete_id, sport, duration_min, rpe) values ('a0000000-0000-0000-0000-0000000028a1', 'tennis', 90, 7)$q$) and pg_temp.denied('d0000000-0000-0000-0000-0000000028a1', $q$insert into sport_sessions (athlete_id, sport, duration_min, rpe) values ('a0000000-0000-0000-0000-0000000028a1', 'tennis', 90, 7)$q$), 'le sedute le registra solo l''atleta');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000028a1', 'select 1 from sport_sessions') = 1 and pg_temp.rows('c0000000-0000-0000-0000-0000000028a2', 'select 1 from sport_sessions') = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000028a1', 'update sport_sessions set rpe = 1') = 0 and pg_temp.rows('c0000000-0000-0000-0000-0000000028a1', 'delete from sport_sessions') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000028a1', 'update sport_sessions set rpe = 8') = 1, 'il coach le legge soltanto');
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000028a1', 'update sport_sessions set rpe = 11'), 'fatica da 1 a 10');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000028a1', $q$select 1 where jsonb_array_length(export_my_data()->'sport_sessions') = 1 and export_my_data() ? 'performance_tests'$q$) = 1, 'sono nella copia dei dati');
+select pg_temp.as_backend();
+update billing_accounts set trial_ends_at = now() - interval '1 day' where user_id = 'c0000000-0000-0000-0000-0000000028a1';
+select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000028a1', $q$insert into performance_tests (athlete_id, test, value) values ('a0000000-0000-0000-0000-0000000028a1', 'run-5k', 1400)$q$) and pg_temp.rows('c0000000-0000-0000-0000-0000000028a1', 'select 1 from sport_sessions') = 1, 'con la prova scaduta il coach legge soltanto');
+select pg_temp.ok(pg_temp.try('a0000000-0000-0000-0000-0000000028a1', 'select withdraw_health_consent()') like 'OK:%' and pg_temp.denied('a0000000-0000-0000-0000-0000000028a1', $q$insert into performance_tests (athlete_id, test, value) values ('a0000000-0000-0000-0000-0000000028a1', 'run-5k', 1400)$q$) and pg_temp.denied('a0000000-0000-0000-0000-0000000028a1', $q$insert into sport_sessions (athlete_id, sport, duration_min, rpe) values ('a0000000-0000-0000-0000-0000000028a1', 'tennis', 90, 7)$q$)
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000028a1', 'update sport_sessions set rpe = 5') and pg_temp.rows('c0000000-0000-0000-0000-0000000028a1', 'select 1 from sport_sessions') = 0, 'senza consenso non si scrive e il coach non vede');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

@@ -90,7 +90,7 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
   const startEdit = (ex: LibraryExercise) => {
     setEditingId(ex.id);
     setEditName(ex.name);
-    setEditGroup(ex.group === "Gambe" ? "Quadricipiti" : ex.group);
+    setEditGroup(ex.group === "Gambe" || ex.group === "Sport" ? "Quadricipiti" : ex.group);
   };
 
   const cancelEdit = () => setEditingId(null);

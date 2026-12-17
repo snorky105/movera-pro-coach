@@ -23,7 +23,7 @@ export function shiftMonth(month: string, delta: number): string {
 
 /** Ciò che è già avvenuto, più le date dei piani. Programma e appuntamenti sono in lib/agenda. */
 export async function fetchEvents(ids: string[], from: string, to: string): Promise<CalendarEvent[]> {
-  const [checkIns, sets, measures, workouts, diets] = await Promise.all([
+  const [checkIns, sets, measures, sessions, workouts, diets] = await Promise.all([
     fetchRosterCheckIns(ids, from, to),
     fetchAll((a, b) =>
       supabase
@@ -45,6 +45,16 @@ export async function fetchEvents(ids: string[], from: string, to: string): Prom
         .order("id")
         .range(a, b),
     ),
+    fetchAll((a, b) =>
+      supabase
+        .from("sport_sessions")
+        .select("athlete_id, session_date, is_match")
+        .in("athlete_id", ids)
+        .gte("session_date", from)
+        .lte("session_date", to)
+        .order("id")
+        .range(a, b),
+    ),
     fetchRosterPlans("workout_plans", ids),
     fetchRosterPlans("nutrition_plans", ids),
   ]);
@@ -52,6 +62,7 @@ export async function fetchEvents(ids: string[], from: string, to: string): Prom
   const events: CalendarEvent[] = [
     ...checkIns.map((c) => ({ day: c.checkin_date, athleteId: c.athlete_id, kind: "check-in" as const, label: "Check-in" })),
     ...sets.map((s) => ({ day: s.log_date, athleteId: s.athlete_id, kind: "workout" as const, label: "Allenamento svolto" })),
+    ...sessions.map((s) => ({ day: s.session_date, athleteId: s.athlete_id, kind: "workout" as const, label: s.is_match ? "Gara o partita" : "Seduta di sport" })),
     ...measures.map((m) => ({ day: m.measured_at, athleteId: m.athlete_id, kind: "measure" as const, label: "Misure corporee" })),
     ...[...workouts, ...diets]
       .filter((p) => p.status === "active")

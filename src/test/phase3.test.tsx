@@ -30,7 +30,7 @@ vi.mock("@/integrations/supabase/client", () => {
     for (const op of ["insert", "update", "upsert", "delete"])
       q[op] = (...args: unknown[]) => (Object.assign(call, { op, args }), q);
     for (const m of ["select", "order", "limit", "range"]) q[m] = () => q;
-    for (const m of ["eq", "neq", "gte", "lte", "lt", "in", "is"])
+    for (const m of ["eq", "neq", "gt", "gte", "lte", "lt", "in", "is"])
       q[m] = (...a: unknown[]) => (call.filters.push([m, ...a]), q);
     return q;
   };
@@ -1218,6 +1218,87 @@ describe("volume, progressi e recupero", () => {
     screen.getByText("100 kg", { selector: "dd" });
     click("Settimana precedente");
     await screen.findByText("Nessuna serie in questa settimana.");
+  });
+});
+
+describe("il mio sport", () => {
+  const sports = [{ id: "running", name: "Running", default_kind: "run" }, { id: "tennis", name: "Tennis", default_kind: "load" }];
+  const run5k = (id: string, value: number, created_by = "me") => ({ id, athlete_id: created_by === "me" ? "me" : "ath", test: "run-5k", test_date: "2026-01-10", value, created_by });
+  const session = { id: "s1", athlete_id: "me", sport: "tennis", session_date: today, is_match: true, duration_min: 90, rpe: 7, distance_m: null, notes: "6-4 6-3" };
+
+  it("propone i test dello sport della scheda, salva un primato e calcola i ritmi", async () => {
+    open("/app/atleta/sport", ["atleta"], { sports, workout_plans: [{ ...workout("active"), athlete_id: "me", sport: "running" }], performance_tests: [run5k("a", 1500)] });
+    await screen.findByRole("heading", { name: "Ritmi di corsa" });
+    expect(screen.getByLabelText("Sport")).toHaveValue("running");
+    type("Risultato (min:sec)", "24");
+    click("Registra");
+    expect(writes("insert", "performance_tests")).toHaveLength(0); // 24 secondi per 5 km
+    type("Risultato (min:sec)", "24:00");
+    click("Registra");
+    expect((await screen.findAllByText("Nuovo primato!")).length).toBeGreaterThan(0);
+    expect(writes("insert", "performance_tests")[0].args[0]).toEqual({ athlete_id: "me", test: "run-5k", test_date: today, value: 1440 });
+  });
+
+  it("registra una partita e ne mostra il carico", async () => {
+    open("/app/atleta/sport", ["atleta"], { sports, sport_sessions: [session] });
+    await screen.findByText("Tennis, gara o partita");
+    expect(screen.getByLabelText("Sport")).toHaveValue("tennis"); // dall'ultima seduta
+    screen.getByText("630", { selector: "dd" });
+    click("Registra seduta");
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.queryByLabelText(/Distanza/)).toBeNull();
+    type("Tipo", "match");
+    type("Durata (minuti)", "75");
+    click("Salva seduta");
+    expect(writes("insert", "sport_sessions")).toHaveLength(0); // manca la fatica
+    type("Quanto è stata dura?", "8");
+    click("Salva seduta");
+    await waitFor(() => expect(writes("insert", "sport_sessions")).toHaveLength(1));
+    expect(writes("insert", "sport_sessions")[0].args[0]).toEqual({
+      athlete_id: "me", sport: "tennis", session_date: today, is_match: true, duration_min: 75, rpe: 8, distance_m: null, notes: null,
+    });
+  });
+
+  it("il timer parte dai valori dello sport e si interrompe", async () => {
+    open("/app/atleta/sport", ["atleta"], { sports });
+    fireEvent.click(await screen.findByRole("button", { name: "1:00/1:00 x 10" }));
+    click("Avvia timer");
+    const timer = within(screen.getByRole("region", { name: "Timer in corso" }));
+    timer.getByText("Preparati");
+    timer.getByText(/Giro 1 di 10, mancano 19:10/);
+    click("Pausa");
+    click("Riprendi");
+    click("Interrompi");
+    screen.getByRole("button", { name: "Avvia timer" });
+  });
+
+  it("il coach registra test ma non sedute; il nutrizionista legge soltanto", async () => {
+    const tables = { sports, athlete_assignments: [linked("coaching")], performance_tests: [run5k("a", 1500, "ath"), { ...run5k("b", 1450, "ath"), created_by: "me" }] };
+    open("/app/coach/atleti/ath", ["coach"], tables);
+    await openTab(/^Sport$/);
+    await screen.findByRole("heading", { name: "Test e primati" });
+    expect(screen.queryByRole("button", { name: "Registra seduta" })).toBeNull();
+    screen.getByRole("button", { name: "Registra" });
+    expect(screen.getAllByRole("button", { name: /Elimina risultato/ })).toHaveLength(1); // solo il proprio
+    cleanup();
+    open("/app/nutrizione/atleti/ath", ["nutrizionista"], { ...tables, athlete_assignments: [linked("nutrition")] });
+    await openTab(/^Sport/);
+    await screen.findByRole("heading", { name: "Test e primati" });
+    expect(screen.queryByRole("button", { name: /Registra|Elimina|Avvia/ })).toBeNull();
+  });
+
+  it("la libreria propone gli esercizi dello sport, già compilati", async () => {
+    open("/app/coach/atleti/ath", ["coach"], { sports, workout_plans: [{ ...workout("active"), sport: "running" }], athlete_assignments: [linked("coaching")] });
+    await openTab(/^Allenamento$/);
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    click(/Dalla libreria/);
+    await screen.findByRole("heading", { name: "Running" });
+    fireEvent.click(screen.getByLabelText("Ripetute 400 m"));
+    click("Aggiungi (1)");
+    click("Salva");
+    await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
+    const { _plan } = writes("rpc", "save_workout_plan")[0].args[0] as { _plan: { blocks: { exercises: object[] }[] } };
+    expect(_plan.blocks[0].exercises.at(-1)).toMatchObject({ exercise_name: "Ripetute 400 m", kind: "run", sets: 10, distance_m: 400, rest_seconds: 75 });
   });
 });
 

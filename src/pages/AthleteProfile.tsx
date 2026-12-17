@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PrivateNotes } from "@/components/PrivateNotes";
 import { NutritionPlans } from "@/components/plans/NutritionPlans";
 import { WorkoutPlans } from "@/components/plans/WorkoutPlans";
+import { SportPanel } from "@/components/sport/SportPanel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -78,6 +79,7 @@ export default function AthleteProfile() {
             <TabsList className="mb-6 h-auto flex-wrap">
               <TabsTrigger value="andamento">Andamento</TabsTrigger>
               <TabsTrigger value="allenamento">Allenamento{!isCoach && " (sola lettura)"}</TabsTrigger>
+              <TabsTrigger value="sport">Sport{!isCoach && " (sola lettura)"}</TabsTrigger>
               <TabsTrigger value="nutrizione">Nutrizione{isCoach && " (sola lettura)"}</TabsTrigger>
               <TabsTrigger value="diario">Diario alimentare</TabsTrigger>
               {!isCoach && <TabsTrigger value="anamnesi">Anamnesi</TabsTrigger>}
@@ -85,6 +87,7 @@ export default function AthleteProfile() {
             </TabsList>
             <TabsContent value="andamento"><MetricsPanel athleteId={athleteId} /></TabsContent>
             <TabsContent value="allenamento"><WorkoutPlans athleteId={athleteId} editable={isCoach} /></TabsContent>
+            <TabsContent value="sport"><SportPanel athleteId={athleteId} canTest={isCoach} /></TabsContent>
             <TabsContent value="nutrizione"><NutritionPlans athleteId={athleteId} editable={!isCoach} /></TabsContent>
             <TabsContent value="diario"><FoodDiary athleteId={athleteId} /></TabsContent>
             {!isCoach && <TabsContent value="anamnesi"><AnamnesisForm athleteId={athleteId} /></TabsContent>}

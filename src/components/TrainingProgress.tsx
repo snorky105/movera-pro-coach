@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { HistoryChart } from "@/components/HistoryChart";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,7 +25,6 @@ import {
 } from "@/lib/training";
 
 const SELECT = "h-10 max-w-full rounded-md border border-input bg-background px-3 text-sm";
-const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 
 /** Serie per muscolo della settimana e andamento di ogni esercizio nell'ultimo anno. */
 export function TrainingProgress({ athleteId }: { athleteId: string }) {
@@ -164,7 +163,7 @@ function ExerciseTrend({ histories }: { histories: ExerciseHistory[] }) {
   const { label, unit } = METRICS[metric];
   const points = (history?.sessions ?? []).flatMap((s) => {
     const value = s[metric];
-    return value === null ? [] : [{ day: s.day, at: Date.parse(s.day), value }];
+    return value === null ? [] : [{ day: s.day, value }];
   });
   const best = points.reduce<(typeof points)[number] | null>((a, p) => (a && a.value >= p.value ? a : p), null);
   const show = (n: number) => `${formatNumber(n)} ${unit}`;
@@ -196,67 +195,7 @@ function ExerciseTrend({ histories }: { histories: ExerciseHistory[] }) {
               <dd className="font-display text-2xl font-bold">{show(best.value)}</dd>
             </dl>
           </div>
-          {points.length > 1 ? (
-            <div className="h-[260px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={points} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
-                  <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
-                  <XAxis
-                    dataKey="at"
-                    type="number"
-                    scale="time"
-                    domain={["dataMin", "dataMax"]}
-                    tickFormatter={(t) => formatDate(dayOf(t), "d MMM")}
-                    stroke="hsl(var(--muted-foreground))"
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    minTickGap={40}
-                  />
-                  <YAxis
-                    domain={["auto", "auto"]}
-                    tickFormatter={(v) => formatNumber(v, 0)}
-                    stroke="hsl(var(--muted-foreground))"
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <Tooltip
-                    labelFormatter={(t) => formatDate(dayOf(Number(t)))}
-                    formatter={(v: number) => [show(v), label]}
-                    contentStyle={{
-                      backgroundColor: "hsl(var(--popover))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: 12,
-                      fontSize: 12,
-                    }}
-                    itemStyle={{ color: "hsl(var(--popover-foreground))" }}
-                  />
-                  <Line
-                    dataKey="value"
-                    name={label}
-                    stroke="hsl(var(--chart-1))"
-                    strokeWidth={2}
-                    dot={{ r: 4, strokeWidth: 0, fill: "hsl(var(--chart-1))" }}
-                    isAnimationActive={false}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">Il grafico compare dalla seconda sessione.</p>
-          )}
-          <details className="mt-4 text-sm">
-            <summary className="cursor-pointer text-muted-foreground">Tutte le sessioni ({points.length})</summary>
-            <ul className="mt-3 max-h-60 overflow-auto divide-y divide-border/60">
-              {[...points].reverse().map((p) => (
-                <li key={p.day} className="flex justify-between gap-4 py-1.5 pr-2 tabular-nums">
-                  <span>{formatDate(p.day)}</span>
-                  <span>{show(p.value)}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
+          <HistoryChart points={points} label={label} format={show} empty="Il grafico compare dalla seconda sessione." />
           {metric === "max" && (
             <p className="mt-3 text-xs text-muted-foreground">
               Stima calcolata dalle serie fino a 12 ripetizioni (formula di Epley). Non è un massimale provato.

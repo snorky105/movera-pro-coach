@@ -1193,6 +1193,109 @@ export type Database = {
         }
         Relationships: []
       }
+      performance_tests: {
+        Row: {
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          test: string
+          test_date: string
+          updated_at: string
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          test: string
+          test_date?: string
+          updated_at?: string
+          value: number
+        }
+        Update: {
+          athlete_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          test?: string
+          test_date?: string
+          updated_at?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "performance_tests_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sport_sessions: {
+        Row: {
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          distance_m: number | null
+          duration_min: number
+          id: string
+          is_match: boolean
+          notes: string | null
+          rpe: number
+          session_date: string
+          sport: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          created_at?: string
+          created_by?: string | null
+          distance_m?: number | null
+          duration_min: number
+          id?: string
+          is_match?: boolean
+          notes?: string | null
+          rpe: number
+          session_date?: string
+          sport: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          created_at?: string
+          created_by?: string | null
+          distance_m?: number | null
+          duration_min?: number
+          id?: string
+          is_match?: boolean
+          notes?: string | null
+          rpe?: number
+          session_date?: string
+          sport?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sport_sessions_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sport_sessions_sport_fkey"
+            columns: ["sport"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sports: {
         Row: {
           default_kind: Database["public"]["Enums"]["exercise_kind"]

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useWakeLock } from "@/hooks/useWakeLock";
 import { formatDuration } from "@/lib/effort";
 import { alarm, type Rest } from "@/lib/rest";
 
@@ -19,23 +20,7 @@ export function RestTimer({ rest, onChange }: { rest: Rest; onChange: (rest: Res
     if (over) alarm();
   }, [over]);
 
-  // Con lo schermo spento il telefono non suona: dove si può, lo si tiene acceso.
-  useEffect(() => {
-    if (over) return;
-    let lock: WakeLockSentinel | undefined;
-    let ended = false;
-    navigator.wakeLock?.request("screen").then(
-      (l) => {
-        if (ended) void l.release();
-        else lock = l;
-      },
-      () => {},
-    );
-    return () => {
-      ended = true;
-      void lock?.release();
-    };
-  }, [over]);
+  useWakeLock(!over);
 
   return (
     <>

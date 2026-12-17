@@ -15,6 +15,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
+import { useSports } from "@/hooks/useSports";
+import { sportDrills } from "@/lib/sports";
 import {
   defaultExerciseLibrary,
   fetchCustomExercises,
@@ -25,11 +27,14 @@ import {
 interface Props {
   trigger: React.ReactNode;
   onPick: (exercises: LibraryExercise[]) => void;
+  /** Sport della scheda: i suoi esercizi specifici vengono per primi. */
+  sport?: string | null;
 }
 
-export function ExercisePickerDialog({ trigger, onPick }: Props) {
+export function ExercisePickerDialog({ trigger, onPick, sport = null }: Props) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const { nameOf } = useSports();
   const [open, setOpen] = useState(false);
   const [library, setLibrary] = useState<LibraryExercise[]>([]);
   const [query, setQuery] = useState("");
@@ -39,23 +44,24 @@ export function ExercisePickerDialog({ trigger, onPick }: Props) {
     if (open) {
       setSelected(new Set());
       setQuery("");
-      setLibrary([...defaultExerciseLibrary]);
+      const base = [...sportDrills(sport), ...defaultExerciseLibrary];
+      setLibrary(base);
       if (userId) {
         fetchCustomExercises()
-          .then((custom) => setLibrary([...defaultExerciseLibrary, ...custom]))
+          .then((custom) => setLibrary([...base, ...custom]))
           .catch(() => {});
       }
     }
-  }, [open, userId]);
+  }, [open, userId, sport]);
 
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = q ? library.filter((e) => e.name.toLowerCase().includes(q)) : library;
-    return LIBRARY_GROUPS.map((g) => ({
-      group: g,
+    return (["Sport", ...LIBRARY_GROUPS] as const).map((g) => ({
+      group: g === "Sport" && sport ? nameOf(sport) : g,
       items: filtered.filter((e) => e.group === g),
     })).filter((s) => s.items.length > 0);
-  }, [library, query]);
+  }, [library, query, sport, nameOf]);
 
   const toggle = (id: string) => {
     setSelected((prev) => {
@@ -80,7 +86,7 @@ export function ExercisePickerDialog({ trigger, onPick }: Props) {
         <DialogHeader>
           <DialogTitle className="font-display text-xl">Scegli dalla libreria</DialogTitle>
           <DialogDescription>
-            Seleziona uno o più esercizi dalla libreria, divisi per gruppo muscolare.
+            Seleziona uno o più esercizi.{!sport && " Se scegli uno sport per la scheda, trovi anche i suoi esercizi specifici."}
           </DialogDescription>
         </DialogHeader>
 

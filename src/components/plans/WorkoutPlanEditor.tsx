@@ -96,8 +96,10 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, s
   const addExercises = (blockKey: string, added: ExerciseForm[]) =>
     patchBlock(blockKey, (b) => ({ exercises: [...b.exercises, ...added] }));
   // Il gruppo scelto in libreria vale più del nome, se i due non coincidono.
-  const fromLibrary = ({ name, group }: LibraryExercise) =>
-    newExercise(defaultKind, name, isMuscle(group) && guessMuscles(name)?.primary !== group ? group : null);
+  const fromLibrary = ({ name, group, preset }: LibraryExercise) => ({
+    ...newExercise(defaultKind, name, isMuscle(group) && guessMuscles(name)?.primary !== group ? group : null),
+    ...preset,
+  });
   const drafts = blocks.map((b) => ({ exercises: draftExercises(b) }));
 
   const build = (): { error?: string; value?: Values } => {
@@ -167,6 +169,7 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, s
               <Plus className="h-4 w-4" /> Esercizio
             </Button>
             <ExercisePickerDialog
+              sport={sport}
               trigger={
                 <Button type="button" size="sm" variant="outline" className="gap-1.5">
                   <BookOpen className="h-4 w-4" /> Dalla libreria
