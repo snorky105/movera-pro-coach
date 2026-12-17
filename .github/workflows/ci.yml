@@ -53,4 +53,11 @@ jobs:
           echo "bucket: $n"
           test "$n" = 4
       - name: Test dei permessi
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_permissions.sql
+        shell: bash
+        run: |
+          if ! psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_permissions.sql > rls.log 2>&1; then
+            cat rls.log
+            echo "::error file=supabase/tests/rls_permissions.sql::$(grep -A4 -E 'ERROR|FATAL' rls.log | head -8 | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "PASS: $(grep -c 'PASS:' rls.log)"
