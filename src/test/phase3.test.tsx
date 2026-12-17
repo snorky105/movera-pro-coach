@@ -38,7 +38,11 @@ vi.mock("@/integrations/supabase/client", () => {
     supabase: {
       from,
       functions: {
-        invoke: async (name: string) => (db.invoked.push(name), { data: null, error: db.invokeError }),
+        invoke: async (name: string, options?: { body?: unknown }) => {
+          db.invoked.push(name);
+          if (options?.body) db.calls.push({ table: name, op: "invoke", args: [options.body], filters: [] });
+          return { data: null, error: db.invokeError };
+        },
       },
       rpc: async (name: string, args: unknown) => {
         db.calls.push({ table: name, op: "rpc", args: [args], filters: [] });
@@ -93,9 +97,10 @@ const open = (path: string, roles: string[], tables: Record<string, unknown[]> =
   window.history.pushState({}, "", path);
   render(<App />);
 };
-// my_athletes_without_consent è una lettura, anche se passa da rpc.
+// Letture, anche se passano da rpc.
+const READS = ["my_athletes_without_consent", "my_billing"];
 const writes = (op: string, table?: string) =>
-  db.calls.filter((c) => c.op === op && (table ? c.table === table : c.table !== "my_athletes_without_consent"));
+  db.calls.filter((c) => c.op === op && (table ? c.table === table : !READS.includes(c.table)));
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
@@ -110,6 +115,71 @@ beforeEach(() => {
   } as unknown as typeof ResizeObserver;
 });
 afterEach(cleanup);
+
+describe("abbonamento", () => {
+  const base = {
+    source: "trial", plan: null, max_athletes: null, athletes: 3, trial_ends_at: new Date(Date.now() + 20 * 864e5).toISOString(),
+    has_customer: false, subscription: null, studio: null, invites: [],
+  };
+  const show = (over: object, path = "/app/abbonamento", roles = ["coach"], tables = {}) => {
+    db.rpc.my_billing = { ...base, ...over };
+    open(path, roles, tables);
+  };
+  afterEach(() => {
+    delete db.rpc.my_billing;
+    db.files = {};
+  });
+
+  it("in prova si sceglie un piano: il prezzo non parte dal browser", async () => {
+    show({});
+    expect(await screen.findByText("Prova gratuita: 20 giorni")).toBeInTheDocument();
+    click("Scegli Pro");
+    await waitFor(() => expect(writes("invoke", "billing")[0]?.args).toEqual([{ action: "checkout", plan: "pro" }]));
+  });
+  it("con troppi atleti Starter non si può scegliere", async () => {
+    show({ athletes: 16 });
+    await screen.findByRole("button", { name: "Scegli Pro" });
+    expect(screen.queryByRole("button", { name: "Scegli Starter" })).toBeNull();
+  });
+  it("da abbonati si cambia piano dopo conferma, e lo Studio gestisce i colleghi", async () => {
+    show(
+      { source: "subscription", plan: "studio", has_customer: true, subscription: { plan: "studio", status: "active", current_period_end: "2027-01-10T10:00:00Z", cancel_at_period_end: false } },
+      undefined, undefined, { studio_members: [{ id: "m1", email: "eva@x.it", member_id: null, owner_id: "me" }] },
+    );
+    await screen.findByText("eva@x.it");
+    type("Email del collega", "ugo@x.it");
+    click("Aggiungi");
+    await waitFor(() => expect(writes("rpc", "studio_add_member")[0]?.args).toEqual([{ _email: "ugo@x.it" }]));
+    click("Passa a Pro");
+    expect(writes("invoke", "billing")).toHaveLength(0);
+    expect(await screen.findByText(/colleghi del tuo studio non saranno più coperti/)).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Passa a Pro" }));
+    await waitFor(() => expect(writes("invoke", "billing")[0].args).toEqual([{ action: "change", plan: "pro" }]));
+  });
+  it("l'avviso compare quando serve e mai agli atleti", async () => {
+    show({ source: "expired" }, "/app/coach/atleti");
+    expect(await screen.findByText(/Sei in sola lettura/)).toBeInTheDocument();
+    cleanup();
+    show({}, "/app/coach/atleti");
+    await screen.findByRole("button", { name: "Invita Atleta" });
+    expect(screen.queryByRole("link", { name: "Vai all'abbonamento" })).toBeNull();
+    cleanup();
+    show({}, "/app/abbonamento", ["atleta"]);
+    expect(await screen.findByText(/Per gli atleti Movera è gratuito/)).toBeInTheDocument();
+    expect(db.calls.some((c) => c.table === "my_billing")).toBe(false);
+  });
+  it("eliminando l'account l'abbonamento si chiude prima di tutto", async () => {
+    db.files = { "progress-photos": [], avatars: [] };
+    show({ subscription: { plan: "pro", status: "active", current_period_end: null, cancel_at_period_end: false } }, "/app/account");
+    fireEvent.click(await screen.findByRole("button", { name: "Elimina il mio account" }));
+    type("Scrivi ELIMINA", "ELIMINA");
+    click("Elimina per sempre");
+    await waitFor(() => expect(writes("rpc", "delete_my_account")).toHaveLength(1));
+    const order = db.calls.map((c) => c.table);
+    expect(order.indexOf("billing")).toBeGreaterThan(-1);
+    expect(order.indexOf("billing")).toBeLessThan(order.indexOf("delete_my_account"));
+  });
+});
 
 describe("consenso ai dati sanitari", () => {
   it("senza consenso l'area atleta resta chiusa e serve una scelta esplicita", async () => {
@@ -1081,6 +1151,7 @@ describe("pagina iniziale", () => {
     const week = within(screen.getByRole("list", { name: "Settimana di Hyrox" }));
     expect(week.getAllByRole("listitem")).toHaveLength(7);
     week.getByText("Simulazione, 4 stazioni");
-    expect(screen.getByRole("link", { name: "Contattaci, piano Studio" })).toHaveAttribute("href", "/contatti");
+    expect(screen.getByRole("link", { name: "Inizia la prova, piano Studio" })).toHaveAttribute("href", "/auth");
+    screen.getByText("129 €");
   });
 });

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { FloorLines } from "@/components/landing/FloorLines";
 import { ALL_SPORTS, SPORTS, type SportExample } from "@/components/landing/sports";
 import { DAY_LABELS } from "@/lib/plans";
+import { PLANS, TRIAL_DAYS, type PlanId } from "@/lib/billing";
 import "./landing.css";
 
 const LONGEST = 90; // minuti: la barra più lunga della settimana
@@ -37,23 +38,11 @@ const ROLES = [
   },
 ];
 
-const PLANS = [
-  {
-    name: "Starter", price: "29", desc: "Per chi inizia a seguire atleti",
-    features: ["Fino a 15 atleti", "Schede e progressi", "Inviti via email", "Profilo in vetrina", "Agenda appuntamenti"],
-    soon: [], cta: "Crea account", to: "/auth",
-  },
-  {
-    name: "Pro", price: "59", desc: "Per chi segue molti atleti",
-    features: ["Atleti illimitati", "Schede, progressi e vetrina", "Report PDF e CSV"],
-    soon: ["Messaggi con gli atleti", "Incassi dagli atleti"], cta: "Crea account", to: "/auth",
-  },
-  {
-    name: "Studio", price: "129", desc: "Per team e palestre",
-    features: ["Coach e nutrizionista sullo stesso atleta", "Registro delle attività"],
-    soon: ["Gestione del team", "Calendario condiviso"], cta: "Contattaci", to: "/contatti",
-  },
-];
+const PLAN_TEXT: Record<PlanId, { desc: string; features: string[] }> = {
+  starter: { desc: "Per chi inizia a seguire atleti", features: ["Fino a 15 atleti", "Tutte le funzioni"] },
+  pro: { desc: "Per chi segue molti atleti", features: ["Atleti senza limite", "Tutte le funzioni"] },
+  studio: { desc: "Per team e palestre", features: ["Fino a 5 professionisti", "Atleti senza limite per ognuno", "Un solo abbonamento"] },
+};
 
 /** Apre la pagina di accesso direttamente sulla registrazione. */
 const SIGNUP = { tab: "signup" };
@@ -239,26 +228,24 @@ function SportList() {
 function Pricing() {
   return (
     <section id="prezzi" className="scroll-mt-16 container px-5 md:px-8 py-16 md:py-24">
-      <h2>Oggi Movera è gratuito</h2>
+      <h2>Provalo gratis per {TRIAL_DAYS} giorni</h2>
       <p className="mt-4 max-w-[36rem]">
-        Questi sono i piani previsti, IVA esclusa. Gli abbonamenti non sono ancora attivi.
+        Senza carta. Poi scegli un piano e disdici quando vuoi. Prezzi IVA esclusa, per gli atleti è sempre gratis.
       </p>
       <div className="mt-12 grid gap-y-4 lg:grid-cols-3 lg:items-stretch">
         {PLANS.map((p) => {
-          const main = p.name === "Pro";
+          const main = p.id === "pro";
+          const text = PLAN_TEXT[p.id];
           return (
-            <section key={p.name} aria-label={`Piano ${p.name}`} className={`flex flex-col ${main ? "floor rounded-lg p-6 md:p-8 lg:-my-4 lg:py-12" : "py-6 md:py-8 lg:pr-8"} ${p.name === "Studio" ? "lg:pl-8" : ""}`}>
+            <section key={p.name} aria-label={`Piano ${p.name}`} className={`flex flex-col ${main ? "floor rounded-lg p-6 md:p-8 lg:-my-4 lg:py-12" : "py-6 md:py-8 lg:pr-8"} ${p.id === "studio" ? "lg:pl-8" : ""}`}>
               <h3>{p.name}</h3>
-              <p className={main ? "" : "text-muted-foreground"}>{p.desc}</p>
-              <p className="mt-5"><span className="wide text-4xl">{p.price} €</span> al mese</p>
+              <p className={main ? "" : "text-muted-foreground"}>{text.desc}</p>
+              <p className="mt-5"><span className="wide text-4xl">{p.euro} €</span> al mese</p>
               <ul className="mt-6 space-y-2">
-                {p.features.map((f) => <li key={f}>{f}</li>)}
+                {text.features.map((f) => <li key={f}>{f}</li>)}
               </ul>
-              {p.soon.length > 0 && (
-                <p className={`mt-4 ${main ? "" : "text-muted-foreground"}`}>In arrivo: {p.soon.join(", ").toLowerCase()}.</p>
-              )}
               <div className="mt-auto pt-8">
-                <Link to={p.to} state={p.to === "/auth" ? SIGNUP : undefined} className={main ? "btn btn-yellow" : "btn"} aria-label={`${p.cta}, piano ${p.name}`}>{p.cta}</Link>
+                <Link to="/auth" state={SIGNUP} className={main ? "btn btn-yellow" : "btn"} aria-label={`Inizia la prova, piano ${p.name}`}>Inizia la prova</Link>
               </div>
             </section>
           );

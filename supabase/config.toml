@@ -2,3 +2,11 @@ project_id = "movera-pro-coach"
 
 [functions.send-emails]
 verify_jwt = true
+
+# Controlla la sessione chiedendo ad Auth: la verifica automatica non conosce le chiavi ES256.
+[functions.billing]
+verify_jwt = false
+
+# Stripe non ha un account Supabase: la funzione controlla la firma di ogni avviso.
+[functions.stripe-webhook]
+verify_jwt = false

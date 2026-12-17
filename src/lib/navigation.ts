@@ -2,6 +2,7 @@ import {
   LayoutDashboard,
   Users,
   Copy,
+  CreditCard,
   Dumbbell,
   History,
   Apple,
@@ -30,6 +31,7 @@ export const NAV: Record<AreaRole, NavGroup[]> = {
         { title: "Atleti", url: "/app/coach/atleti", icon: Users },
         { title: "Profilo Vetrina", url: "/app/coach/vetrina", icon: Store },
         { title: "Attività", url: "/app/coach/attivita", icon: History },
+        { title: "Abbonamento", url: "/app/abbonamento", icon: CreditCard },
       ],
     },
     {
@@ -51,6 +53,7 @@ export const NAV: Record<AreaRole, NavGroup[]> = {
         { title: "Atleti", url: "/app/nutrizione/atleti", icon: Users },
         { title: "Profilo Vetrina", url: "/app/nutrizione/vetrina", icon: Store },
         { title: "Attività", url: "/app/nutrizione/attivita", icon: History },
+        { title: "Abbonamento", url: "/app/abbonamento", icon: CreditCard },
       ],
     },
     {

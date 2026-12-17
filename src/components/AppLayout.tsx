@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Outlet } from "react-router-dom";
 import PageLoader from "@/components/PageLoader";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { BillingBanner } from "@/components/BillingBanner";
 import { AppSidebar } from "@/components/AppSidebar";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { NotificationBell } from "@/components/NotificationBell";
@@ -26,6 +27,7 @@ export default function AppLayout() {
             </div>
           </header>
 
+          <BillingBanner />
           <main className="flex-1 overflow-auto">
             {/* Il menu resta visibile mentre si scarica la pagina. */}
             <Suspense fallback={<PageLoader className="min-h-[50vh]" />}><Outlet /></Suspense>

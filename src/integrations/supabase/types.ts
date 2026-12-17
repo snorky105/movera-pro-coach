@@ -962,6 +962,35 @@ export type Database = {
           },
         ]
       }
+      billing_accounts: {
+        Row: {
+          cancel_at_period_end: boolean
+          created_at: string
+          current_period_end: string | null
+          plan: string | null
+          status: string | null
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          trial_ends_at: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      studio_members: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          member_id: string | null
+          owner_id: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       health_consents: {
         Row: {
           granted_at: string
@@ -1708,6 +1737,10 @@ export type Database = {
           to_professional: boolean
         }[]
       }
+      my_billing: { Args: never; Returns: Json }
+      studio_add_member: { Args: { _email: string }; Returns: undefined }
+      studio_accept: { Args: { _id: string }; Returns: undefined }
+      studio_remove_member: { Args: { _id: string }; Returns: undefined }
       grant_health_consent: { Args: { _version: string }; Returns: undefined }
       withdraw_health_consent: { Args: never; Returns: undefined }
       my_athletes_without_consent: { Args: never; Returns: string[] }

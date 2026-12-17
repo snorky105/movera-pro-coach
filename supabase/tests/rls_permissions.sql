@@ -908,6 +908,85 @@ select pg_temp.ok(pg_temp.rows(:cora, 'select 1 from check_ins') = 0
               and pg_temp.rows(:cora, 'select 1 from check_ins') = 1
               and pg_temp.chk($q$select count(*) = 1 from health_consents where user_id = 'a0000000-0000-0000-0000-0000000025a1' and withdrawn_at is null$q$), 'un consenso alla versione precedente non vale più');
 
+-- ---------------- 26. prova gratuita, piani e studio -------------------------
+select pg_temp.as_backend();
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
+  ('c0000000-0000-0000-0000-0000000026a1', 'owner@x', now(), '{"role":"coach","full_name":"Olga"}'), ('d0000000-0000-0000-0000-0000000026a1', 'memb@x', now(), '{"role":"nutrizionista"}'),
+  ('c0000000-0000-0000-0000-0000000026a2', 'altro@x', now(), '{"role":"coach"}');
+insert into auth.users (id, email, raw_user_meta_data)
+  select ('a0000000-0000-0000-0000-0000000026' || lpad(n::text, 2, '0'))::uuid, 'b' || n || '@x', '{"role":"atleta"}' from generate_series(1, 17) n;
+insert into health_consents (user_id, version)
+  select id, health_consent_version() from auth.users where email ~ '^b[0-9]+@x$';
+insert into professional_profiles (user_id, role_type, display_name, is_listed) values ('c0000000-0000-0000-0000-0000000026a1', 'coach', 'Olga', true);
+select pg_temp.ok((select source from billing_state('c0000000-0000-0000-0000-0000000026a1')) = 'trial'
+              and (select trial_ends_at between now() + interval '29 days' and now() + interval '31 days' from billing_accounts where user_id = 'c0000000-0000-0000-0000-0000000026a1')
+              and not exists (select 1 from billing_accounts where user_id = 'a0000000-0000-0000-0000-000000002601'), 'la prova di 30 giorni parte per i professionisti, non per gli atleti');
+select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', $q$update billing_accounts set trial_ends_at = now() + interval '9 years'$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', $q$insert into studio_members(owner_id,email) values ('c0000000-0000-0000-0000-0000000026a1','a@x')$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', $q$select billing_state('c0000000-0000-0000-0000-0000000026a2')$q$)
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000026a1', 'select 1 from billing_accounts') = 1
+              and pg_temp.denied(null, 'select my_billing()'), 'nessuno si regala un piano o legge quello degli altri');
+insert into athlete_assignments (athlete_id, professional_id, assignment_type, status)
+  select id, 'c0000000-0000-0000-0000-0000000026a1', 'coaching', 'active' from auth.users where email in ('b1@x', 'b2@x');
+insert into workout_plans (athlete_id, title) values ('a0000000-0000-0000-0000-000000002601', 'Prova26');
+update billing_accounts set trial_ends_at = now() - interval '1 minute' where user_id = 'c0000000-0000-0000-0000-0000000026a1';
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000026a1', $q$select 1 from workout_plans where title = 'Prova26'$q$) = 1
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', $q$update workout_plans set title = 'x' where title = 'Prova26'$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', $q$insert into workout_plans(athlete_id,title) values ('a0000000-0000-0000-0000-000000002601','x')$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', $q$insert into coaching_notes(athlete_id,content) values ('a0000000-0000-0000-0000-000000002601','x')$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', $q$insert into workout_templates(title) values ('x')$q$)
+              and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select invite_athlete('nuovo@x', 'coaching')$q$) like 'ERR:%periodo di prova%', 'prova finita: sola lettura');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-000000002603', $q$select 1 from professional_profiles where display_name = 'Olga'$q$) = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000026a1', $q$select 1 from professional_profiles where display_name = 'Olga'$q$) = 1
+              and pg_temp.try('a0000000-0000-0000-0000-000000002603', $q$select request_professional('c0000000-0000-0000-0000-0000000026a1', 'coaching')$q$) like 'ERR:%al momento%'
+              and pg_temp.rows('a0000000-0000-0000-0000-000000002601', $q$insert into check_ins(athlete_id,checkin_date,weight_kg) values ('a0000000-0000-0000-0000-000000002601',current_date,60)$q$) = 1, 'fuori dalla vetrina, ma l''atleta continua a usare l''app');
+select pg_temp.as_backend();
+insert into assignment_invitations (email, professional_id, assignment_type) values ('tardi@x', 'c0000000-0000-0000-0000-0000000026a1', 'coaching');
+insert into auth.users (id, email, raw_user_meta_data) values ('a0000000-0000-0000-0000-000000002650', 'tardi@x', '{"role":"atleta"}');
+select pg_temp.ok(pg_temp.chk($q$select status = 'pending' from athlete_assignments where athlete_id = 'a0000000-0000-0000-0000-000000002650'$q$)
+              and pg_temp.try('a0000000-0000-0000-0000-000000002650', $q$update athlete_assignments set status = 'active'$q$) like 'ERR:%al momento%', 'un invito di chi è scaduto non blocca l''iscrizione, ma non si può accettare');
+select pg_temp.as_backend();
+update billing_accounts set plan = 'starter', status = 'active' where user_id = 'c0000000-0000-0000-0000-0000000026a1';
+insert into athlete_assignments (athlete_id, professional_id, assignment_type, status)
+  select id, 'c0000000-0000-0000-0000-0000000026a1', 'coaching', 'active' from auth.users where email ~ '^b([3-9]|1[0-5])@x$';
+select pg_temp.ok(billing_athlete_count('c0000000-0000-0000-0000-0000000026a1') = 15
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000026a1', $q$update workout_plans set title = 'Prova26b' where title = 'Prova26'$q$) = 1
+              and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select invite_athlete('b16@x', 'coaching')$q$) like 'ERR:%15 atleti%'
+              and pg_temp.try('a0000000-0000-0000-0000-000000002650', $q$update athlete_assignments set status = 'active'$q$) like 'ERR:%al momento%'
+              and pg_temp.rows('a0000000-0000-0000-0000-000000002601', $q$update athlete_assignments set status = 'paused'$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-000000002601', $q$update athlete_assignments set status = 'active'$q$) = 1, 'Starter si ferma a 15 atleti, le pause non liberano posti');
+select pg_temp.as_backend();
+update billing_accounts set plan = 'pro', status = 'past_due' where user_id = 'c0000000-0000-0000-0000-0000000026a1';
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-000000002650', $q$update athlete_assignments set status = 'active'$q$) = 1
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('memb@x')$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', 'select delete_my_account()'), 'Pro senza limite anche mentre Stripe ritenta; niente colleghi, niente account eliminato con abbonamento aperto');
+select pg_temp.as_backend();
+update billing_accounts set plan = 'studio', status = 'active' where user_id = 'c0000000-0000-0000-0000-0000000026a1';
+update billing_accounts set trial_ends_at = now() - interval '1 day' where user_id = 'd0000000-0000-0000-0000-0000000026a1';
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member(' Memb@X ')$q$) like 'OK:%'
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('owner@x')$q$)
+              and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('s1@x')$q$) like 'OK:%'
+              and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('s2@x')$q$) like 'OK:%'
+              and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('s3@x')$q$) like 'OK:%'
+              and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('s4@x')$q$) like 'ERR:%5 professionisti%', 'Studio: cinque posti, titolare compreso');
+select pg_temp.as_backend();
+select id as invito from studio_members where email = 'memb@x' \gset
+select pg_temp.ok((select source from billing_state('d0000000-0000-0000-0000-0000000026a1')) = 'expired'
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000026a2', format('select studio_accept(%L)', :'invito'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000026a2', format('select studio_remove_member(%L)', :'invito'))
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000026a1', $q$select 1 where my_billing()->'invites'->0->>'owner' = 'Olga'$q$) = 1
+              and pg_temp.try('d0000000-0000-0000-0000-0000000026a1', format('select studio_accept(%L)', :'invito')) like 'OK:%', 'l''invito lo accetta solo il destinatario');
+select pg_temp.ok((select source from billing_state('d0000000-0000-0000-0000-0000000026a1')) = 'studio'
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000026a1', $q$select 1 from workout_plans where title = 'Prova26b'$q$) = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000026a2', 'select 1 from studio_members') = 0
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000026a1', 'select 1 from studio_members') = 1, 'il collega è coperto, ma non vede gli atleti del titolare');
+select pg_temp.as_backend();
+update billing_accounts set status = 'canceled' where user_id = 'c0000000-0000-0000-0000-0000000026a1';
+select pg_temp.ok((select source from billing_state('d0000000-0000-0000-0000-0000000026a1')) = 'expired' and (select source from billing_state('c0000000-0000-0000-0000-0000000026a1')) = 'expired'
+              and pg_temp.try('d0000000-0000-0000-0000-0000000026a1', format('select studio_remove_member(%L)', :'invito')) like 'OK:%'
+              and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', 'select delete_my_account()') like 'OK:%'
+              and pg_temp.chk($q$select not exists (select 1 from billing_accounts where user_id = 'c0000000-0000-0000-0000-0000000026a1')$q$), 'disdetta: si chiude per tutti; poi l''account si può eliminare');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

@@ -1,0 +1,303 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
+import { ConfirmButton } from "@/components/ConfirmButton";
+import { PageHeader } from "@/components/PageHeader";
+import { Field } from "@/components/plans/PlanFields";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/hooks/useAuth";
+import { useBilling } from "@/hooks/useBilling";
+import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { PLANS, billingKey, callBilling, daysLeft, planName, type Billing as BillingData, type PlanId } from "@/lib/billing";
+import { formatDate } from "@/lib/dates";
+import { unwrap } from "@/lib/query";
+
+const onError = (e: Error) =>
+  toast({ title: "Operazione non riuscita", description: e.message, variant: "destructive" });
+
+export default function Billing() {
+  const [params] = useSearchParams();
+  const paid = params.get("esito") === "ok";
+  const { data, isPending, error, isPro } = useBilling(paid);
+
+  return (
+    <div className="p-6 md:p-10 max-w-5xl mx-auto">
+      <PageHeader title="Abbonamento" description="Il tuo piano, i pagamenti e le fatture." />
+      {!isPro ? (
+        <p className="text-muted-foreground">Per gli atleti Movera è gratuito: non c'è nessun abbonamento da gestire.</p>
+      ) : error ? (
+        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+      ) : isPending ? (
+        <Skeleton className="h-96" />
+      ) : (
+        <div className="space-y-8">
+          {data.invites.map((i) => <InviteCard key={i.id} invite={i} />)}
+          <Status data={data} waiting={paid && !data.subscription} />
+          {!data.studio && <Plans data={data} />}
+          {data.source === "subscription" && data.plan === "studio" && <Team />}
+          <p className="text-sm text-muted-foreground">
+            Prezzi al mese, IVA 22% esclusa. I pagamenti sono gestiti da Stripe: Movera non vede e non conserva i dati della carta.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function useRefresh() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: billingKey(user?.id) });
+    queryClient.invalidateQueries({ queryKey: ["studio"] });
+  };
+}
+
+/** Apre una pagina di Stripe (pagamento o gestione). */
+function useStripePage() {
+  return useMutation({
+    mutationFn: async ({ action, plan }: { action: "checkout" | "portal"; plan?: PlanId }) => {
+      const { url } = await callBilling(action, plan);
+      if (!url) throw new Error("Pagina di pagamento non disponibile. Riprova.");
+      window.location.assign(url);
+    },
+    onError,
+  });
+}
+
+function describe(data: BillingData): string {
+  const sub = data.subscription;
+  if (data.source === "studio") return `Sei nello studio di ${data.studio?.owner}: il suo piano copre anche te, senza limite di atleti.`;
+  if (data.source === "trial") return `Hai tutte le funzioni, senza limite di atleti, fino al ${formatDate(data.trial_ends_at!)}. Poi scegli un piano.`;
+  if (data.source === "expired") {
+    return sub
+      ? "Il pagamento non è riuscito e l'abbonamento è sospeso: aggiorna la carta per riprendere."
+      : "Vedi ancora i dati dei tuoi atleti, ma non puoi modificarli né aggiungere atleti finché non scegli un piano.";
+  }
+  const date = sub?.current_period_end ? formatDate(sub.current_period_end) : "";
+  if (sub?.status === "past_due") return "L'ultimo pagamento non è riuscito: aggiorna la carta da \"Pagamenti e fatture\".";
+  if (sub?.cancel_at_period_end) return `Hai disdetto: il piano resta attivo fino al ${date}, poi passi in sola lettura.`;
+  if (sub?.status === "trialing") return `La prova gratuita continua fino al ${date}. Il primo pagamento parte quel giorno.`;
+  return `Si rinnova il ${date}.`;
+}
+
+function Status({ data, waiting }: { data: BillingData; waiting: boolean }) {
+  const refresh = useRefresh();
+  const stripe = useStripePage();
+  const leave = useMutation({
+    mutationFn: async (id: string) => unwrap(await supabase.rpc("studio_remove_member", { _id: id })),
+    onSuccess: () => toast({ title: "Sei uscito dallo studio" }),
+    onError,
+    onSettled: refresh,
+  });
+  const days = daysLeft(data.trial_ends_at);
+  const title =
+    data.source === "trial" ? `Prova gratuita: ${days === 1 ? "1 giorno" : `${days} giorni`}`
+    : data.source === "expired" ? "Sola lettura"
+    : `Piano ${planName(data.plan)}`;
+
+  return (
+    <section aria-label="Situazione attuale">
+      <Card className="p-6 border-border/60 space-y-4">
+        {waiting ? (
+          <p role="status">Pagamento ricevuto: stiamo attivando il piano, di solito bastano pochi secondi.</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-xl font-bold">{title}</h2>
+              <Badge variant="outline">
+                {data.athletes} {data.max_athletes !== null ? `di ${data.max_athletes} atleti` : data.athletes === 1 ? "atleta" : "atleti"}
+              </Badge>
+            </div>
+            <p className="text-muted-foreground">{describe(data)}</p>
+          </>
+        )}
+        {data.studio && data.subscription && !data.subscription.cancel_at_period_end && (
+          <p className="text-sm">Hai anche un abbonamento tuo, che continua a rinnovarsi: puoi disdirlo da "Pagamenti e fatture".</p>
+        )}
+        <div className="flex flex-wrap gap-3">
+          {data.has_customer && (
+            <Button variant="outline" disabled={stripe.isPending} onClick={() => stripe.mutate({ action: "portal" })}>
+              Pagamenti e fatture
+            </Button>
+          )}
+          {data.studio && (
+            <ConfirmButton
+              variant="outline"
+              disabled={leave.isPending}
+              title="Uscire dallo studio?"
+              description="Non sarai più coperto dal suo piano: per continuare a lavorare ti servirà un abbonamento tuo."
+              confirmLabel="Esci"
+              onConfirm={() => leave.mutate(data.studio!.id)}
+            >
+              Esci dallo studio
+            </ConfirmButton>
+          )}
+        </div>
+      </Card>
+    </section>
+  );
+}
+
+function Plans({ data }: { data: BillingData }) {
+  const refresh = useRefresh();
+  const stripe = useStripePage();
+  const sub = data.subscription;
+  const change = useMutation({
+    mutationFn: (plan: PlanId) => callBilling("change", plan),
+    onSuccess: (_d, plan) => toast({ title: `Ora hai il piano ${planName(plan)}` }),
+    onError,
+    onSettled: refresh,
+  });
+  const busy = stripe.isPending || change.isPending;
+
+  return (
+    <section aria-label="Piani" className="grid gap-4 md:grid-cols-3">
+      {PLANS.map((p) => {
+        const tooSmall = p.maxAthletes !== null && data.athletes > p.maxAthletes;
+        return (
+          <Card key={p.id} className={`flex flex-col gap-4 p-6 ${sub?.plan === p.id ? "border-primary" : "border-border/60"}`}>
+            <div>
+              <h3 className="font-display text-lg font-bold">{p.name}</h3>
+              <p><span className="font-display text-3xl font-bold">{p.euro} €</span> al mese</p>
+            </div>
+            <ul className="flex-1 space-y-1 text-sm text-muted-foreground">
+              <li>{p.maxAthletes ? `Fino a ${p.maxAthletes} atleti` : "Atleti senza limite"}</li>
+              <li>{p.seats > 1 ? `Fino a ${p.seats} professionisti, te compreso` : "1 professionista"}</li>
+              <li>Tutte le funzioni</li>
+            </ul>
+            {sub?.plan === p.id ? (
+              <Button variant="outline" disabled>Il tuo piano</Button>
+            ) : tooSmall ? (
+              <p className="text-sm text-muted-foreground">Segui {data.athletes} atleti: serve un piano più grande.</p>
+            ) : sub ? (
+              <ConfirmButton
+                variant="outline"
+                disabled={busy}
+                aria-label={`Passa a ${p.name}`}
+                title={`Passare al piano ${p.name}?`}
+                description={
+                  "Il cambio è immediato. Se il nuovo piano costa di più paghi subito la differenza per i giorni restanti, se costa meno la scaliamo dal prossimo pagamento." +
+                  (sub.plan === "studio" ? " I colleghi del tuo studio non saranno più coperti." : "")
+                }
+                confirmLabel={`Passa a ${p.name}`}
+                onConfirm={() => change.mutate(p.id)}
+              >
+                Passa a {p.name}
+              </ConfirmButton>
+            ) : (
+              <Button disabled={busy} aria-label={`Scegli ${p.name}`} onClick={() => stripe.mutate({ action: "checkout", plan: p.id })}>
+                Scegli {p.name}
+              </Button>
+            )}
+          </Card>
+        );
+      })}
+    </section>
+  );
+}
+
+function InviteCard({ invite }: { invite: BillingData["invites"][number] }) {
+  const refresh = useRefresh();
+  const answer = useMutation({
+    mutationFn: async (accept: boolean) =>
+      unwrap(await supabase.rpc(accept ? "studio_accept" : "studio_remove_member", { _id: invite.id })),
+    onSuccess: (_d, accept) => toast({ title: accept ? "Sei entrato nello studio" : "Invito rifiutato" }),
+    onError,
+    onSettled: refresh,
+  });
+  return (
+    <Card className="flex flex-wrap items-center justify-between gap-3 border-primary/40 bg-primary-soft p-5">
+      <p className="text-sm">
+        <strong>{invite.owner}</strong> ti ha aggiunto al suo piano Studio. Non vedrà i tuoi atleti, né tu i suoi.
+      </p>
+      <div className="flex gap-2">
+        <Button size="sm" disabled={answer.isPending} onClick={() => answer.mutate(true)}>Accetta</Button>
+        <Button size="sm" variant="outline" disabled={answer.isPending} onClick={() => answer.mutate(false)}>Rifiuta</Button>
+      </div>
+    </Card>
+  );
+}
+
+/** Colleghi coperti dal piano Studio. */
+function Team() {
+  const { user } = useAuth();
+  const refresh = useRefresh();
+  const [email, setEmail] = useState("");
+  const seats = PLANS.find((p) => p.id === "studio")!.seats;
+  const members = useQuery({
+    queryKey: ["studio", user?.id],
+    queryFn: async () =>
+      unwrap(await supabase.from("studio_members").select("id, email, member_id").eq("owner_id", user!.id).order("created_at")),
+    enabled: !!user,
+  });
+  const add = useMutation({
+    mutationFn: async () => unwrap(await supabase.rpc("studio_add_member", { _email: email.trim() })),
+    onSuccess: () => {
+      toast({ title: "Collega aggiunto", description: "Avvisalo tu: troverà l'invito nella pagina Abbonamento." });
+      setEmail("");
+    },
+    onError,
+    onSettled: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: async (id: string) => unwrap(await supabase.rpc("studio_remove_member", { _id: id })),
+    onSuccess: () => toast({ title: "Collega rimosso" }),
+    onError,
+    onSettled: refresh,
+  });
+  const rows = members.data ?? [];
+
+  return (
+    <section aria-label="Il tuo studio">
+      <Card className="p-6 border-border/60 space-y-5">
+        <div>
+          <h2 className="font-display text-xl font-bold">Il tuo studio ({rows.length + 1} di {seats})</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Il tuo piano copre anche i colleghi. Ognuno usa il proprio account e vede solo i propri atleti.
+          </p>
+        </div>
+        {members.error && <p className="text-sm text-destructive">Errore caricamento: {members.error.message}</p>}
+        {rows.length > 0 && (
+          <ul className="divide-y divide-border/60">
+            {rows.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <span className="min-w-0 break-all text-sm">
+                  {m.email} <span className="text-muted-foreground">{m.member_id ? "attivo" : "deve accettare"}</span>
+                </span>
+                <ConfirmButton
+                  size="sm"
+                  variant="ghost"
+                  disabled={remove.isPending}
+                  aria-label={`Rimuovi ${m.email}`}
+                  title={`Rimuovere ${m.email}?`}
+                  description="Non sarà più coperto dal tuo piano. Conserva il suo account e i suoi atleti."
+                  confirmLabel="Rimuovi"
+                  onConfirm={() => remove.mutate(m.id)}
+                >
+                  Rimuovi
+                </ConfirmButton>
+              </li>
+            ))}
+          </ul>
+        )}
+        {rows.length < seats - 1 && (
+          <form
+            className="flex flex-wrap items-end gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              add.mutate();
+            }}
+          >
+            <Field className="flex-1 min-w-52" label="Email del collega" type="email" required autoComplete="off" value={email} onChange={setEmail} />
+            <Button type="submit" disabled={add.isPending || !email.trim()}>Aggiungi</Button>
+          </form>
+        )}
+      </Card>
+    </section>
+  );
+}

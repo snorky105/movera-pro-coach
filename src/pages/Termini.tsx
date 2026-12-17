@@ -5,7 +5,7 @@ export default function Termini() {
         <h1 className="font-display text-4xl md:text-5xl font-bold tracking-tight">
           Termini e Condizioni
         </h1>
-        <p className="text-sm text-muted-foreground">Ultimo aggiornamento: 29 aprile 2026</p>
+        <p className="text-sm text-muted-foreground">Ultimo aggiornamento: 17 dicembre 2026</p>
       </header>
 
       <section className="space-y-4">
@@ -36,10 +36,13 @@ export default function Termini() {
       <section className="space-y-4">
         <h2 className="font-display text-2xl font-bold">4. Abbonamenti e pagamenti</h2>
         <ul className="list-disc list-inside space-y-2 text-muted-foreground marker:text-primary">
-          <li>Gli abbonamenti sono mensili o annuali, con rinnovo automatico.</li>
-          <li>Puoi cancellare in qualsiasi momento dal tuo pannello.</li>
-          <li>I prezzi indicati sono IVA esclusa, salvo diversamente specificato.</li>
-          <li>Non sono previsti rimborsi per periodi parzialmente fruiti.</li>
+          <li>Per gli atleti Movera è gratuito. Gli abbonamenti sono per coach, preparatori e nutrizionisti che agiscono per la propria attività professionale.</li>
+          <li>La prova gratuita dura 30 giorni, senza carta. Alla fine, se non scegli un piano, l'account passa in sola lettura.</li>
+          <li>Gli abbonamenti sono mensili, si pagano in anticipo e si rinnovano da soli. Se ti abboni durante la prova, il primo pagamento parte alla sua fine.</li>
+          <li>Puoi disdire quando vuoi dalla pagina Abbonamento: il piano resta attivo fino alla fine del periodo pagato.</li>
+          <li>Se cambi piano, la differenza è calcolata sui giorni restanti. Non sono previsti altri rimborsi per periodi usati in parte.</li>
+          <li>I prezzi sono IVA esclusa. I pagamenti sono gestiti da Stripe.</li>
+          <li>Ti avvisiamo di un aumento di prezzo con almeno 30 giorni di anticipo.</li>
         </ul>
       </section>
 

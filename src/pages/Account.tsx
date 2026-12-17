@@ -263,7 +263,7 @@ function DeleteSection() {
         {roles.includes("atleta") && (
           <li>Check-in, misure, foto, diario, anamnesi, schede, piani alimentari e appuntamenti vengono eliminati, anche per i tuoi professionisti.</li>
         )}
-        {isPro && <li>Esci dalla vetrina e perdi l'accesso ai tuoi atleti, che conservano le schede e i piani ricevuti. Le tue note private e i tuoi modelli vengono eliminati.</li>}
+        {isPro && <li>Esci dalla vetrina e perdi l'accesso ai tuoi atleti, che conservano le schede e i piani ricevuti. Le tue note private e i tuoi modelli vengono eliminati. Un eventuale abbonamento si chiude subito, senza rimborso dei giorni restanti.</li>}
       </ul>
       <AlertDialog onOpenChange={() => setWord("")}>
         <AlertDialogTrigger asChild>

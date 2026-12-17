@@ -33,6 +33,7 @@ const Showcase = lazy(() => import("./pages/Showcase"));
 const Progressi = lazy(() => import("./pages/Progressi"));
 const Calendario = lazy(() => import("./pages/Calendario"));
 const Account = lazy(() => import("./pages/Account"));
+const Billing = lazy(() => import("./pages/Billing"));
 const Activity = lazy(() => import("./pages/Activity"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Privacy = lazy(() => import("./pages/Privacy"));
@@ -74,6 +75,7 @@ const App = () => (
             >
               <Route index element={<RoleHomeRedirect />} />
               <Route path="account" element={<Account />} />
+              <Route path="abbonamento" element={<Billing />} />
               <Route path="coach" element={roleArea("coach")}>
                 <Route index element={<Dashboard />} />
                 <Route path="atleti" element={<Atleti />} />

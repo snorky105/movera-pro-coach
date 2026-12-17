@@ -26,6 +26,7 @@ export default function Privacy() {
           <li><strong className="text-foreground">Dati dell'account</strong>: nome, email, foto profilo se la carichi, ruolo e password (conservata solo in forma cifrata). Se accedi con Google riceviamo da Google nome, email e immagine del profilo.</li>
           <li><strong className="text-foreground">Dati relativi alla salute</strong>: peso e misure corporee, foto dei progressi, sonno, passi e check-in, allenamenti, piani alimentari, diario alimentare, anamnesi e allergie. Li inserisci tu o il professionista che hai accettato.</li>
           <li><strong className="text-foreground">Dati professionali</strong>: per coach e nutrizionisti, il profilo mostrato nella vetrina e i dati degli atleti seguiti.</li>
+          <li><strong className="text-foreground">Dati di pagamento</strong>: per chi si abbona, piano, stato dei pagamenti e dati di fatturazione. I dati della carta li tratta solo Stripe.</li>
           <li><strong className="text-foreground">Dati tecnici</strong>: registro degli accessi e delle attività, errori dell'app e tipo di browser. I fornitori dell'infrastruttura trattano anche l'indirizzo IP per far funzionare e proteggere il servizio.</li>
           <li><strong className="text-foreground">Messaggi</strong>: quello che ci scrivi dal modulo contatti, con nome ed email.</li>
         </ul>
@@ -62,6 +63,7 @@ export default function Privacy() {
           <li><strong className="text-foreground">Supabase</strong>: database, accessi e file, con server in Irlanda.</li>
           <li><strong className="text-foreground">Cloudflare</strong>: distribuzione del sito e inoltro della posta.</li>
           <li><strong className="text-foreground">Resend</strong>: invio delle email di servizio.</li>
+          <li><strong className="text-foreground">Stripe</strong>: pagamenti e fatturazione degli abbonamenti.</li>
           <li><strong className="text-foreground">Google</strong>: solo se scegli di accedere con Google.</li>
         </ul>
         <p className="text-muted-foreground leading-relaxed">
@@ -74,6 +76,7 @@ export default function Privacy() {
         <ul className="list-disc list-inside space-y-2 text-muted-foreground marker:text-primary">
           <li><strong className="text-foreground">Account e dati inseriti</strong>: finché l'account è attivo. Se lo elimini vengono cancellati; possono restare per pochi giorni nelle copie di sicurezza.</li>
           <li><strong className="text-foreground">Consensi</strong>: data e versione di quelli dati e revocati, finché esiste l'account.</li>
+          <li><strong className="text-foreground">Documenti fiscali</strong>: 10 anni, come richiede la legge.</li>
           <li><strong className="text-foreground">Registro di accessi e attività</strong>: 12 mesi.</li>
           <li><strong className="text-foreground">Email di servizio inviate</strong>: 30 giorni.</li>
           <li><strong className="text-foreground">Messaggi del modulo contatti</strong>: 12 mesi.</li>

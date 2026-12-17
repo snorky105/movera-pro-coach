@@ -50,7 +50,7 @@ export default function Cookie() {
         <h2 className="font-display text-2xl font-bold">3. Servizi esterni</h2>
         <p className="text-muted-foreground leading-relaxed">
           Se scegli "Continua con Google" passi dal sito di Google, che può usare i propri cookie secondo le sue regole.
-          Cloudflare, che distribuisce il sito, può usare cookie tecnici di sicurezza.
+          Lo stesso vale per Stripe quando paghi o gestisci l'abbonamento. Cloudflare, che distribuisce il sito, può usare cookie tecnici di sicurezza.
         </p>
       </section>
 

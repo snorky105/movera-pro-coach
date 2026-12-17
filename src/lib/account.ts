@@ -1,5 +1,6 @@
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { callBilling, fetchBilling } from "@/lib/billing";
 import { unwrap } from "@/lib/query";
 
 const AVATARS = "avatars";
@@ -56,6 +57,8 @@ async function emptyFolder(bucket: string, folder: string) {
 
 /** Irreversibile. Prima i file: dopo la cancellazione dell'utente nessuno potrebbe più eliminarli. */
 export async function deleteAccount(userId: string) {
+  // Per primo: senza account non si potrebbe più disdire.
+  if ((await fetchBilling()).subscription) await callBilling("cancel");
   await emptyFolder("progress-photos", userId);
   await emptyFolder(AVATARS, userId);
   unwrap(await supabase.rpc("delete_my_account"));
