@@ -1008,6 +1008,7 @@ select pg_temp.as_backend();
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
   ('c0000000-0000-0000-0000-0000000028a1', 'sportc@x', now(), '{"role":"coach"}'), ('c0000000-0000-0000-0000-0000000028a2', 'sportc2@x', now(), '{"role":"coach"}'),
   ('d0000000-0000-0000-0000-0000000028a1', 'sportn@x', now(), '{"role":"nutrizionista"}'), ('a0000000-0000-0000-0000-0000000028a1', 'sporta@x', now(), '{"role":"atleta"}');
+insert into health_consents (user_id, version) values ('a0000000-0000-0000-0000-0000000028a1', health_consent_version());
 insert into athlete_assignments (athlete_id, professional_id, assignment_type, status) values
   ('a0000000-0000-0000-0000-0000000028a1', 'c0000000-0000-0000-0000-0000000028a1', 'coaching', 'active'), ('a0000000-0000-0000-0000-0000000028a1', 'd0000000-0000-0000-0000-0000000028a1', 'nutrition', 'active');
 select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000028a1', $q$insert into performance_tests (athlete_id, test, value) values ('a0000000-0000-0000-0000-0000000028a1', 'run-5k', 1500)$q$) = 1 and pg_temp.rows('c0000000-0000-0000-0000-0000000028a1', $q$insert into performance_tests (athlete_id, test, value) values ('a0000000-0000-0000-0000-0000000028a1', 'run-5k', 1450)$q$) = 1, 'atleta e coach registrano i test');
