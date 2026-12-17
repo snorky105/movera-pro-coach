@@ -1,9 +1,9 @@
-name: CI
+name: CI e deploy staging
 
 on:
   pull_request:
   push:
-    branches: [main, chore/ci-deploy]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Su main un deploy iniziato va sempre portato a termine.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   frontend:
@@ -61,3 +62,60 @@ jobs:
             exit 1
           fi
           echo "PASS: $(grep -c 'PASS:' rls.log)"
+
+  # Ogni modifica che arriva su main aggiorna lo staging, solo se i controlli sono verdi.
+  # Ordine: database, funzioni, sito. Le migrazioni devono quindi restare compatibili con il
+  # sito già online: prima si aggiunge, si rimuove in un rilascio successivo.
+  deploy-staging:
+    needs: [frontend, database]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging
+      url: https://staging.fitnessbymovera.com
+    env:
+      # Valori pubblici: finiscono comunque nel browser. Le chiavi riservate stanno nei secret.
+      PROJECT_REF: fiixhdzpnfmipiypjwei
+      SITE_URL: https://staging.fitnessbymovera.com
+      VITE_SUPABASE_URL: https://fiixhdzpnfmipiypjwei.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_IZqSYeR1cKM1sVWYZb8YTQ_55_2Ch9A
+      CLOUDFLARE_ACCOUNT_ID: 87ebfdabf0a236ae2603241b8a42af5b
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.6.0
+      - run: npm ci
+      # Prima dei passaggi che modificano qualcosa: se la build fallisce non cambia nulla.
+      - run: npm run build
+      - name: Migrazioni
+        run: supabase db push --remote="$PROJECT_REF" --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Edge Function
+        run: supabase functions deploy --use-api --remote="$PROJECT_REF" --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Sito
+        run: npx wrangler deploy --message "$GITHUB_SHA"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Verifica online
+        run: |
+          js=$(basename dist/assets/index-*.js)
+          for i in $(seq 1 12); do
+            curl -fsS "$SITE_URL/" | grep -q "$js" && ok=1 && break
+            sleep 5
+          done
+          test "${ok:-}" = 1 || { echo "::error::Il sito non serve la nuova versione"; exit 1; }
+          # Senza chiave la funzione deve esistere e rifiutare la richiesta.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$VITE_SUPABASE_URL/functions/v1/send-emails")
+          test "$code" = 401 || { echo "::error::send-emails risponde $code invece di 401"; exit 1; }
