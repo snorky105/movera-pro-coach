@@ -9,6 +9,7 @@ import {
   parsePace,
   type ExerciseKind,
 } from "@/lib/effort";
+import { isMuscle, type Muscle } from "@/lib/muscles";
 import { parseNumber, rangeError, toInput } from "@/lib/numbers";
 
 type Prescription = Pick<
@@ -30,7 +31,8 @@ export type BlockData = {
   id?: string;
   title: string;
   notes: string | null;
-  exercises: (Prescription & { id?: string })[];
+  /** I muscoli mancano nei modelli salvati prima che esistessero. */
+  exercises: (Prescription & Partial<Pick<Tables<"workout_exercises">, "muscle" | "secondary_muscles">> & { id?: string })[];
 };
 
 export type ExerciseForm = {
@@ -48,6 +50,9 @@ export type ExerciseForm = {
   rest: string;
   rpe: string;
   notes: string;
+  /** Scelti a mano; null = riconosciuti dal nome. */
+  muscle: Muscle | null;
+  secondary: Muscle[] | null;
 };
 export type BlockForm = { key: string; id?: string; title: string; notes: string; exercises: ExerciseForm[] };
 
@@ -61,7 +66,7 @@ export const KIND_FIELDS: Record<ExerciseKind, EffortField[]> = {
   time: ["duration", "distance", "load"],
 };
 
-export const newExercise = (kind: ExerciseKind, exercise_name = ""): ExerciseForm => ({
+export const newExercise = (kind: ExerciseKind, exercise_name = "", muscle: Muscle | null = null): ExerciseForm => ({
   key: crypto.randomUUID(),
   kind,
   exercise_name,
@@ -74,6 +79,8 @@ export const newExercise = (kind: ExerciseKind, exercise_name = ""): ExerciseFor
   rest: "",
   rpe: "",
   notes: "",
+  muscle,
+  secondary: muscle && [],
 });
 
 export const newBlock = (n: number): BlockForm => ({
@@ -103,6 +110,8 @@ export const toForm = (blocks?: BlockData[]): BlockForm[] =>
       rest: toInput(e.rest_seconds),
       rpe: toInput(e.rpe),
       notes: e.notes ?? "",
+      muscle: isMuscle(e.muscle) ? e.muscle : null,
+      secondary: e.secondary_muscles?.filter(isMuscle) ?? null,
     })),
   })) ?? [newBlock(1)];
 
@@ -123,6 +132,8 @@ export const copyBlocks = (blocks: BlockData[]): BlockData[] =>
       rest_seconds: e.rest_seconds,
       rpe: e.rpe,
       notes: e.notes,
+      muscle: e.muscle ?? null,
+      secondary_muscles: e.secondary_muscles ?? null,
     })),
   }));
 
@@ -138,6 +149,36 @@ export function effortError(label: string, distance: number | null, duration: nu
   return null;
 }
 
+const numbersOf = (e: ExerciseForm) => {
+  const uses = (f: EffortField) => KIND_FIELDS[e.kind].includes(f);
+  return {
+    sets: parseNumber(e.sets),
+    load_kg: uses("load") ? parseNumber(e.load) : null,
+    distance_m: uses("distance") ? parseDistance(e.distance, e.kind) : null,
+    duration_s: uses("duration") ? parseDuration(e.duration) : null,
+    pace_s_km: uses("pace") ? parsePace(e.pace, e.kind) : null,
+    rest_seconds: parseNumber(e.rest),
+    rpe: parseNumber(e.rpe),
+  };
+};
+const contentOf = (e: ExerciseForm) => ({
+  exercise_name: e.exercise_name.trim(),
+  kind: e.kind,
+  reps: (KIND_FIELDS[e.kind].includes("reps") && e.reps.trim()) || null,
+  muscle: e.muscle,
+  secondary_muscles: e.muscle && e.secondary,
+});
+
+/** Esercizi mentre si scrive, per volume e durata: ciò che non è ancora valido conta come vuoto. */
+export const draftExercises = (b: BlockForm) =>
+  b.exercises.map((e) => {
+    const n = numbersOf(e);
+    const valid = Object.fromEntries(
+      Object.entries(n).map(([k, v]) => [k, v !== null && Number.isFinite(v) && v >= 0 ? v : null]),
+    ) as typeof n;
+    return { ...contentOf(e), ...valid };
+  });
+
 /** Valida i blocchi e li converte nel formato di save_workout_plan. */
 export function buildBlocks(blocks: BlockForm[]): { error?: string; blocks?: Json } {
   const out = [];
@@ -147,16 +188,7 @@ export function buildBlocks(blocks: BlockForm[]): { error?: string; blocks?: Jso
     for (const e of b.exercises) {
       const name = e.exercise_name.trim();
       if (!name) return { error: `${b.title}: c'è un esercizio senza nome.` };
-      const uses = (f: EffortField) => KIND_FIELDS[e.kind].includes(f);
-      const n = {
-        sets: parseNumber(e.sets),
-        load_kg: uses("load") ? parseNumber(e.load) : null,
-        distance_m: uses("distance") ? parseDistance(e.distance, e.kind) : null,
-        duration_s: uses("duration") ? parseDuration(e.duration) : null,
-        pace_s_km: uses("pace") ? parsePace(e.pace, e.kind) : null,
-        rest_seconds: parseNumber(e.rest),
-        rpe: parseNumber(e.rpe),
-      };
+      const n = numbersOf(e);
       const invalid =
         rangeError([
           [n.sets, { label: `${name}, ${e.kind === "load" ? "serie" : "ripetute"}`, min: 1, max: 50, integer: true }],
@@ -169,10 +201,8 @@ export function buildBlocks(blocks: BlockForm[]): { error?: string; blocks?: Jso
         return { error: `${name}: controlla il valore di "${KINDS[e.kind].pace}".` };
       exercises.push({
         id: e.id ?? null,
-        exercise_name: name,
-        kind: e.kind,
+        ...contentOf(e),
         ...n,
-        reps: (uses("reps") && e.reps.trim()) || null,
         notes: e.notes.trim() || null,
       });
     }

@@ -10,9 +10,10 @@ import { parseNumber, rangeError, toInput } from "@/lib/numbers";
 import type { WorkoutExercise } from "@/lib/plans";
 import { unwrap } from "@/lib/query";
 import { describeSets, lastSession, setLogsKey, type SetLog } from "@/lib/setLogs";
+import { DEFAULT_REST, fetchPreviousSets, newRecord } from "@/lib/training";
 import { effortError } from "@/lib/workoutForm";
 
-type Props = { athleteId: string; exercise: WorkoutExercise; logs: SetLog[]; today: string };
+type Props = { athleteId: string; exercise: WorkoutExercise; logs: SetLog[]; today: string; onRest: (seconds: number) => void };
 type SetForm = { reps: string; load: string; distance: string; duration: string };
 type Row = Pick<SetLog, "set_number" | "reps" | "load_kg" | "distance_m" | "duration_s">;
 
@@ -21,7 +22,7 @@ const isEmpty = (r: Row) =>
   r.reps === null && r.load_kg === null && r.distance_m === null && r.duration_s === null;
 
 /** Ciò che l'atleta ha eseguito oggi per un esercizio della scheda. */
-export function SetLogger({ athleteId, exercise, logs, today }: Props) {
+export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
   const queryClient = useQueryClient();
   const { kind } = exercise;
   const previous = lastSession(logs, exercise.id, today);
@@ -88,8 +89,17 @@ export function SetLogger({ athleteId, exercise, logs, today }: Props) {
             .in("set_number", cleared),
         );
       }
+      // Le serie sono già salvate: se il confronto non riesce si rinuncia solo all'avviso.
+      const before = await fetchPreviousSets(athleteId, exercise.exercise_name, today).catch(() => []);
+      const record = newRecord(before, filled);
+      return record === newRecord(before, done) ? null : record;
     },
-    onSuccess: () => toast({ title: "Serie salvate", description: exercise.exercise_name }),
+    onSuccess: (record) =>
+      toast(
+        record
+          ? { title: "Nuovo record personale!", description: `${exercise.exercise_name}: ${record}` }
+          : { title: "Serie salvate", description: exercise.exercise_name },
+      ),
     onError: (e) => toast({ title: "Serie non salvate", description: e.message, variant: "destructive" }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: setLogsKey(athleteId) }),
   });
@@ -155,7 +165,7 @@ export function SetLogger({ athleteId, exercise, logs, today }: Props) {
           );
         })}
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" disabled={save.isPending}>
           {save.isPending ? "Salvataggio..." : "Salva serie"}
         </Button>
@@ -168,6 +178,17 @@ export function SetLogger({ athleteId, exercise, logs, today }: Props) {
         >
           Aggiungi serie
         </Button>
+        {(kind === "load" || !!exercise.rest_seconds) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={`Avvia recupero, ${exercise.exercise_name}`}
+            onClick={() => onRest(exercise.rest_seconds || DEFAULT_REST)}
+          >
+            Recupero {formatDuration(exercise.rest_seconds || DEFAULT_REST)}
+          </Button>
+        )}
       </div>
     </form>
   );

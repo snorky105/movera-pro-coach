@@ -987,6 +987,22 @@ select pg_temp.ok((select source from billing_state('d0000000-0000-0000-0000-000
               and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', 'select delete_my_account()') like 'OK:%'
               and pg_temp.chk($q$select not exists (select 1 from billing_accounts where user_id = 'c0000000-0000-0000-0000-0000000026a1')$q$), 'disdetta: si chiude per tutti; poi l''account si può eliminare');
 
+-- ---------------- 27. muscoli degli esercizi ---------------------------------
+select pg_temp.as_backend();
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
+  ('c0000000-0000-0000-0000-0000000027a1', 'muscoli@x', now(), '{"role":"coach"}'), ('a0000000-0000-0000-0000-0000000027a1', 'muscolia@x', now(), '{"role":"atleta"}');
+insert into health_consents (user_id, version) values ('a0000000-0000-0000-0000-0000000027a1', health_consent_version());
+insert into athlete_assignments (athlete_id, professional_id, assignment_type, status) values ('a0000000-0000-0000-0000-0000000027a1', 'c0000000-0000-0000-0000-0000000027a1', 'coaching', 'active');
+insert into workout_plans (id, athlete_id, title) values ('27000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-0000000027a1', 'V');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000027a1', $q$select save_workout_plan('a0000000-0000-0000-0000-0000000027a1', '{"id":"27000000-0000-0000-0000-000000000001","title":"V","blocks":[{"id":"27000000-0000-0000-0000-000000000002","title":"G","exercises":[{"id":"27000000-0000-0000-0000-000000000003","exercise_name":"Macchina X","sets":3,"kind":"load","muscle":"Petto","secondary_muscles":["Spalle"]}]}]}')$q$) like 'OK:%'
+              and pg_temp.chk($q$select muscle = 'Petto' and secondary_muscles = '{Spalle}' from workout_exercises where id = '27000000-0000-0000-0000-000000000003'$q$), 'i muscoli scelti si salvano');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000027a1', $q$select save_workout_plan('a0000000-0000-0000-0000-0000000027a1', '{"id":"27000000-0000-0000-0000-000000000001","title":"V","blocks":[{"id":"27000000-0000-0000-0000-000000000002","title":"G","exercises":[{"id":"27000000-0000-0000-0000-000000000003","exercise_name":"Macchina X","sets":3}]}]}')$q$) like 'OK:%'
+              and pg_temp.chk($q$select muscle = 'Petto' from workout_exercises where id = '27000000-0000-0000-0000-000000000003'$q$), 'una versione vecchia dell''app non li cancella');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000027a1', $q$select save_workout_plan('a0000000-0000-0000-0000-0000000027a1', '{"id":"27000000-0000-0000-0000-000000000001","title":"V","blocks":[{"id":"27000000-0000-0000-0000-000000000002","title":"G","exercises":[{"id":"27000000-0000-0000-0000-000000000003","exercise_name":"Macchina X","sets":3,"muscle":null,"secondary_muscles":null}]}]}')$q$) like 'OK:%'
+              and pg_temp.chk($q$select muscle is null and secondary_muscles is null from workout_exercises where id = '27000000-0000-0000-0000-000000000003'$q$), 'si torna al riconoscimento dal nome');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000027a1', $q$select save_workout_plan('a0000000-0000-0000-0000-0000000027a1', '{"id":"27000000-0000-0000-0000-000000000001","title":"V","blocks":[{"id":"27000000-0000-0000-0000-000000000002","title":"G","exercises":[{"id":"27000000-0000-0000-0000-000000000003","exercise_name":"Macchina X","sets":3,"muscle":"Orecchie"}]}]}')$q$) like 'ERR:%'
+              and pg_temp.try('c0000000-0000-0000-0000-0000000027a1', $q$select save_workout_plan('a0000000-0000-0000-0000-0000000027a1', '{"id":"27000000-0000-0000-0000-000000000001","title":"V","blocks":[{"id":"27000000-0000-0000-0000-000000000002","title":"G","exercises":[{"id":"27000000-0000-0000-0000-000000000003","exercise_name":"Macchina X","sets":3,"muscle":"Petto","secondary_muscles":["Orecchie"]}]}]}')$q$) like 'ERR:%', 'solo muscoli conosciuti');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

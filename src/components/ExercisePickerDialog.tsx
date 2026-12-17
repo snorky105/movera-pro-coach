@@ -18,7 +18,7 @@ import { useAuth } from "@/hooks/useAuth";
 import {
   defaultExerciseLibrary,
   fetchCustomExercises,
-  MUSCLE_GROUPS,
+  LIBRARY_GROUPS,
   type LibraryExercise,
 } from "@/lib/exercises";
 
@@ -51,7 +51,7 @@ export function ExercisePickerDialog({ trigger, onPick }: Props) {
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = q ? library.filter((e) => e.name.toLowerCase().includes(q)) : library;
-    return MUSCLE_GROUPS.map((g) => ({
+    return LIBRARY_GROUPS.map((g) => ({
       group: g,
       items: filtered.filter((e) => e.group === g),
     })).filter((s) => s.items.length > 0);

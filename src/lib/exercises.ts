@@ -1,23 +1,16 @@
 import { supabase } from "@/integrations/supabase/client";
+import { guessMuscles, MUSCLES } from "@/lib/muscles";
 
 export type LibraryExercise = {
   id: string;
   name: string;
-  group: MuscleGroup;
+  /** "Gambe" resta solo per vecchi esercizi personali che il nome non permette di assegnare. */
+  group: MuscleGroup | "Gambe";
   custom?: boolean;
 };
 
-export const MUSCLE_GROUPS = [
-  "Petto",
-  "Schiena",
-  "Spalle",
-  "Bicipiti",
-  "Tricipiti",
-  "Gambe",
-  "Glutei",
-  "Core",
-  "Cardio",
-] as const;
+export const MUSCLE_GROUPS = [...MUSCLES, "Cardio"] as const;
+export const LIBRARY_GROUPS = [...MUSCLE_GROUPS, "Gambe"] as const;
 
 export type MuscleGroup = (typeof MUSCLE_GROUPS)[number];
 
@@ -50,15 +43,15 @@ export const defaultExerciseLibrary: LibraryExercise[] = [
   { id: "d-tri-2", name: "French press", group: "Tricipiti" },
   { id: "d-tri-3", name: "Panca presa stretta", group: "Tricipiti" },
   { id: "d-tri-4", name: "Estensioni sopra la testa", group: "Tricipiti" },
-  // Gambe
-  { id: "d-gam-1", name: "Squat bilanciere", group: "Gambe" },
-  { id: "d-gam-2", name: "Front squat", group: "Gambe" },
-  { id: "d-gam-3", name: "Stacco rumeno", group: "Gambe" },
-  { id: "d-gam-4", name: "Affondi camminati", group: "Gambe" },
-  { id: "d-gam-5", name: "Leg press 45°", group: "Gambe" },
-  { id: "d-gam-6", name: "Leg extension", group: "Gambe" },
-  { id: "d-gam-7", name: "Leg curl", group: "Gambe" },
-  { id: "d-gam-8", name: "Calf raise in piedi", group: "Gambe" },
+  // Quadricipiti, femorali, polpacci
+  { id: "d-gam-1", name: "Squat bilanciere", group: "Quadricipiti" },
+  { id: "d-gam-2", name: "Front squat", group: "Quadricipiti" },
+  { id: "d-gam-3", name: "Stacco rumeno", group: "Femorali" },
+  { id: "d-gam-4", name: "Affondi camminati", group: "Quadricipiti" },
+  { id: "d-gam-5", name: "Leg press 45°", group: "Quadricipiti" },
+  { id: "d-gam-6", name: "Leg extension", group: "Quadricipiti" },
+  { id: "d-gam-7", name: "Leg curl", group: "Femorali" },
+  { id: "d-gam-8", name: "Calf raise in piedi", group: "Polpacci" },
   // Glutei
   { id: "d-glu-1", name: "Hip thrust bilanciere", group: "Glutei" },
   { id: "d-glu-2", name: "Glute bridge", group: "Glutei" },
@@ -79,6 +72,9 @@ export const defaultExerciseLibrary: LibraryExercise[] = [
 function isMuscleGroup(v: string): v is MuscleGroup {
   return (MUSCLE_GROUPS as readonly string[]).includes(v);
 }
+
+const groupOf = (stored: string, name: string): LibraryExercise["group"] =>
+  isMuscleGroup(stored) ? stored : (guessMuscles(name)?.primary ?? "Gambe");
 
 /* ---------- In-memory cache ---------- */
 const CACHE_TTL_MS = 5 * 60 * 1002; // 5 minuti
@@ -121,7 +117,7 @@ export async function fetchCustomExercises(): Promise<LibraryExercise[]> {
   const mapped = (data ?? []).map((r) => ({
     id: r.id,
     name: r.name,
-    group: isMuscleGroup(r.muscle_group) ? r.muscle_group : "Petto",
+    group: groupOf(r.muscle_group, r.name),
     custom: true as const,
   }));
 

@@ -5,17 +5,22 @@ import { ExerciseEditor, IconButton } from "@/components/plans/ExerciseEditor";
 import { PlanEditorDialog } from "@/components/plans/PlanEditorDialog";
 import { Field, PlanFields } from "@/components/plans/PlanFields";
 import { PlanSportSelect } from "@/components/plans/PlanSportSelect";
+import { VolumeSummary } from "@/components/plans/VolumeSummary";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { useSports } from "@/hooks/useSports";
 import type { Json } from "@/integrations/supabase/types";
+import type { LibraryExercise } from "@/lib/exercises";
+import { guessMuscles, isMuscle } from "@/lib/muscles";
 import { headerError, headerOf, headerPayload, visibilityNote } from "@/lib/planForm";
 import { plansKey, saveWorkoutPlan, type WorkoutPlan } from "@/lib/plans";
 import { saveTemplate, templatesKey, type WorkoutTemplate } from "@/lib/templates";
+import { formatMinutes, sessionMinutes } from "@/lib/training";
 import {
   buildBlocks,
   copyBlocks,
+  draftExercises,
   newBlock,
   newExercise,
   toForm,
@@ -88,8 +93,12 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, s
     setBlocks((prev) => prev.map((b) => (b.key === key ? { ...b, ...patch(b) } : b)));
   const patchExercise = (blockKey: string, key: string, patch: Partial<ExerciseForm>) =>
     patchBlock(blockKey, (b) => ({ exercises: b.exercises.map((e) => (e.key === key ? { ...e, ...patch } : e)) }));
-  const addExercises = (blockKey: string, names: string[]) =>
-    patchBlock(blockKey, (b) => ({ exercises: [...b.exercises, ...names.map((n) => newExercise(defaultKind, n))] }));
+  const addExercises = (blockKey: string, added: ExerciseForm[]) =>
+    patchBlock(blockKey, (b) => ({ exercises: [...b.exercises, ...added] }));
+  // Il gruppo scelto in libreria vale più del nome, se i due non coincidono.
+  const fromLibrary = ({ name, group }: LibraryExercise) =>
+    newExercise(defaultKind, name, isMuscle(group) && guessMuscles(name)?.primary !== group ? group : null);
+  const drafts = blocks.map((b) => ({ exercises: draftExercises(b) }));
 
   const build = (): { error?: string; value?: Values } => {
     const problem = headerError(header);
@@ -109,7 +118,9 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, s
     >
       <PlanFields value={header} onChange={setHeader} dates={dates} />
       <PlanSportSelect value={sport} onChange={setSport} />
-      {blocks.map((b, bi) => (
+      {blocks.map((b, bi) => {
+        const minutes = sessionMinutes(drafts[bi].exercises);
+        return (
         <Card key={b.key} className="p-4 border-border/60 space-y-4">
           <div className="flex items-end gap-2">
             <Field
@@ -132,6 +143,7 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, s
               <Trash2 className="h-4 w-4" />
             </IconButton>
           </div>
+          {minutes !== null && <p className="text-sm text-muted-foreground">Durata stimata: circa {formatMinutes(minutes)}</p>}
           <Field label="Note del blocco" value={b.notes} onChange={(notes) => patchBlock(b.key, () => ({ notes }))} />
           {b.exercises.map((e, ei) => (
             <ExerciseEditor
@@ -150,7 +162,7 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, s
               size="sm"
               variant="outline"
               className="gap-1.5"
-              onClick={() => addExercises(b.key, [""])}
+              onClick={() => addExercises(b.key, [newExercise(defaultKind)])}
             >
               <Plus className="h-4 w-4" /> Esercizio
             </Button>
@@ -160,11 +172,12 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, s
                   <BookOpen className="h-4 w-4" /> Dalla libreria
                 </Button>
               }
-              onPick={(picked) => addExercises(b.key, picked.map((p) => p.name))}
+              onPick={(picked) => addExercises(b.key, picked.map(fromLibrary))}
             />
           </div>
         </Card>
-      ))}
+        );
+      })}
       <Button
         type="button"
         variant="outline"
@@ -173,6 +186,7 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, s
       >
         <Plus className="h-4 w-4" /> Aggiungi blocco
       </Button>
+      <VolumeSummary blocks={drafts} />
     </PlanEditorDialog>
   );
 }

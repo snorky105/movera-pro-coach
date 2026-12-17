@@ -23,6 +23,7 @@ import {
   defaultExerciseLibrary,
   deleteCustomExercise,
   fetchCustomExercises,
+  LIBRARY_GROUPS,
   MUSCLE_GROUPS,
   updateCustomExercise,
   type LibraryExercise,
@@ -89,7 +90,7 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
   const startEdit = (ex: LibraryExercise) => {
     setEditingId(ex.id);
     setEditName(ex.name);
-    setEditGroup(ex.group);
+    setEditGroup(ex.group === "Gambe" ? "Quadricipiti" : ex.group);
   };
 
   const cancelEdit = () => setEditingId(null);
@@ -114,7 +115,7 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
     const all = [...defaultExerciseLibrary, ...custom];
     const q = query.trim().toLowerCase();
     const filtered = q ? all.filter((e) => e.name.toLowerCase().includes(q)) : all;
-    return MUSCLE_GROUPS.map((g) => ({
+    return LIBRARY_GROUPS.map((g) => ({
       group: g,
       items: filtered.filter((e) => e.group === g),
     })).filter((s) => s.items.length > 0);

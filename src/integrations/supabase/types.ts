@@ -1474,12 +1474,14 @@ export type Database = {
           id: string
           kind: Database["public"]["Enums"]["exercise_kind"]
           load_kg: number | null
+          muscle: string | null
           notes: string | null
           pace_s_km: number | null
           position: number
           reps: string | null
           rest_seconds: number | null
           rpe: number | null
+          secondary_muscles: string[] | null
           sets: number | null
           tempo: string | null
           updated_at: string
@@ -1497,12 +1499,14 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["exercise_kind"]
           load_kg?: number | null
+          muscle?: string | null
           notes?: string | null
           pace_s_km?: number | null
           position?: number
           reps?: string | null
           rest_seconds?: number | null
           rpe?: number | null
+          secondary_muscles?: string[] | null
           sets?: number | null
           tempo?: string | null
           updated_at?: string
@@ -1519,12 +1523,14 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["exercise_kind"]
           load_kg?: number | null
+          muscle?: string | null
           notes?: string | null
           pace_s_km?: number | null
           position?: number
           reps?: string | null
           rest_seconds?: number | null
           rpe?: number | null
+          secondary_muscles?: string[] | null
           sets?: number | null
           tempo?: string | null
           updated_at?: string

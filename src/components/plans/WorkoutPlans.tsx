@@ -5,6 +5,7 @@ import { PlanActions, PlanCard } from "@/components/plans/PlanCard";
 import { TemplatePicker } from "@/components/plans/TemplatePicker";
 import { WorkoutPlanEditor } from "@/components/plans/WorkoutPlanEditor";
 import { WorkoutPlanView } from "@/components/plans/WorkoutPlanView";
+import { RestTimer } from "@/components/RestTimer";
 import { SetLogger } from "@/components/SetLogger";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,11 +15,13 @@ import { toast } from "@/hooks/use-toast";
 import { addDays, formatDate } from "@/lib/dates";
 import { activeFirst, fetchWorkoutPlans, plansKey, type WorkoutPlan } from "@/lib/plans";
 import { describeSets, fetchSetLogs, lastSession, setLogsKey } from "@/lib/setLogs";
+import { startRest, type Rest } from "@/lib/rest";
 import { saveTemplate, type WorkoutTemplate } from "@/lib/templates";
 
 /** Schede di un atleta. `editable` solo per il coach; l'atleta gestisce le proprie e registra le serie. */
 export function WorkoutPlans({ athleteId, editable = false }: { athleteId: string; editable?: boolean }) {
   const [editing, setEditing] = useState<{ plan?: WorkoutPlan; from?: WorkoutTemplate } | null>(null);
+  const [rest, setRest] = useState<Rest | null>(null);
   const access = usePlanAccess("workout_plans", athleteId, editable);
   // I modelli sono del coach: l'atleta gestisce solo le proprie schede.
   const withTemplates = access.canCreate && !access.own;
@@ -75,9 +78,19 @@ export function WorkoutPlans({ athleteId, editable = false }: { athleteId: strin
         >
           <WorkoutPlanView
             plan={p}
+            volume
             renderExercise={(e) => {
               if (access.own && p.status === "active" && logs.data)
-                return <SetLogger key={today} athleteId={athleteId} exercise={e} logs={logs.data} today={today} />;
+                return (
+                  <SetLogger
+                    key={today}
+                    athleteId={athleteId}
+                    exercise={e}
+                    logs={logs.data}
+                    today={today}
+                    onRest={(seconds) => setRest(startRest(e.exercise_name, seconds))}
+                  />
+                );
               const sets = lastSession(logs.data ?? [], e.id);
               return (
                 sets.length > 0 && (
@@ -90,6 +103,7 @@ export function WorkoutPlans({ athleteId, editable = false }: { athleteId: strin
           />
         </PlanCard>
       ))}
+      {rest && <RestTimer rest={rest} onChange={setRest} />}
       {editing && (
         <WorkoutPlanEditor athleteId={athleteId} {...editing} onClose={() => setEditing(null)} />
       )}

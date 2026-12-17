@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { MuscleFields } from "@/components/plans/MuscleFields";
 import { Field } from "@/components/plans/PlanFields";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -70,7 +71,8 @@ export function ExerciseEditor({ exercise: e, index, count, onChange, onMove, on
           className="flex-1"
           label={`Esercizio ${index + 1}`}
           value={e.exercise_name}
-          onChange={(exercise_name) => onChange({ exercise_name })}
+          // Con un altro nome la scelta dei muscoli non vale più.
+          onChange={(exercise_name) => onChange({ exercise_name, muscle: null, secondary: null })}
         />
         <IconButton label="Sposta esercizio su" disabled={index === 0} onClick={() => onMove(index - 1)}>
           <ArrowUp className="h-4 w-4" />
@@ -106,6 +108,7 @@ export function ExerciseEditor({ exercise: e, index, count, onChange, onMove, on
         <Field label="Recupero (sec)" inputMode="numeric" value={e.rest} onChange={(rest) => onChange({ rest })} />
         <Field label="RPE" inputMode="decimal" value={e.rpe} onChange={(rpe) => onChange({ rpe })} />
       </div>
+      {(kind === "load" || kind === "time") && <MuscleFields exercise={e} index={index} onChange={onChange} />}
       <Field label="Note" value={e.notes} onChange={(notes) => onChange({ notes })} />
     </div>
   );

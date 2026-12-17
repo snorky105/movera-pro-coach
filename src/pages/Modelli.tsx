@@ -87,7 +87,7 @@ export default function Modelli() {
               </div>
               <details className="mt-4">
                 <summary className="text-sm cursor-pointer text-muted-foreground hover:text-foreground">Mostra contenuto</summary>
-                <div className="mt-4"><WorkoutPlanView plan={t} /></div>
+                <div className="mt-4"><WorkoutPlanView plan={t} volume /></div>
               </details>
             </Card>
           ))}

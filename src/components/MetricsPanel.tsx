@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { BodyMeasurements } from "@/components/BodyMeasurements";
 import { ProgressPhotos } from "@/components/ProgressPhotos";
+import { TrainingProgress } from "@/components/TrainingProgress";
 import { WeightTrend } from "@/components/WeightTrend";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,6 +39,7 @@ export function MetricsPanel({ athleteId, own = false }: { athleteId: string; ow
   return (
     <div className="space-y-6">
       <WeightTrend athleteId={athleteId} />
+      <TrainingProgress key={athleteId} athleteId={athleteId} />
       <Card className="p-6 border-border/60">
         <h2 className="font-display text-xl font-bold mb-4">Check-in degli ultimi 30 giorni</h2>
         {checkIns.error ? (

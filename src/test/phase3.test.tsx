@@ -1159,6 +1159,68 @@ describe("fase 9: agenda e notifiche", () => {
   });
 });
 
+describe("volume, progressi e recupero", () => {
+  const mine = { athlete_assignments: [{ ...linked("coaching"), athlete_id: "me" }], workout_plans: [{ ...workout("active"), athlete_id: "me" }] };
+  const set = (over: object) => ({
+    id: "s", athlete_id: "me", workout_exercise_id: "e1", exercise_name: "Squat", log_date: today, set_number: 1,
+    reps: 5, load_kg: 100, distance_m: null, duration_s: null, ...over,
+  });
+
+  it("il coach vede volume e durata mentre scrive e corregge il muscolo", async () => {
+    open("/app/coach/atleti/ath", ["coach"], { workout_plans: [workout("active")], athlete_assignments: [linked("coaching")] });
+    await openTab(/^Allenamento$/);
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const volume = () => dialog.getByRole("region", { name: "Serie settimanali per muscolo" });
+    expect(volume()).toHaveTextContent("Quadricipiti 2Glutei 1");
+    dialog.getByText("Durata stimata: circa 5 min");
+    type("Serie", "10");
+    expect(volume()).toHaveTextContent("Quadricipiti 10Glutei 5");
+    dialog.getByText("Durata stimata: circa 20 min");
+    type("Muscolo principale dell'esercizio 1", "Glutei");
+    expect(volume()).toHaveTextContent("Glutei 10");
+    expect(volume()).not.toHaveTextContent("Quadricipiti");
+    click("Salva");
+    await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
+    expect(writes("rpc", "save_workout_plan")[0].args).toMatchObject([
+      { _plan: { blocks: [{ exercises: [{ sets: 10, muscle: "Glutei", secondary_muscles: [] }] }] } },
+    ]);
+  });
+
+  it("l'atleta avvia il recupero previsto, lo allunga e lo chiude", async () => {
+    open("/app/atleta/schede", ["atleta"], mine);
+    fireEvent.click(await screen.findByRole("button", { name: "Avvia recupero, Squat" }));
+    const timer = within(screen.getByRole("region", { name: "Timer di recupero" }));
+    expect(timer.getByRole("timer")).toHaveTextContent("2:00");
+    click("+15 sec");
+    await waitFor(() => expect(timer.getByRole("timer")).toHaveTextContent(/2:1[45]/));
+    click("Chiudi");
+    expect(screen.queryByRole("region", { name: "Timer di recupero" })).toBeNull();
+  });
+
+  it("salvando una serie migliore compare il record", async () => {
+    open("/app/atleta/schede", ["atleta"], { ...mine, workout_set_logs: [set({ log_date: "2026-01-10" })] });
+    await screen.findByLabelText("Serie 1, ripetizioni");
+    type("Serie 1, ripetizioni", "5");
+    type("Serie 1, carico in kg", "105");
+    click("Salva serie");
+    expect((await screen.findAllByText("Nuovo record personale!")).length).toBeGreaterThan(0);
+  });
+
+  it("progressi: serie fatte su previste e andamento dell'esercizio", async () => {
+    open("/app/atleta/progressi", ["atleta"], {
+      ...mine, workout_set_logs: [set({ id: "a" }), set({ id: "b", log_date: "2026-01-10", load_kg: 90, reps: 1 })],
+    });
+    const list = await screen.findByRole("list", { name: "Serie per muscolo" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Quadricipiti1 di 2", "Glutei0,5 di 1"]);
+    screen.getByText("116,7 kg", { selector: "dd" });
+    type("Dato da mostrare", "load");
+    screen.getByText("100 kg", { selector: "dd" });
+    click("Settimana precedente");
+    await screen.findByText("Nessuna serie in questa settimana.");
+  });
+});
+
 describe("pagina iniziale", () => {
   it("cambia sport in tutta la pagina", async () => {
     open("/", []);
