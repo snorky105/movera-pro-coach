@@ -54,6 +54,14 @@ declare b boolean; begin execute _sql into b; return coalesce(b, false); end $$;
 create function pg_temp.as_backend() returns void language sql as
   $$ select set_config('request.jwt.claim.sub', '', true) $$;
 
+-- Gli utenti di prova danno subito il consenso ai dati sanitari; la sezione 25 prova cosa succede senza.
+create function pg_temp.auto_consent() returns trigger language plpgsql as $$
+begin
+  insert into public.health_consents (user_id, version) values (new.id, public.health_consent_version());
+  return new;
+end $$;
+create trigger zz_test_auto_consent after insert on auth.users for each row execute function pg_temp.auto_consent();
+
 -- ---------------------------------------------------------------- seed ------
 insert into auth.users (id, email, raw_user_meta_data) values
   (:alice, 'alice@x', '{"role":"atleta"}'),  (:bob,  'bob@x',  '{"role":"atleta"}'),
@@ -857,6 +865,49 @@ select pg_temp.as_backend();
 select pg_temp.ok((select count(*) from claim_contact_messages(10)) = 3 and (select count(*) from claim_contact_messages(10)) = 0, 'ogni messaggio si prende una volta sola');
 select finish_contact_message(id, case subject when 'Demo' then null else 'x' end, subject = '2') from contact_messages;
 select pg_temp.ok((select array_agg(status order by subject) from contact_messages where email = 'ugo@x.it') = array['pending', 'failed', 'sent'], 'esito registrato: ritentato, fallito, inviato');
+
+-- ---------------- 25. consenso ai dati sanitari -----------------------------
+select pg_temp.as_backend();
+drop trigger zz_test_auto_consent on auth.users;
+\set uma '''a0000000-0000-0000-0000-0000000025a1'''
+\set cora '''c0000000-0000-0000-0000-0000000025a1'''
+insert into auth.users (id, email, raw_user_meta_data) values
+  (:uma, 'uma@x', '{"role":"atleta","full_name":"Uma"}'), (:cora, 'cora@x', '{"role":"coach"}');
+insert into athlete_assignments (athlete_id, professional_id, assignment_type, status) values (:uma, :cora, 'coaching', 'active');
+insert into check_ins (athlete_id, checkin_date, weight_kg, shared) values (:uma, current_date - 1, 60, true);
+select pg_temp.ok(pg_temp.denied(:uma, $q$insert into check_ins(athlete_id,checkin_date,weight_kg) values ('a0000000-0000-0000-0000-0000000025a1',current_date,60)$q$)
+              and pg_temp.denied(:uma, $q$update check_ins set weight_kg = 61$q$)
+              and pg_temp.denied(:uma, $q$insert into journal_entries(athlete_id,content) values ('a0000000-0000-0000-0000-0000000025a1','x')$q$)
+              and pg_temp.denied(:uma, $q$insert into workout_plans(athlete_id,title,owner) values ('a0000000-0000-0000-0000-0000000025a1','x','athlete')$q$)
+              and pg_temp.denied(:uma, $q$insert into storage.objects(bucket_id,name) values ('progress-photos','a0000000-0000-0000-0000-0000000025a1/a.jpg')$q$), 'senza consenso l''atleta non inserisce dati sanitari');
+select pg_temp.ok(pg_temp.rows(:uma, 'select 1 from check_ins') = 1
+              and pg_temp.rows(:cora, 'select 1 from check_ins') = 0
+              and pg_temp.denied(:cora, $q$insert into workout_plans(athlete_id,title) values ('a0000000-0000-0000-0000-0000000025a1','x')$q$)
+              and pg_temp.rows(:cora, $q$select 1 from profiles where full_name = 'Uma'$q$) = 1
+              and pg_temp.rows(:cora, 'select my_athletes_without_consent()') = 1, 'senza consenso il coach vede solo il nome, l''atleta rilegge i propri dati');
+select pg_temp.ok(pg_temp.denied(:uma, $q$select grant_health_consent('vecchia')$q$)
+              and pg_temp.denied(null, $q$select grant_health_consent('2026-12-17')$q$)
+              and pg_temp.denied(:uma, $q$insert into health_consents(user_id,version) values ('a0000000-0000-0000-0000-0000000025a1','2026-12-17')$q$), 'il consenso passa solo dalla funzione, con la versione mostrata');
+select pg_temp.ok(pg_temp.try(:uma, $q$select grant_health_consent('2026-12-17')$q$) like 'OK:%'
+              and pg_temp.try(:uma, $q$select grant_health_consent('2026-12-17')$q$) like 'OK:%', 'consenso dato due volte senza errori');
+select pg_temp.ok(pg_temp.rows(:uma, 'select 1 from health_consents') = 1
+              and pg_temp.rows(:cora, 'select 1 from health_consents') = 0
+              and pg_temp.rows(:cora, 'select 1 from check_ins') = 1
+              and pg_temp.rows(:cora, 'select my_athletes_without_consent()') = 0
+              and pg_temp.rows(:uma, $q$insert into check_ins(athlete_id,checkin_date,weight_kg) values ('a0000000-0000-0000-0000-0000000025a1',current_date,60)$q$) = 1
+              and pg_temp.rows(:cora, $q$insert into workout_plans(athlete_id,title) values ('a0000000-0000-0000-0000-0000000025a1','x')$q$) = 1, 'con il consenso tutto funziona, senza doppioni');
+select pg_temp.ok(pg_temp.denied(:uma, 'update health_consents set withdrawn_at = null')
+              and pg_temp.denied(:uma, 'delete from health_consents')
+              and pg_temp.try(:uma, 'select withdraw_health_consent()') like 'OK:%', 'la revoca passa solo dalla funzione');
+select pg_temp.ok(pg_temp.rows(:cora, 'select 1 from check_ins') = 0
+              and pg_temp.rows(:uma, 'delete from check_ins where checkin_date = current_date') = 1
+              and pg_temp.rows(:uma, $q$select 1 where export_my_data()->'health_consents'->0->>'withdrawn_at' is not null$q$) = 1, 'revoca immediata: il coach non vede più nulla, la prova resta, l''atleta può eliminare');
+select pg_temp.as_backend();
+insert into health_consents (user_id, version) values (:uma, 'vecchia');
+select pg_temp.ok(pg_temp.rows(:cora, 'select 1 from check_ins') = 0
+              and pg_temp.try(:uma, $q$select grant_health_consent('2026-12-17')$q$) like 'OK:%'
+              and pg_temp.rows(:cora, 'select 1 from check_ins') = 1
+              and pg_temp.chk($q$select count(*) = 1 from health_consents where user_id = 'a0000000-0000-0000-0000-0000000025a1' and withdrawn_at is null$q$), 'un consenso alla versione precedente non vale più');
 
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='

@@ -442,13 +442,13 @@ export default function AuthPage() {
             </Tabs>
             )}
           <p className="mt-6 text-sm text-muted-foreground">
-            Continuando accetti i nostri{" "}
+            Continuando accetti i{" "}
             <Link to="/termini" className="text-foreground hover:underline">
               Termini
             </Link>{" "}
-            e la{" "}
+            e dichiari di aver letto l'
             <Link to="/privacy" className="text-foreground hover:underline">
-              Privacy Policy
+              informativa sulla privacy
             </Link>
             .
           </p>

@@ -1056,6 +1056,30 @@ export type Database = {
           },
         ]
       }
+      health_consents: {
+        Row: {
+          granted_at: string
+          id: string
+          user_id: string
+          version: string
+          withdrawn_at: string | null
+        }
+        Insert: {
+          granted_at?: string
+          id?: string
+          user_id: string
+          version: string
+          withdrawn_at?: string | null
+        }
+        Update: {
+          granted_at?: string
+          id?: string
+          user_id?: string
+          version?: string
+          withdrawn_at?: string | null
+        }
+        Relationships: []
+      }
       pending_role_choices: {
         Row: {
           created_at: string
@@ -1778,6 +1802,9 @@ export type Database = {
           to_professional: boolean
         }[]
       }
+      grant_health_consent: { Args: { _version: string }; Returns: undefined }
+      withdraw_health_consent: { Args: never; Returns: undefined }
+      my_athletes_without_consent: { Args: never; Returns: string[] }
       choose_initial_role: {
         Args: { _role: Database["public"]["Enums"]["app_role"] }
         Returns: undefined

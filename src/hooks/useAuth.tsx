@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, ReactNode 
 import { useQueryClient } from "@tanstack/react-query";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { HEALTH_CONSENT_VERSION } from "@/lib/consent";
 import {
   readStoredRole,
   resolveActiveRole,
@@ -27,6 +28,8 @@ type AuthContextValue = {
   roleLoading: boolean;
   /** Registrato senza ruolo (es. con Google): deve sceglierlo prima di usare l'app. */
   needsRoleChoice: boolean;
+  /** Da quando vale il consenso ai dati sanitari. null = manca: l'area atleta resta chiusa. */
+  healthConsentAt: string | null;
   isAdmin: boolean;
   fullName: string | null;
   avatarUrl: string | null;
@@ -39,6 +42,7 @@ type Account = {
   userId: string;
   roles: AppRole[];
   needsRoleChoice: boolean;
+  healthConsentAt: string | null;
   preferredRole: string | null;
   fullName: string | null;
   avatarUrl: string | null;
@@ -90,6 +94,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         !rolesRes.error && !rolesRes.data?.length
           ? await supabase.from("pending_role_choices").select("user_id").eq("user_id", user.id)
           : null;
+      const consent = rolesRes.data?.some((r) => r.role === "atleta")
+        ? await supabase
+            .from("health_consents")
+            .select("granted_at")
+            .eq("user_id", user.id)
+            .eq("version", HEALTH_CONSENT_VERSION)
+            .is("withdrawn_at", null)
+            .maybeSingle()
+        : null;
       if (cancelled) return;
       setLoadedAccount((prev) => {
         const known = prev?.userId === user.id ? prev : null;
@@ -99,6 +112,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           userId: user.id,
           roles: (rolesRes.data ?? []).map((r) => r.role),
           needsRoleChoice: !!pending?.data?.length,
+          // Se la rete cade si tiene il valore noto: il blocco vero è nel database.
+          healthConsentAt: consent?.error ? (known?.healthConsentAt ?? null) : (consent?.data?.granted_at ?? null),
           preferredRole: known ? known.preferredRole : readStoredRole(user.id),
           fullName: profileRes.data?.full_name ?? null,
           avatarUrl: profileRes.data?.avatar_url ?? null,
@@ -143,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         role: activeRole,
         roleLoading: !!user && !account,
         needsRoleChoice: account?.needsRoleChoice ?? false,
+        healthConsentAt: account?.healthConsentAt ?? null,
         isAdmin: roles.includes("admin"),
         fullName: account?.fullName ?? null,
         avatarUrl: account?.avatarUrl ?? null,

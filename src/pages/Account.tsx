@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Camera } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { PageHeader } from "@/components/PageHeader";
 import { Field } from "@/components/plans/PlanFields";
 import {
@@ -20,7 +22,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { AVATAR_ACCEPT, deleteAccount, exportMyData, removeAvatar, updateProfile, uploadAvatar } from "@/lib/account";
-import { toDay } from "@/lib/dates";
+import { withdrawHealthConsent } from "@/lib/consent";
+import { formatDate, toDay } from "@/lib/dates";
 import { downloadBlob } from "@/lib/download";
 import { unwrap } from "@/lib/query";
 
@@ -29,12 +32,14 @@ const onError = (e: Error) =>
   toast({ title: "Operazione non riuscita", description: e.message, variant: "destructive" });
 
 export default function Account() {
+  const { roles } = useAuth();
   return (
     <div className="p-6 md:p-10 max-w-3xl mx-auto">
       <PageHeader title="Il mio account" description="I tuoi dati personali, l'accesso e la privacy." />
       <div className="space-y-6">
         <ProfileSection />
         <AccessSection />
+        {roles.includes("atleta") && <HealthConsentSection />}
         <DataSection />
         <DeleteSection />
       </div>
@@ -180,6 +185,44 @@ function AccessSection() {
   );
 }
 
+function HealthConsentSection() {
+  const { healthConsentAt, refreshAccount } = useAuth();
+  const withdraw = useMutation({
+    mutationFn: withdrawHealthConsent,
+    onSuccess: () => toast({ title: "Consenso revocato", description: "I professionisti non vedono più i tuoi dati." }),
+    onError,
+    onSettled: refreshAccount,
+  });
+  return (
+    <Section
+      title="Consenso ai dati sanitari"
+      description={
+        healthConsentAt
+          ? `Consenso dato il ${formatDate(healthConsentAt)}.`
+          : "Non hai dato il consenso: l'area atleta è chiusa e i professionisti non vedono i tuoi dati."
+      }
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        {healthConsentAt ? (
+          <ConfirmButton
+            variant="outline"
+            disabled={withdraw.isPending}
+            title="Revocare il consenso?"
+            description="L'area atleta si chiude e i professionisti smettono subito di vedere i tuoi dati. I dati già inseriti non vengono eliminati: puoi scaricarli o eliminare l'account da questa pagina."
+            confirmLabel="Revoca consenso"
+            onConfirm={() => withdraw.mutate()}
+          >
+            Revoca consenso
+          </ConfirmButton>
+        ) : (
+          <Button asChild><Link to="/app/atleta">Leggi e scegli</Link></Button>
+        )}
+        <Button variant="ghost" asChild><Link to="/privacy">Leggi l'informativa</Link></Button>
+      </div>
+    </Section>
+  );
+}
+
 function DataSection() {
   const { user } = useAuth();
   const download = useMutation({
@@ -190,7 +233,7 @@ function DataSection() {
   return (
     <Section
       title="I tuoi dati"
-      description="Un file JSON con profilo, collaborazioni, check-in, misure, diario alimentare, schede, piani, agenda, notifiche, note scritte da te e attività. Le foto progressi non sono incluse: le trovi in Progressi e misure."
+      description="Un file JSON con profilo, consensi, collaborazioni, check-in, misure, diario alimentare, schede, piani, agenda, notifiche, note scritte da te e attività. Le foto progressi non sono incluse: le trovi in Progressi e misure."
     >
       <Button variant="outline" disabled={download.isPending} onClick={() => download.mutate()}>
         {download.isPending ? "Preparazione..." : "Scarica i miei dati"}

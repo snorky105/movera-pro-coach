@@ -11,11 +11,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { setAssignmentStatus, type AssignmentType } from "@/lib/assignments";
+import { fetchAthletesWithoutConsent } from "@/lib/consent";
 import { formatDate } from "@/lib/dates";
 import { unwrap } from "@/lib/query";
 
 async function fetchTeam(professionalId: string, type: AssignmentType) {
-  const [assignments, invitations] = await Promise.all([
+  const [assignments, invitations, blocked] = await Promise.all([
     supabase
       .from("athlete_assignments")
       .select(
@@ -30,8 +31,9 @@ async function fetchTeam(professionalId: string, type: AssignmentType) {
       .eq("professional_id", professionalId)
       .eq("assignment_type", type)
       .order("created_at", { ascending: false }),
+    fetchAthletesWithoutConsent(),
   ]);
-  return { assignments: unwrap(assignments), invitations: unwrap(invitations) };
+  return { assignments: unwrap(assignments), invitations: unwrap(invitations), blocked };
 }
 
 /** Atleti collegati al professionista, divisi per stato. */
@@ -87,7 +89,10 @@ export function TeamRoster({ type, basePath }: { type: AssignmentType; basePath:
             className="flex items-center justify-between gap-3 px-5 py-4 hover:bg-muted/30 transition-base"
           >
             <span className="text-sm font-medium">{a.athlete?.full_name || a.invited_email || "Atleta"}</span>
-            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            <span className="flex items-center gap-3">
+              {data.blocked.includes(a.athlete_id) && <Badge variant="outline">Manca il consenso</Badge>}
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </span>
           </Link>
         ))}
       </Section>

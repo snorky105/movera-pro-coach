@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAthletesWithoutConsent } from "@/lib/consent";
 import { unwrap } from "@/lib/query";
 import { ROLE_HOME } from "@/lib/roles";
 
@@ -28,8 +29,8 @@ export default function AthleteProfile() {
 
   const link = useQuery({
     queryKey: ["linked-athlete", user?.id, athleteId, type],
-    queryFn: async () =>
-      unwrap(
+    queryFn: async () => {
+      const row = unwrap(
         await supabase
           .from("athlete_assignments")
           .select("id, invited_email, athlete:profiles!athlete_assignments_athlete_id_fkey(full_name)")
@@ -38,7 +39,9 @@ export default function AthleteProfile() {
           .eq("assignment_type", type)
           .eq("status", "active")
           .maybeSingle(),
-      ),
+      );
+      return row && { ...row, blocked: (await fetchAthletesWithoutConsent()).includes(athleteId) };
+    },
     enabled: !!user,
   });
 
@@ -65,6 +68,12 @@ export default function AthleteProfile() {
               <Link to={`${ROLE_HOME[isCoach ? "coach" : "nutrizionista"]}/calendario?atleta=${athleteId}`}>Calendario</Link>
             </Button>
           </PageHeader>
+          {link.data.blocked ? (
+            <p className="max-w-xl text-muted-foreground">
+              Questo atleta non ha dato il consenso al trattamento dei dati sanitari, oppure lo ha revocato. Potrai vedere e
+              modificare i suoi dati quando lo darà, accedendo a Movera.
+            </p>
+          ) : (
           <Tabs key={`${athleteId}-${type}`} defaultValue="andamento">
             <TabsList className="mb-6 h-auto flex-wrap">
               <TabsTrigger value="andamento">Andamento</TabsTrigger>
@@ -81,6 +90,7 @@ export default function AthleteProfile() {
             {!isCoach && <TabsContent value="anamnesi"><AnamnesisForm athleteId={athleteId} /></TabsContent>}
             <TabsContent value="note"><PrivateNotes athleteId={athleteId} type={type} /></TabsContent>
           </Tabs>
+          )}
         </>
       )}
     </div>

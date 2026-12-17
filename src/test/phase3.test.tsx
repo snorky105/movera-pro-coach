@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HEALTH_CONSENT_VERSION } from "@/lib/consent";
 import { toDay } from "@/lib/dates";
 
 type Call = { table: string; op: string; args: unknown[]; filters: unknown[][] };
@@ -85,14 +86,16 @@ import App from "@/App";
 
 const today = toDay(new Date());
 const open = (path: string, roles: string[], tables: Record<string, unknown[]> = {}) => {
-  db.tables = { user_roles: roles.map((role, i) => ({ id: `r${i}`, user_id: "me", role })), ...tables };
+  db.tables = { health_consents: [{ granted_at: "2026-12-17T10:00:00Z" }], user_roles: roles.map((role, i) => ({ id: `r${i}`, user_id: "me", role })), ...tables };
   db.calls.length = 0;
   db.signed.length = 0;
   db.invoked.length = 0;
   window.history.pushState({}, "", path);
   render(<App />);
 };
-const writes = (op: string, table?: string) => db.calls.filter((c) => c.op === op && (!table || c.table === table));
+// my_athletes_without_consent è una lettura, anche se passa da rpc.
+const writes = (op: string, table?: string) =>
+  db.calls.filter((c) => c.op === op && (table ? c.table === table : c.table !== "my_athletes_without_consent"));
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
@@ -107,6 +110,49 @@ beforeEach(() => {
   } as unknown as typeof ResizeObserver;
 });
 afterEach(cleanup);
+
+describe("consenso ai dati sanitari", () => {
+  it("senza consenso l'area atleta resta chiusa e serve una scelta esplicita", async () => {
+    open("/app/atleta/diario", ["atleta"], { health_consents: [] });
+    const button = await screen.findByRole("button", { name: "Do il consenso" });
+    const box = screen.getByRole("checkbox", { name: /Acconsento al trattamento/ });
+    expect(box).not.toBeChecked();
+    expect(button).toBeDisabled();
+    expect(db.calls.some((c) => c.table === "food_diary_entries")).toBe(false);
+    fireEvent.click(box);
+    db.tables.health_consents = [{ granted_at: "2026-12-17T10:00:00Z" }];
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByText("I tuoi dati sanitari")).toBeNull());
+    expect(writes("rpc", "grant_health_consent")[0].args).toEqual([{ _version: HEALTH_CONSENT_VERSION }]);
+  });
+  it("dall'account si revoca, dopo conferma", async () => {
+    open("/app/account", ["atleta"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Revoca consenso" }));
+    expect(writes("rpc", "withdraw_health_consent")).toHaveLength(0);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Revoca consenso" }));
+    await waitFor(() => expect(writes("rpc", "withdraw_health_consent")).toHaveLength(1));
+  });
+  it("al coach non viene chiesto", async () => {
+    open("/app/account", ["coach"], { health_consents: [] });
+    await screen.findByRole("region", { name: "I tuoi dati" });
+    expect(screen.queryByText("Consenso ai dati sanitari")).toBeNull();
+  });
+  it("il coach sa quando manca il consenso dell'atleta", async () => {
+    db.rpc.my_athletes_without_consent = ["ath"];
+    open("/app/coach/atleti/ath", ["coach"], {
+      athlete_assignments: [{ id: "as", athlete_id: "ath", invited_email: null, athlete: { full_name: "Ada" } }],
+    });
+    await screen.findByText(/non ha dato il consenso/);
+    expect(screen.queryByRole("tab")).toBeNull();
+    delete db.rpc.my_athletes_without_consent;
+  });
+  it("la versione coincide con quella del database", () => {
+    const files = import.meta.glob<string>("/supabase/migrations/*.sql", { query: "?raw", import: "default", eager: true });
+    const sql = Object.keys(files).sort().map((f) => files[f]).join("\n");
+    const versions = [...sql.matchAll(/function public\.health_consent_version\(\)\s+returns text.*select '([^']+)'/g)];
+    expect(versions.at(-1)?.[1]).toBe(HEALTH_CONSENT_VERSION);
+  });
+});
 
 const workout = (status: string) => ({
   id: `w-${status}`, athlete_id: "ath", title: `Scheda ${status}`, description: null, status, owner: "professional",

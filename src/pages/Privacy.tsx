@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { HealthNotice } from "@/components/HealthNotice";
 
 export default function Privacy() {
   return (
@@ -34,7 +35,7 @@ export default function Privacy() {
         <h2 className="font-display text-2xl font-bold">3. Perché li usiamo e su quale base</h2>
         <ul className="list-disc list-inside space-y-2 text-muted-foreground marker:text-primary">
           <li><strong className="text-foreground">Fornire il servizio</strong>: gestire account, schede, piani, agenda ed email di servizio, per eseguire il contratto (art. 6.1.b GDPR).</li>
-          <li><strong className="text-foreground">Dati relativi alla salute</strong>: il loro trattamento richiede il tuo consenso esplicito (art. 9.2.a GDPR), che puoi revocare in qualsiasi momento.</li>
+          <li><strong className="text-foreground">Dati relativi alla salute</strong>: li trattiamo solo con il tuo consenso esplicito (art. 9.2.a GDPR), chiesto prima di aprire l'area atleta.</li>
           <li><strong className="text-foreground">Sicurezza e assistenza</strong>: prevenire abusi, correggere errori e rispondere ai messaggi, per legittimo interesse (art. 6.1.f GDPR).</li>
         </ul>
         <p className="text-muted-foreground leading-relaxed">
@@ -43,7 +44,12 @@ export default function Privacy() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">4. Chi può vedere i dati</h2>
+        <h2 className="font-display text-2xl font-bold">4. Informativa sui dati relativi alla salute</h2>
+        <HealthNotice />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="font-display text-2xl font-bold">5. Chi può vedere i dati</h2>
         <p className="text-muted-foreground leading-relaxed">
           Un professionista vede i dati di un atleta solo dopo che l'atleta ha accettato il collegamento, e smette di vederli
           quando la collaborazione finisce. Il diario personale resta visibile solo all'atleta. Il professionista è a sua volta
@@ -64,9 +70,10 @@ export default function Privacy() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">5. Per quanto tempo</h2>
+        <h2 className="font-display text-2xl font-bold">6. Per quanto tempo</h2>
         <ul className="list-disc list-inside space-y-2 text-muted-foreground marker:text-primary">
           <li><strong className="text-foreground">Account e dati inseriti</strong>: finché l'account è attivo. Se lo elimini vengono cancellati; possono restare per pochi giorni nelle copie di sicurezza.</li>
+          <li><strong className="text-foreground">Consensi</strong>: data e versione di quelli dati e revocati, finché esiste l'account.</li>
           <li><strong className="text-foreground">Registro di accessi e attività</strong>: 12 mesi.</li>
           <li><strong className="text-foreground">Email di servizio inviate</strong>: 30 giorni.</li>
           <li><strong className="text-foreground">Messaggi del modulo contatti</strong>: 12 mesi.</li>
@@ -74,7 +81,7 @@ export default function Privacy() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">6. I tuoi diritti</h2>
+        <h2 className="font-display text-2xl font-bold">7. I tuoi diritti</h2>
         <p className="text-muted-foreground leading-relaxed">
           Puoi chiedere accesso, rettifica, cancellazione, limitazione, portabilità e opposizione (artt. 15-22 GDPR). Dalla
           pagina "Il mio account" puoi correggere i tuoi dati, scaricarne una copia ed eliminare l'account. Per il resto scrivi
@@ -84,7 +91,7 @@ export default function Privacy() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">7. Cookie</h2>
+        <h2 className="font-display text-2xl font-bold">8. Cookie</h2>
         <p className="text-muted-foreground leading-relaxed">
           Movera non usa cookie pubblicitari né di analisi. Salva sul tuo dispositivo solo i dati tecnici descritti nella{" "}
           <Link to="/cookie" className="text-primary hover:underline">Cookie Policy</Link>.

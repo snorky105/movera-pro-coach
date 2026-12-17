@@ -18,10 +18,10 @@ vi.mock("@/integrations/supabase/client", () => {
         ? { data: db.error ? null : db.roles.map((role) => ({ role })), error: db.error }
         : { data: table === "pending_role_choices" && db.pending ? [{ user_id: "u1" }] : [], error: null };
     const q: Record<string, unknown> = {
-      maybeSingle: async () => ({ data: { full_name: "Test", avatar_url: null }, error: null }),
+      maybeSingle: async () => ({ data: { full_name: "Test", avatar_url: null, granted_at: "2026-12-17T10:00:00Z" }, error: null }),
       then: (ok: (v: unknown) => unknown) => Promise.resolve(result()).then(ok),
     };
-    for (const m of ["select", "eq", "order", "limit", "in"]) q[m] = () => q;
+    for (const m of ["select", "eq", "order", "limit", "in", "is"]) q[m] = () => q;
     return q;
   };
   return {
