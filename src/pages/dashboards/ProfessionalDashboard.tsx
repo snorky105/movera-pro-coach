@@ -131,7 +131,7 @@ export function ProfessionalDashboard({ greetingName }: { greetingName: string }
           )}
         </>
       )}
-      {isCoach && <CoachExportDialog source="linked" open={exportOpen} onOpenChange={setExportOpen} />}
+      {isCoach && <CoachExportDialog open={exportOpen} onOpenChange={setExportOpen} />}
     </div>
   );
 }

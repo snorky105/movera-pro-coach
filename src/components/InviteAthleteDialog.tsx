@@ -22,13 +22,11 @@ import { unwrap } from "@/lib/query";
 type Props = {
   type: AssignmentType;
   onInvited: () => void;
-  defaultEmail?: string;
-  trigger?: React.ReactNode;
 };
 
-export function InviteAthleteDialog({ type, onInvited, defaultEmail = "", trigger }: Props) {
+export function InviteAthleteDialog({ type, onInvited }: Props) {
   const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState(defaultEmail);
+  const [email, setEmail] = useState("");
 
   const invite = useMutation({
     mutationFn: async (_email: string) => {
@@ -41,7 +39,7 @@ export function InviteAthleteDialog({ type, onInvited, defaultEmail = "", trigge
         description: `Avvisiamo ${invited} via email. Troverà l'invito in "Il mio Team & Inviti".`,
       });
       setOpen(false);
-      setEmail(defaultEmail);
+      setEmail("");
       onInvited();
     },
     onError: (e) => toast({ title: "Invito non riuscito", description: e.message, variant: "destructive" }),
@@ -50,11 +48,9 @@ export function InviteAthleteDialog({ type, onInvited, defaultEmail = "", trigge
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        {trigger ?? (
-          <Button className="gap-2">
-            <UserPlus className="h-4 w-4" /> Invita Atleta
-          </Button>
-        )}
+        <Button className="gap-2">
+          <UserPlus className="h-4 w-4" /> Invita Atleta
+        </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <form

@@ -25,10 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAuth } from "@/hooks/useAuth";
-import { fetchLegacyRoster } from "@/hooks/useLegacyRoster";
 import { useLinkedAthletes } from "@/hooks/useLinkedAthletes";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { deliverFile } from "@/lib/download";
 import { fetchLinkedAthletes, fetchLinkedLogs } from "@/lib/linkedExport";
@@ -39,7 +36,6 @@ import {
   getExportDateRange,
   safeFilePart,
   type CoachAthlete,
-  type CoachDailyLog,
   type ExportRange,
 } from "@/lib/coachExport";
 
@@ -56,8 +52,6 @@ type PreparedFile = {
 type CoachExportDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Atleti collegati, oppure il vecchio elenco manuale. */
-  source: "linked" | "legacy";
 };
 
 const RANGE_LABELS: Record<ExportRange, string> = {
@@ -74,36 +68,7 @@ function getRangeLabel(range: ExportRange) {
   return `${RANGE_LABELS[range]} (${formatDateIt(start)} - ${formatDateIt(end)})`;
 }
 
-/** Registro tenuto a mano, del vecchio elenco. */
-async function fetchLegacyLogs(athleteIds: string[], range: ExportRange) {
-  const { start, end } = getExportDateRange(range);
-  const result: CoachDailyLog[] = [];
-  const pageSize = 1000;
-  let offset = 0;
-
-  while (true) {
-    let query = supabase
-      .from("athlete_daily_logs")
-      .select("athlete_id, log_date, trained, volume_kg, session_result, sleep_hours, steps, weight_kg")
-      .in("athlete_id", athleteIds)
-      .order("log_date", { ascending: true });
-
-    if (start) query = query.gte("log_date", start);
-    if (end) query = query.lte("log_date", end);
-
-    const { data, error } = await query.range(offset, offset + pageSize - 1);
-    if (error) throw error;
-    const batch = (data ?? []) as CoachDailyLog[];
-    result.push(...batch);
-    if (batch.length < pageSize) break;
-    offset += pageSize;
-  }
-
-  return result;
-}
-
-export function CoachExportDialog({ open, onOpenChange, source }: CoachExportDialogProps) {
-  const { user } = useAuth();
+export function CoachExportDialog({ open, onOpenChange }: CoachExportDialogProps) {
   const linked = useLinkedAthletes();
   const [athletes, setAthletes] = useState<CoachAthlete[]>([]);
   const [loading, setLoading] = useState(false);
@@ -123,11 +88,7 @@ export function CoachExportDialog({ open, onOpenChange, source }: CoachExportDia
     setPrepared(null);
     setLoading(true);
 
-    const request =
-      source === "linked"
-        ? fetchLinkedAthletes(linked.data?.athletes ?? [], linked.type === "coaching" ? "workout_plans" : "nutrition_plans")
-        : fetchLegacyRoster(user!.id);
-    request
+    fetchLinkedAthletes(linked.data?.athletes ?? [], linked.type === "coaching" ? "workout_plans" : "nutrition_plans")
       .then((rows) => {
         if (cancelled) return;
         setAthletes(rows);
@@ -145,7 +106,7 @@ export function CoachExportDialog({ open, onOpenChange, source }: CoachExportDia
     };
     // Solo all'apertura: un aggiornamento in background non deve azzerare le scelte fatte.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, source]);
+  }, [open]);
 
   useEffect(() => {
     setPrepared(null);
@@ -167,7 +128,7 @@ export function CoachExportDialog({ open, onOpenChange, source }: CoachExportDia
     try {
       const ids = selectedAthletes.map((athlete) => athlete.id);
       const { start, end } = getExportDateRange(range);
-      const logs = source === "linked" ? await fetchLinkedLogs(ids, start, end) : await fetchLegacyLogs(ids, range);
+      const logs = await fetchLinkedLogs(ids, start, end);
       if (content === "daily" && !logs.length) {
         toast({
           title: "Nessun dato nel periodo",
@@ -222,10 +183,7 @@ export function CoachExportDialog({ open, onOpenChange, source }: CoachExportDia
             <Download className="h-5 w-5 text-primary" /> Esporta dati e statistiche
           </DialogTitle>
           <DialogDescription>
-            {source === "linked"
-              ? "Allenamenti registrati e check-in condivisi dai tuoi atleti collegati."
-              : "Dati del vecchio elenco manuale."}{" "}
-            Il PDF di riepilogo include grafici e registro giornaliero.
+            Allenamenti registrati e check-in condivisi dai tuoi atleti collegati. Il PDF di riepilogo include grafici e registro giornaliero.
           </DialogDescription>
         </DialogHeader>
 

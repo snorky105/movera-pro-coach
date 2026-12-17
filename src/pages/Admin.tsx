@@ -14,7 +14,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -27,57 +26,25 @@ import {
 
 type ProfileRow = { id: string; full_name: string | null; created_at: string };
 type RoleRow = { id: string; user_id: string; role: AppRole };
-type AthleteRow = {
-  id: string;
-  coach_id: string;
-  full_name: string;
-  email: string | null;
-  goal: string | null;
-  program: string | null;
-  status: string;
-  created_at: string;
-};
 type ExerciseRow = { id: string; user_id: string; name: string; muscle_group: string };
-type LogRow = {
-  id: string;
-  athlete_id: string;
-  coach_id: string;
-  log_date: string;
-  trained: boolean;
-  volume_kg: number | null;
-  weight_kg: number | null;
-  sleep_hours: number | null;
-  steps: number | null;
-};
-
 export default function Admin() {
   const { user, refreshAccount } = useAuth();
   const [loading, setLoading] = useState(true);
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
   const [roles, setRoles] = useState<RoleRow[]>([]);
-  const [athletes, setAthletes] = useState<AthleteRow[]>([]);
   const [exercises, setExercises] = useState<ExerciseRow[]>([]);
-  const [logs, setLogs] = useState<LogRow[]>([]);
   const [query, setQuery] = useState("");
 
   const load = async () => {
     setLoading(true);
-    const [p, r, a, e, l] = await Promise.all([
+    const [p, r, e] = await Promise.all([
       supabase.from("profiles").select("id, full_name, created_at").order("created_at"),
       supabase.from("user_roles").select("id, user_id, role"),
-      supabase.from("athletes").select("*").order("created_at", { ascending: false }),
       supabase.from("custom_exercises").select("id, user_id, name, muscle_group").order("name"),
-      supabase
-        .from("athlete_daily_logs")
-        .select("*")
-        .order("log_date", { ascending: false })
-        .limit(200),
     ]);
     setProfiles((p.data as ProfileRow[]) ?? []);
     setRoles((r.data as RoleRow[]) ?? []);
-    setAthletes((a.data as AthleteRow[]) ?? []);
     setExercises((e.data as ExerciseRow[]) ?? []);
-    setLogs((l.data as LogRow[]) ?? []);
     setLoading(false);
   };
 
@@ -138,9 +105,6 @@ export default function Admin() {
           <TabsTrigger value="vetrina">Vetrina</TabsTrigger>
           <TabsTrigger value="attivita">Registro attività</TabsTrigger>
           <TabsTrigger value="errori">Errori app</TabsTrigger>
-          {/* Dati inseriti a mano prima dei collegamenti tra account. */}
-          {athletes.length > 0 && <TabsTrigger value="atleti">Vecchi elenchi atleti</TabsTrigger>}
-          {logs.length > 0 && <TabsTrigger value="log">Vecchi log allenamenti</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="errori" className="mt-6">
@@ -214,40 +178,6 @@ export default function Admin() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="atleti" className="mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Tutti gli atleti ({athletes.length})</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Atleta</TableHead>
-                    <TableHead>Coach</TableHead>
-                    <TableHead>Obiettivo</TableHead>
-                    <TableHead>Programma</TableHead>
-                    <TableHead>Stato</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {athletes.map((a) => (
-                    <TableRow key={a.id}>
-                      <TableCell className="font-medium">{a.full_name}</TableCell>
-                      <TableCell className="text-muted-foreground">{nameOf(a.coach_id)}</TableCell>
-                      <TableCell>{a.goal || "—"}</TableCell>
-                      <TableCell>{a.program || "—"}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{a.status}</Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         <TabsContent value="esercizi" className="mt-6">
           <Card>
             <CardHeader>
@@ -268,45 +198,6 @@ export default function Admin() {
                       <TableCell className="font-medium">{e.name}</TableCell>
                       <TableCell>{e.muscle_group}</TableCell>
                       <TableCell className="text-muted-foreground">{nameOf(e.user_id)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="log" className="mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Ultimi log ({logs.length})</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Data</TableHead>
-                    <TableHead>Atleta</TableHead>
-                    <TableHead>Allenato</TableHead>
-                    <TableHead>Volume</TableHead>
-                    <TableHead>Peso</TableHead>
-                    <TableHead>Sonno</TableHead>
-                    <TableHead>Passi</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {logs.map((l) => (
-                    <TableRow key={l.id}>
-                      <TableCell>{new Date(l.log_date).toLocaleDateString("it-IT")}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {athletes.find((a) => a.id === l.athlete_id)?.full_name ??
-                          l.athlete_id.slice(0, 8)}
-                      </TableCell>
-                      <TableCell>{l.trained ? "Sì" : "No"}</TableCell>
-                      <TableCell>{l.volume_kg ?? "—"}</TableCell>
-                      <TableCell>{l.weight_kg ?? "—"}</TableCell>
-                      <TableCell>{l.sleep_hours ?? "—"}</TableCell>
-                      <TableCell>{l.steps ?? "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

@@ -792,22 +792,6 @@ describe("fase 6: account, ricerca, elenco atleti", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Notifiche: 1 da leggere" }));
     expect(await screen.findByRole("link", { name: "Inviti da rispondere: 1" })).toHaveAttribute("href", "/app/atleta/team");
   });
-
-  it("il vecchio elenco compare solo a chi ce l'ha, e propone l'invito con l'email già scritta", async () => {
-    open("/app/coach/atleti", ["coach"]);
-    await screen.findByRole("button", { name: "Invita Atleta" });
-    expect(screen.queryByRole("tab")).toBeNull();
-    cleanup();
-    open("/app/coach/atleti", ["coach"], {
-      athletes: [
-        { id: "v", coach_id: "me", full_name: "Vecchio", email: "v@x.it", goal: null, program: null, status: "Attivo", notes: null },
-        { id: "z", coach_id: "altro", full_name: "Altrui", email: null, goal: null, program: null, status: "Attivo", notes: null },
-      ],
-    });
-    await openTab(/Vecchio elenco \(1\)/);
-    fireEvent.click(await screen.findByRole("button", { name: "Invita Vecchio" }));
-    expect(await screen.findByLabelText("Email dell'atleta")).toHaveValue("v@x.it");
-  });
 });
 
 describe("fase 7: modelli e allenamenti per sport", () => {
