@@ -9,6 +9,18 @@ export type Email = {
   to_professional: boolean;
 };
 
+export type ContactMessage = { id: string; name: string; email: string; subject: string; message: string };
+
+/** Messaggio dal modulo contatti, per la nostra casella: si risponde direttamente a chi ha scritto. */
+export function renderContact(m: ContactMessage) {
+  const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
+  return {
+    subject: `[Contatti] ${oneLine(m.subject)}`,
+    reply_to: m.email,
+    text: `Da: ${oneLine(m.name)} <${m.email}>\n\n${m.message}`,
+  };
+}
+
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 

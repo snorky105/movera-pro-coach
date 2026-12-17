@@ -19,7 +19,7 @@ export default function Termini() {
       <section className="space-y-4">
         <h2 className="font-display text-2xl font-bold">2. Descrizione del servizio</h2>
         <p className="text-muted-foreground leading-relaxed">
-          Movera è una piattaforma SaaS per coach di bodybuilding, preparatori atletici e
+          Movera è una piattaforma SaaS per coach di ogni sport, preparatori atletici e
           nutrizionisti, che consente la gestione di atleti, schede di allenamento, piani nutrizionali,
           progressi e calendario sessioni.
         </p>

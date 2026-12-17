@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 export default function Privacy() {
   return (
     <article className="space-y-10">
@@ -5,77 +7,87 @@ export default function Privacy() {
         <h1 className="font-display text-4xl md:text-5xl font-bold tracking-tight">
           Informativa sulla Privacy
         </h1>
-        <p className="text-sm text-muted-foreground">Ultimo aggiornamento: 29 aprile 2026</p>
+        <p className="text-sm text-muted-foreground">Ultimo aggiornamento: 17 dicembre 2026</p>
       </header>
 
-      <section className="prose-section space-y-4">
+      <section className="space-y-4">
         <h2 className="font-display text-2xl font-bold">1. Titolare del trattamento</h2>
         <p className="text-muted-foreground leading-relaxed">
-          Il titolare del trattamento dei dati è <strong className="text-foreground">Movera S.r.l.</strong>,
-          con sede legale in Italia. Per qualsiasi richiesta puoi contattarci all'indirizzo
-          <a href="mailto:privacy@fitnessbymovera.com" className="text-primary hover:underline"> privacy@fitnessbymovera.com</a>.
+          Il titolare del trattamento dei dati è <strong className="text-foreground">Movera S.r.l.</strong>, con sede
+          legale in Italia. Per qualsiasi richiesta scrivi a{" "}
+          <a href="mailto:privacy@fitnessbymovera.com" className="text-primary hover:underline">privacy@fitnessbymovera.com</a>.
         </p>
       </section>
 
       <section className="space-y-4">
         <h2 className="font-display text-2xl font-bold">2. Dati raccolti</h2>
-        <p className="text-muted-foreground leading-relaxed">
-          Raccogliamo le seguenti categorie di dati:
-        </p>
         <ul className="list-disc list-inside space-y-2 text-muted-foreground marker:text-primary">
-          <li><strong className="text-foreground">Dati account</strong>: nome, email, password (cifrata).</li>
-          <li><strong className="text-foreground">Dati professionali</strong>: dati dei tuoi atleti che inserisci nella piattaforma.</li>
-          <li><strong className="text-foreground">Dati tecnici</strong>: indirizzo IP, browser, log di accesso.</li>
-          <li><strong className="text-foreground">Dati di pagamento</strong>: gestiti da provider terzi (es. Stripe).</li>
+          <li><strong className="text-foreground">Dati dell'account</strong>: nome, email, foto profilo se la carichi, ruolo e password (conservata solo in forma cifrata). Se accedi con Google riceviamo da Google nome, email e immagine del profilo.</li>
+          <li><strong className="text-foreground">Dati relativi alla salute</strong>: peso e misure corporee, foto dei progressi, sonno, passi e check-in, allenamenti, piani alimentari, diario alimentare, anamnesi e allergie. Li inserisci tu o il professionista che hai accettato.</li>
+          <li><strong className="text-foreground">Dati professionali</strong>: per coach e nutrizionisti, il profilo mostrato nella vetrina e i dati degli atleti seguiti.</li>
+          <li><strong className="text-foreground">Dati tecnici</strong>: registro degli accessi e delle attività, errori dell'app e tipo di browser. I fornitori dell'infrastruttura trattano anche l'indirizzo IP per far funzionare e proteggere il servizio.</li>
+          <li><strong className="text-foreground">Messaggi</strong>: quello che ci scrivi dal modulo contatti, con nome ed email.</li>
         </ul>
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">3. Finalità del trattamento</h2>
+        <h2 className="font-display text-2xl font-bold">3. Perché li usiamo e su quale base</h2>
+        <ul className="list-disc list-inside space-y-2 text-muted-foreground marker:text-primary">
+          <li><strong className="text-foreground">Fornire il servizio</strong>: gestire account, schede, piani, agenda ed email di servizio, per eseguire il contratto (art. 6.1.b GDPR).</li>
+          <li><strong className="text-foreground">Dati relativi alla salute</strong>: il loro trattamento richiede il tuo consenso esplicito (art. 9.2.a GDPR), che puoi revocare in qualsiasi momento.</li>
+          <li><strong className="text-foreground">Sicurezza e assistenza</strong>: prevenire abusi, correggere errori e rispondere ai messaggi, per legittimo interesse (art. 6.1.f GDPR).</li>
+        </ul>
         <p className="text-muted-foreground leading-relaxed">
-          I dati vengono trattati per fornire il servizio Movera, gestire l'account, elaborare pagamenti,
-          inviare comunicazioni di servizio e migliorare la piattaforma.
+          Non vendiamo i tuoi dati, non li usiamo per pubblicità e non prendiamo decisioni automatizzate su di te.
         </p>
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">4. Base giuridica</h2>
+        <h2 className="font-display text-2xl font-bold">4. Chi può vedere i dati</h2>
         <p className="text-muted-foreground leading-relaxed">
-          Il trattamento si basa sull'esecuzione del contratto (art. 6.1.b GDPR), su obblighi legali
-          (art. 6.1.c) e sul legittimo interesse del titolare (art. 6.1.f).
+          Un professionista vede i dati di un atleta solo dopo che l'atleta ha accettato il collegamento, e smette di vederli
+          quando la collaborazione finisce. Il diario personale resta visibile solo all'atleta. Il professionista è a sua volta
+          responsabile di come usa i dati dei propri atleti.
+        </p>
+        <p className="text-muted-foreground leading-relaxed">
+          Ci appoggiamo a questi fornitori, che trattano i dati per nostro conto:
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-muted-foreground marker:text-primary">
+          <li><strong className="text-foreground">Supabase</strong>: database, accessi e file, con server in Irlanda.</li>
+          <li><strong className="text-foreground">Cloudflare</strong>: distribuzione del sito e inoltro della posta.</li>
+          <li><strong className="text-foreground">Resend</strong>: invio delle email di servizio.</li>
+          <li><strong className="text-foreground">Google</strong>: solo se scegli di accedere con Google.</li>
+        </ul>
+        <p className="text-muted-foreground leading-relaxed">
+          Alcuni di questi fornitori hanno sede negli Stati Uniti: eventuali trasferimenti fuori dall'Unione Europea avvengono con le garanzie previste dal GDPR.
         </p>
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">5. Conservazione</h2>
-        <p className="text-muted-foreground leading-relaxed">
-          I dati sono conservati per la durata del contratto e per il tempo necessario ad adempiere
-          obblighi fiscali e legali (massimo 10 anni).
-        </p>
+        <h2 className="font-display text-2xl font-bold">5. Per quanto tempo</h2>
+        <ul className="list-disc list-inside space-y-2 text-muted-foreground marker:text-primary">
+          <li><strong className="text-foreground">Account e dati inseriti</strong>: finché l'account è attivo. Se lo elimini vengono cancellati; possono restare per pochi giorni nelle copie di sicurezza.</li>
+          <li><strong className="text-foreground">Registro di accessi e attività</strong>: 12 mesi.</li>
+          <li><strong className="text-foreground">Email di servizio inviate</strong>: 30 giorni.</li>
+          <li><strong className="text-foreground">Messaggi del modulo contatti</strong>: 12 mesi.</li>
+        </ul>
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">6. Diritti dell'interessato</h2>
+        <h2 className="font-display text-2xl font-bold">6. I tuoi diritti</h2>
         <p className="text-muted-foreground leading-relaxed">
-          In qualsiasi momento puoi esercitare i diritti previsti dagli artt. 15-22 GDPR:
-          accesso, rettifica, cancellazione, limitazione, portabilità e opposizione. Dalla pagina "Il mio account" puoi correggere i tuoi dati,
-          scaricarne una copia ed eliminare l'account.
+          Puoi chiedere accesso, rettifica, cancellazione, limitazione, portabilità e opposizione (artt. 15-22 GDPR). Dalla
+          pagina "Il mio account" puoi correggere i tuoi dati, scaricarne una copia ed eliminare l'account. Per il resto scrivi
+          a{" "}
+          <a href="mailto:privacy@fitnessbymovera.com" className="text-primary hover:underline">privacy@fitnessbymovera.com</a>. Puoi anche presentare reclamo al Garante per la protezione dei dati personali.
         </p>
       </section>
 
       <section className="space-y-4">
         <h2 className="font-display text-2xl font-bold">7. Cookie</h2>
         <p className="text-muted-foreground leading-relaxed">
-          Movera utilizza cookie tecnici essenziali al funzionamento e cookie analitici aggregati.
-          Puoi gestire le preferenze dal banner cookie.
-        </p>
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">8. Contatti</h2>
-        <p className="text-muted-foreground leading-relaxed">
-          Per qualsiasi domanda relativa alla privacy, scrivi a
-          <a href="mailto:privacy@fitnessbymovera.com" className="text-primary hover:underline"> privacy@fitnessbymovera.com</a>.
+          Movera non usa cookie pubblicitari né di analisi. Salva sul tuo dispositivo solo i dati tecnici descritti nella{" "}
+          <Link to="/cookie" className="text-primary hover:underline">Cookie Policy</Link>.
         </p>
       </section>
     </article>

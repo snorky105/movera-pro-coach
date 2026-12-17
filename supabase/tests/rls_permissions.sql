@@ -839,6 +839,25 @@ select pg_temp.ok((select count(*) from cron.job where jobname = 'send-emails' a
               and pg_temp.denied('a0000000-0000-0000-0000-0000000010a1', 'select run_email_queue()'), 'un solo job attivo, non avviabile dal client');
 select public.run_email_queue();  -- senza segreti nel Vault non deve fallire
 
+-- ---------------- 24. modulo contatti ---------------------------------------
+select pg_temp.as_backend();
+set local role anon;
+select public.submit_contact_message('Ugo', ' Ugo@X.it ', 'Demo', 'Ciao');
+select public.submit_contact_message('Bot', 'bot@x.it', 'Spam', 'Spam', 'http://spam');
+reset role;
+select pg_temp.ok((select count(*) from contact_messages where email = 'ugo@x.it' and status = 'pending') = 1
+              and not exists (select 1 from contact_messages where email = 'bot@x.it'), 'chi non ha un account può scrivere, i bot no');
+select pg_temp.ok(pg_temp.denied(:alice, 'select 1 from contact_messages')
+              and pg_temp.denied(:alice, 'select claim_contact_messages()')
+              and pg_temp.denied(:alice, $q$select submit_contact_message('A', 'non-valida', 'B', 'C')$q$), 'nessun client legge i messaggi, email non valida rifiutata');
+select pg_temp.ok(pg_temp.try(:alice, $q$select submit_contact_message('Ugo', 'ugo@x.it', '2', 'x')$q$) like 'OK:%'
+              and pg_temp.try(:alice, $q$select submit_contact_message('Ugo', 'ugo@x.it', '3', 'x')$q$) like 'OK:%'
+              and pg_temp.try(:alice, $q$select submit_contact_message('Ugo', 'ugo@x.it', '4', 'x')$q$) like 'ERR:%3 messaggi%', 'massimo 3 messaggi al giorno per indirizzo');
+select pg_temp.as_backend();
+select pg_temp.ok((select count(*) from claim_contact_messages(10)) = 3 and (select count(*) from claim_contact_messages(10)) = 0, 'ogni messaggio si prende una volta sola');
+select finish_contact_message(id, case subject when 'Demo' then null else 'x' end, subject = '2') from contact_messages;
+select pg_temp.ok((select array_agg(status order by subject) from contact_messages where email = 'ugo@x.it') = array['pending', 'failed', 'sent'], 'esito registrato: ritentato, fallito, inviato');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

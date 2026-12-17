@@ -1280,6 +1280,48 @@ export type Database = {
         }
         Relationships: []
       }
+      contact_messages: {
+        Row: {
+          attempts: number
+          created_at: string
+          email: string
+          id: string
+          last_error: string | null
+          message: string
+          name: string
+          next_attempt_at: string
+          sent_at: string | null
+          status: string
+          subject: string
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          email: string
+          id?: string
+          last_error?: string | null
+          message: string
+          name: string
+          next_attempt_at?: string
+          sent_at?: string | null
+          status?: string
+          subject: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          email?: string
+          id?: string
+          last_error?: string | null
+          message?: string
+          name?: string
+          next_attempt_at?: string
+          sent_at?: string | null
+          status?: string
+          subject?: string
+        }
+        Relationships: []
+      }
       wearable_connections: {
         Row: {
           aggregator: string | null
@@ -1738,6 +1780,16 @@ export type Database = {
       }
       choose_initial_role: {
         Args: { _role: Database["public"]["Enums"]["app_role"] }
+        Returns: undefined
+      }
+      submit_contact_message: {
+        Args: {
+          _email: string
+          _message: string
+          _name: string
+          _subject: string
+          _website?: string
+        }
         Returns: undefined
       }
       delete_my_account: {

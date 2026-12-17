@@ -1,0 +1,30 @@
+name: Rilascio in produzione
+
+# Si avvia a mano da Actions. Pubblica il commit di main già online e verificato su staging.
+# L'ambiente "production" deve richiedere l'approvazione (Required reviewers).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+
+jobs:
+  verifica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Solo versioni già passate da staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main || { echo "::error::Si rilascia solo da main"; exit 1; }
+          n=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select((.name | startswith("deploy-staging")) and .conclusion == "success")] | length')
+          test "$n" -gt 0 || { echo "::error::Questo commit non è ancora stato pubblicato su staging"; exit 1; }
+  deploy-production:
+    needs: verifica
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+    secrets: inherit

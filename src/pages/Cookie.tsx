@@ -5,80 +5,33 @@ export default function Cookie() {
         <h1 className="font-display text-4xl md:text-5xl font-bold tracking-tight">
           Cookie Policy
         </h1>
-        <p className="text-sm text-muted-foreground">Ultimo aggiornamento: 29 aprile 2026</p>
+        <p className="text-sm text-muted-foreground">Ultimo aggiornamento: 17 dicembre 2026</p>
       </header>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">1. Cosa sono i cookie</h2>
+        <h2 className="font-display text-2xl font-bold">1. In breve</h2>
         <p className="text-muted-foreground leading-relaxed">
-          I cookie sono piccoli file di testo che i siti web salvano sul tuo dispositivo durante la
-          navigazione, per memorizzare informazioni utili al funzionamento o all'analisi del servizio.
+          Movera non usa cookie pubblicitari, di profilazione o di analisi. Per funzionare salva alcune informazioni tecniche nella
+          memoria del tuo browser. Sono indispensabili al servizio che chiedi, quindi non richiedono consenso e non trovi un banner.
         </p>
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">2. Tipologie di cookie utilizzati</h2>
-
-        <div className="space-y-4">
-          <div className="rounded-xl border border-border/60 bg-card p-5">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="font-display text-lg font-bold">Cookie tecnici</h3>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-primary-soft text-primary font-medium">
-                Sempre attivi
-              </span>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Indispensabili per il funzionamento della piattaforma: autenticazione, sessione utente,
-              preferenze di interfaccia. Non richiedono consenso.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-border/60 bg-card p-5">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="font-display text-lg font-bold">Cookie analitici</h3>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-foreground font-medium">
-                Opzionali
-              </span>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Raccolgono dati aggregati e anonimi sull'utilizzo della piattaforma per migliorarne
-              le performance. Utilizziamo strumenti che rispettano l'anonimato dell'utente.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-border/60 bg-card p-5">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="font-display text-lg font-bold">Cookie di terze parti</h3>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-foreground font-medium">
-                Opzionali
-              </span>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Utilizzati da provider esterni come Stripe (per i pagamenti) e provider video per
-              le sessioni online. Soggetti alle policy dei rispettivi fornitori.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">3. Tabella cookie</h2>
+        <h2 className="font-display text-2xl font-bold">2. Cosa viene salvato</h2>
         <div className="overflow-x-auto rounded-xl border border-border/60">
           <table className="w-full text-sm">
             <thead className="bg-muted/50">
               <tr className="text-left">
                 <th className="px-4 py-3 font-medium">Nome</th>
-                <th className="px-4 py-3 font-medium">Tipo</th>
                 <th className="px-4 py-3 font-medium">Durata</th>
-                <th className="px-4 py-3 font-medium">Finalità</th>
+                <th className="px-4 py-3 font-medium">A cosa serve</th>
               </tr>
             </thead>
             <tbody className="text-muted-foreground">
               {[
-                ["movera_session", "Tecnico", "Sessione", "Mantiene l'utente loggato"],
-                ["movera_prefs", "Tecnico", "1 anno", "Salva tema e lingua"],
-                ["_analytics_id", "Analitico", "13 mesi", "Statistiche anonime di utilizzo"],
-                ["stripe_*", "Terze parti", "Variabile", "Gestione pagamenti sicuri"],
+                ["sb-…-auth-token", "Fino all'uscita dall'account", "Mantiene l'accesso"],
+                ["movera.activeRole.…", "Finché non lo cancelli", "Ricorda l'area aperta se hai più ruoli"],
+                ["movera:reload", "Fino alla chiusura della scheda", "Evita ricariche ripetute dopo un aggiornamento"],
               ].map((row) => (
                 <tr key={row[0]} className="border-t border-border/60">
                   {row.map((cell, i) => (
@@ -94,28 +47,25 @@ export default function Cookie() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">4. Gestione del consenso</h2>
+        <h2 className="font-display text-2xl font-bold">3. Servizi esterni</h2>
         <p className="text-muted-foreground leading-relaxed">
-          Al primo accesso ti viene mostrato un banner che permette di accettare o rifiutare i
-          cookie non essenziali. Puoi modificare le tue preferenze in qualsiasi momento dalle
-          impostazioni del tuo account o eliminando i cookie dal browser.
+          Se scegli "Continua con Google" passi dal sito di Google, che può usare i propri cookie secondo le sue regole.
+          Cloudflare, che distribuisce il sito, può usare cookie tecnici di sicurezza.
         </p>
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">5. Disabilitazione dei cookie</h2>
+        <h2 className="font-display text-2xl font-bold">4. Come cancellarli</h2>
         <p className="text-muted-foreground leading-relaxed">
-          Puoi disabilitare i cookie tramite le impostazioni del tuo browser. Tieni presente che
-          la disabilitazione dei cookie tecnici potrebbe compromettere il corretto funzionamento
-          della piattaforma.
+          Esci dall'account, oppure elimina i dati del sito dalle impostazioni del browser: dovrai accedere di nuovo.
         </p>
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-bold">6. Contatti</h2>
+        <h2 className="font-display text-2xl font-bold">5. Contatti</h2>
         <p className="text-muted-foreground leading-relaxed">
-          Per qualsiasi domanda relativa ai cookie scrivi a
-          <a href="mailto:privacy@fitnessbymovera.com" className="text-primary hover:underline"> privacy@fitnessbymovera.com</a>.
+          Per domande scrivi a{" "}
+          <a href="mailto:privacy@fitnessbymovera.com" className="text-primary hover:underline">privacy@fitnessbymovera.com</a>.
         </p>
       </section>
     </article>

@@ -7,6 +7,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { reportError } from "@/lib/reportError";
 
 const contactSchema = z.object({
   name: z
@@ -38,7 +40,9 @@ export default function Contatti() {
   const [errors, setErrors] = useState<ContactErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [website, setWebsite] = useState(""); // trappola per i bot, invisibile
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const result = contactSchema.safeParse(form);
 
@@ -54,14 +58,23 @@ export default function Contatti() {
 
     setErrors({});
     setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      setForm({ name: "", email: "", subject: "", message: "" });
+    const { name, email, subject, message } = result.data;
+    const { error } = await supabase.rpc("submit_contact_message", {
+      _name: name, _email: email, _subject: subject, _message: message, _website: website,
+    });
+    setSubmitting(false);
+    if (error) {
+      // P0001 sono i limiti di invio, con un testo già scritto per l'utente.
+      if (error.code !== "P0001") reportError("mutation", error);
       toast({
-        title: "Messaggio inviato",
-        description: "Ti risponderemo entro 24 ore lavorative.",
+        variant: "destructive",
+        title: "Messaggio non inviato",
+        description: error.code === "P0001" ? error.message : "Riprova, oppure scrivici a hello@fitnessbymovera.com.",
       });
-    }, 700);
+      return;
+    }
+    setForm({ name: "", email: "", subject: "", message: "" });
+    toast({ title: "Messaggio inviato", description: "Ti risponderemo entro 24 ore lavorative." });
   };
 
   return (
@@ -87,12 +100,12 @@ export default function Contatti() {
               <div className="h-10 w-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
                 <c.icon className="h-5 w-5" />
               </div>
-              <div className="space-y-0.5">
+              <div className="min-w-0 space-y-0.5">
                 <p className="text-xs text-muted-foreground">
                   {c.label}
                 </p>
                 {c.href ? (
-                  <a href={c.href} className="text-sm font-medium hover:text-primary transition-base">
+                  <a href={c.href} className="text-sm font-medium break-words hover:text-primary transition-base">
                     {c.value}
                   </a>
                 ) : (
@@ -158,6 +171,11 @@ export default function Contatti() {
               <span className="text-destructive">{errors.message}</span>
               <span className="text-muted-foreground">{form.message.length}/1000</span>
             </div>
+          </div>
+
+          <div className="hidden" aria-hidden="true">
+            <label htmlFor="website">Non compilare</label>
+            <input id="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
           </div>
 
           <Button

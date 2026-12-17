@@ -15,8 +15,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ['Archivo', 'system-ui', 'sans-serif'],
-        sans: ['Archivo', 'system-ui', 'sans-serif'],
+        display: ['Archivo Variable', 'system-ui', 'sans-serif'],
+        sans: ['Archivo Variable', 'system-ui', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",

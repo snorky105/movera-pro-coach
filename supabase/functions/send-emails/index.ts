@@ -24,6 +24,7 @@ Deno.serve(async (req) => {
     resendKey: Deno.env.get("RESEND_API_KEY"),
     from: Deno.env.get("EMAIL_FROM"),
     appUrl: Deno.env.get("APP_URL"),
+    contactTo: Deno.env.get("CONTACT_TO") ?? "hello@fitnessbymovera.com",
   };
   const missing = Object.entries(config).filter(([, v]) => !v).map(([k]) => k);
   if (missing.length) {

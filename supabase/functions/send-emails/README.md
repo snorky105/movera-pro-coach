@@ -1,7 +1,8 @@
 # send-emails
 
 Spedisce con [Resend](https://resend.com) le email in coda nella tabella `email_outbox`:
-inviti, richieste degli atleti e risposte.
+inviti, richieste degli atleti e risposte. Inoltra anche i messaggi del modulo contatti
+(`contact_messages`) a `CONTACT_TO`, che se manca vale `hello@fitnessbymovera.com`.
 
 ## Attivazione
 

@@ -1,4 +1,4 @@
-import { render, type Email } from "./template.ts";
+import { render, renderContact, type ContactMessage, type Email } from "./template.ts";
 
 export type Config = {
   supabaseUrl: string;
@@ -7,6 +7,8 @@ export type Config = {
   resendKey: string;
   from: string;
   appUrl: string;
+  /** Casella che riceve i messaggi del modulo contatti. */
+  contactTo: string;
 };
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -15,9 +17,11 @@ const BATCH = 10;
 const PAUSE_MS = 600; // resta sotto i limiti di frequenza di Resend
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+type Message = { id: string; kind: string; to: string | null; content: Record<string, unknown> };
+
 /** Invia un'email. `error` assente = consegnata a Resend. */
-async function send(email: Email, config: Config, http: Fetch): Promise<{ error?: string; retry?: boolean }> {
-  if (!email.recipient) return { error: "recipient without email" };
+async function send(message: Message, config: Config, http: Fetch): Promise<{ error?: string; retry?: boolean }> {
+  if (!message.to) return { error: "recipient without email" };
   try {
     const res = await http("https://api.resend.com/emails", {
       method: "POST",
@@ -25,9 +29,9 @@ async function send(email: Email, config: Config, http: Fetch): Promise<{ error?
         Authorization: `Bearer ${config.resendKey}`,
         "Content-Type": "application/json",
         // Se un tentativo precedente era riuscito, Resend non spedisce una seconda volta.
-        "Idempotency-Key": email.id,
+        "Idempotency-Key": message.id,
       },
-      body: JSON.stringify({ from: config.from, to: [email.recipient], ...render(email, config.appUrl) }),
+      body: JSON.stringify({ from: config.from, to: [message.to], ...message.content }),
       signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return {};
@@ -59,14 +63,28 @@ export async function deliver(config: Config, http: Fetch = fetch, pause = PAUSE
     return res;
   };
 
-  const emails = (await (await rpc("claim_emails", { _limit: BATCH })).json()) as Email[];
   const result = { sent: 0, failed: 0 };
-  for (const [i, email] of emails.entries()) {
-    if (i > 0) await wait(pause);
-    const { error, retry = false } = await send(email, config, http);
-    if (error) console.error(`email ${email.id} (${email.kind}): ${error}`);
-    result[error ? "failed" : "sent"]++;
-    await rpc("finish_email", { _id: email.id, _error: error ?? null, _retry: retry });
-  }
+  let first = true;
+  const process = async (messages: Message[], finish: string) => {
+    for (const message of messages) {
+      if (!first) await wait(pause);
+      first = false;
+      const { error, retry = false } = await send(message, config, http);
+      if (error) console.error(`email ${message.id} (${message.kind}): ${error}`);
+      result[error ? "failed" : "sent"]++;
+      await rpc(finish, { _id: message.id, _error: error ?? null, _retry: retry });
+    }
+  };
+
+  const emails = (await (await rpc("claim_emails", { _limit: BATCH })).json()) as Email[];
+  await process(
+    emails.map((e) => ({ id: e.id, kind: e.kind, to: e.recipient, content: render(e, config.appUrl) })),
+    "finish_email",
+  );
+  const contacts = (await (await rpc("claim_contact_messages", { _limit: BATCH })).json()) as ContactMessage[];
+  await process(
+    contacts.map((m) => ({ id: m.id, kind: "contact", to: config.contactTo, content: renderContact(m) })),
+    "finish_contact_message",
+  );
   return result;
 }

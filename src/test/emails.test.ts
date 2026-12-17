@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { deliver } from "../../supabase/functions/send-emails/deliver.ts";
-import { render, safeName, type Email } from "../../supabase/functions/send-emails/template.ts";
+import { render, renderContact, safeName, type ContactMessage, type Email } from "../../supabase/functions/send-emails/template.ts";
 
 const email = (over: Partial<Email> = {}): Email => ({
   id: "e1", kind: "invitation", recipient: "zoe@x.it", actor_name: "Lara", assignment_type: "nutrition",
@@ -36,14 +36,15 @@ describe("testo delle email", () => {
 });
 
 describe("invio della coda", () => {
-  const config = { supabaseUrl: "https://db", serviceKey: "sb_secret_x", resendKey: "re_x", from: "M <a@b.it>", appUrl: "https://app.it" };
-  const run = async (queue: Email[], resend: () => Response) => {
+  const config = { supabaseUrl: "https://db", serviceKey: "sb_secret_x", resendKey: "re_x", from: "M <a@b.it>", appUrl: "https://app.it", contactTo: "hello@b.it" };
+  const run = async (queue: Email[], resend: () => Response, contacts: ContactMessage[] = []) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const finished: unknown[] = [];
     const sent: RequestInit[] = [];
     const result = await deliver(config, async (url, init) => {
       if (url === "https://api.resend.com/emails") return sent.push(init), resend();
       if (url.endsWith("/rpc/claim_emails")) return Response.json(queue);
+      if (url.endsWith("/rpc/claim_contact_messages")) return Response.json(contacts);
       finished.push(JSON.parse(String(init.body)));
       return new Response(null, { status: 204 });
     }, 0);
@@ -65,6 +66,14 @@ describe("invio della coda", () => {
   ])("Resend %i %s", async (status, name, expected) => {
     const { finished } = await run([email()], () => Response.json({ name }, { status }));
     expect(finished[0]).toMatchObject(expected);
+  });
+  it("inoltra i messaggi di contatto alla nostra casella, con risposta a chi scrive", async () => {
+    const contact = { id: "c1", name: "Ugo\nBcc: x", email: "ugo@x.it", subject: "Demo\r\nX", message: "Ciao <b>" };
+    const { result, finished, sent } = await run([], () => Response.json({ id: "r" }), [contact]);
+    expect(result).toEqual({ sent: 1, failed: 0 });
+    expect(JSON.parse(String(sent[0].body))).toMatchObject({ to: ["hello@b.it"], reply_to: "ugo@x.it", subject: "[Contatti] Demo X" });
+    expect(renderContact(contact).text).toBe("Da: Ugo Bcc: x <ugo@x.it>\n\nCiao <b>");
+    expect(finished).toEqual([{ _id: "c1", _error: null, _retry: false }]);
   });
   it("un errore non blocca le email successive", async () => {
     let n = 0;

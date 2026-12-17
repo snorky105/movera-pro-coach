@@ -1,0 +1,84 @@
+name: Deploy
+
+# Passi comuni a staging e produzione. Ogni ambiente di GitHub ha le proprie chiavi:
+#   secret    SUPABASE_ACCESS_TOKEN, CLOUDFLARE_API_TOKEN
+#   variabili (solo produzione) PROJECT_REF, SITE_URL, SUPABASE_PUBLISHABLE_KEY
+# Ordine: database, funzioni, sito. Le migrazioni devono quindi restare compatibili con il
+# sito già online: prima si aggiunge, si rimuove in un rilascio successivo.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    concurrency: deploy-${{ inputs.environment }}
+    env:
+      # Valori pubblici: finiscono comunque nel browser. Senza variabili valgono quelli di staging.
+      PROJECT_REF: ${{ vars.PROJECT_REF || (inputs.environment == 'staging' && 'fiixhdzpnfmipiypjwei') || '' }}
+      SITE_URL: ${{ vars.SITE_URL || (inputs.environment == 'staging' && 'https://staging.fitnessbymovera.com') || '' }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || (inputs.environment == 'staging' && 'sb_publishable_IZqSYeR1cKM1sVWYZb8YTQ_55_2Ch9A') || '' }}
+      CLOUDFLARE_ACCOUNT_ID: 87ebfdabf0a236ae2603241b8a42af5b
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Configurazione
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          for v in PROJECT_REF SITE_URL VITE_SUPABASE_PUBLISHABLE_KEY; do
+            test -n "${!v}" || { echo "::error::Manca $v per l'ambiente $ENVIRONMENT"; exit 1; }
+          done
+          # La produzione non deve mai scrivere sul database di staging.
+          if [ "$ENVIRONMENT" != staging ] && [ "$PROJECT_REF" = fiixhdzpnfmipiypjwei ]; then
+            echo "::error::PROJECT_REF è quello di staging"; exit 1
+          fi
+          echo "VITE_SUPABASE_URL=https://$PROJECT_REF.supabase.co" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.6.0
+      - run: npm ci
+      # Prima dei passaggi che modificano qualcosa: se la build fallisce non cambia nulla.
+      - run: npm run build
+      - name: Staging fuori dai motori di ricerca
+        if: inputs.environment == 'staging'
+        run: |
+          sed -i '0,/^\/\*$/s//\/*\n  X-Robots-Tag: noindex/' dist/_headers
+          grep -q 'X-Robots-Tag: noindex' dist/_headers
+      - name: Migrazioni
+        run: supabase db push --remote="$PROJECT_REF" --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Edge Function
+        run: supabase functions deploy --use-api --remote="$PROJECT_REF" --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Sito
+        run: npx wrangler deploy ${{ inputs.environment == 'production' && '--env production' || '--env=""' }} --message "$GITHUB_SHA"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Verifica online
+        run: |
+          js=$(grep -oE '/assets/index-[^"]+\.js' dist/index.html)
+          for i in $(seq 1 24); do
+            curl -fsS "$SITE_URL/" | grep -qF "$js" && ok=1 && break
+            sleep 5
+          done
+          test "${ok:-}" = 1 || { echo "::error::Il sito non serve la nuova versione"; exit 1; }
+          # Senza chiave la funzione deve esistere e rifiutare la richiesta.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$VITE_SUPABASE_URL/functions/v1/send-emails")
+          test "$code" = 401 || { echo "::error::send-emails risponde $code invece di 401"; exit 1; }

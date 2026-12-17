@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -5,37 +6,40 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import AppLayout from "./components/AppLayout";
 import LegalLayout from "./components/LegalLayout";
-import CookieBanner from "./components/CookieBanner";
+import PageLoader from "./components/PageLoader";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./hooks/useAuth";
 import { reportError } from "./lib/reportError";
 import type { AreaRole } from "./lib/roles";
 import Landing from "./pages/Landing";
 import Auth from "./pages/Auth";
-import ResetPassword from "./pages/ResetPassword";
-import Dashboard, { RoleHomeRedirect } from "./pages/Dashboard";
-import Atleti from "./pages/Atleti";
-import Modelli from "./pages/Modelli";
-import Schede from "./pages/Schede";
-import Nutrizione from "./pages/Nutrizione";
-import AthleteDiary from "./pages/AthleteDiary";
-import AthleteNutrition from "./pages/AthleteNutrition";
-import AthleteProfile from "./pages/AthleteProfile";
-import AthleteProgress from "./pages/AthleteProgress";
-import AthleteTeam from "./pages/AthleteTeam";
-import AthleteWorkouts from "./pages/AthleteWorkouts";
-import Explore from "./pages/Explore";
-import Showcase from "./pages/Showcase";
-import Progressi from "./pages/Progressi";
-import Calendario from "./pages/Calendario";
-import Account from "./pages/Account";
-import Activity from "./pages/Activity";
-import Admin from "./pages/Admin";
-import Privacy from "./pages/Privacy";
-import Termini from "./pages/Termini";
-import Cookie from "./pages/Cookie";
-import Contatti from "./pages/Contatti";
-import NotFound from "./pages/NotFound.tsx";
+import { RoleHomeRedirect } from "./components/RoleHomeRedirect";
+
+// Ogni area si scarica solo quando serve: la pagina iniziale resta leggera.
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Atleti = lazy(() => import("./pages/Atleti"));
+const Modelli = lazy(() => import("./pages/Modelli"));
+const Schede = lazy(() => import("./pages/Schede"));
+const Nutrizione = lazy(() => import("./pages/Nutrizione"));
+const AthleteDiary = lazy(() => import("./pages/AthleteDiary"));
+const AthleteNutrition = lazy(() => import("./pages/AthleteNutrition"));
+const AthleteProfile = lazy(() => import("./pages/AthleteProfile"));
+const AthleteProgress = lazy(() => import("./pages/AthleteProgress"));
+const AthleteTeam = lazy(() => import("./pages/AthleteTeam"));
+const AthleteWorkouts = lazy(() => import("./pages/AthleteWorkouts"));
+const Explore = lazy(() => import("./pages/Explore"));
+const Showcase = lazy(() => import("./pages/Showcase"));
+const Progressi = lazy(() => import("./pages/Progressi"));
+const Calendario = lazy(() => import("./pages/Calendario"));
+const Account = lazy(() => import("./pages/Account"));
+const Activity = lazy(() => import("./pages/Activity"));
+const Admin = lazy(() => import("./pages/Admin"));
+const Privacy = lazy(() => import("./pages/Privacy"));
+const Termini = lazy(() => import("./pages/Termini"));
+const Cookie = lazy(() => import("./pages/Cookie"));
+const Contatti = lazy(() => import("./pages/Contatti"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: (e) => reportError("query", e) }),
@@ -55,6 +59,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/auth" element={<Auth />} />
@@ -119,7 +124,7 @@ const App = () => (
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
-          <CookieBanner />
+          </Suspense>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
