@@ -812,6 +812,27 @@ select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000009a1', $q$delete
 select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000009a1', 'select delete_my_account()') like 'OK:%' and pg_temp.try('a0000000-0000-0000-0000-0000000009a1', 'select delete_my_account()') like 'OK:%'
               and pg_temp.chk($q$select not exists (select 1 from planned_workouts) and not exists (select 1 from appointments) and not exists (select 1 from notifications where user_id='a0000000-0000-0000-0000-0000000009a1')$q$), 'agenda e notifiche si cancellano con l''account');
 
+-- ---------------- 22. scelta del ruolo al primo accesso ---------------------
+select pg_temp.as_backend();
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('c0000000-0000-0000-0000-0000000010a1', 'pro-g@x', '{"role":"coach"}'),
+  ('a0000000-0000-0000-0000-0000000010a1', 'google1@x', '{"full_name":"Gaia"}'),
+  ('a0000000-0000-0000-0000-0000000010a2', 'google2@x', '{"role":"admin"}');
+insert into assignment_invitations (email, professional_id, assignment_type) values ('google1@x', 'c0000000-0000-0000-0000-0000000010a1', 'coaching');
+select pg_temp.ok(pg_temp.chk($q$select not exists (select 1 from user_roles where user_id in ('a0000000-0000-0000-0000-0000000010a1','a0000000-0000-0000-0000-0000000010a2'))$q$)
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000010a1', 'select 1 from pending_role_choices') = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000010a1', 'select 1 from pending_role_choices') = 0, 'senza ruolo valido la scelta resta in sospeso, visibile solo a sé');
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000010a2', $q$select choose_initial_role('admin')$q$)
+              and pg_temp.denied(null, $q$select choose_initial_role('coach')$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000010a1', $q$select choose_initial_role('nutrizionista')$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000010a1', $q$insert into pending_role_choices(user_id) values ('c0000000-0000-0000-0000-0000000010a1')$q$), 'nessuno sceglie admin, sceglie due volte o riapre la scelta');
+select pg_temp.ok(pg_temp.try('a0000000-0000-0000-0000-0000000010a1', $q$select choose_initial_role('atleta')$q$) like 'OK:%'
+              and pg_temp.chk($q$select array_agg(role::text) = '{atleta}' from user_roles where user_id='a0000000-0000-0000-0000-0000000010a1'$q$)
+              and pg_temp.chk($q$select exists (select 1 from athlete_assignments where athlete_id='a0000000-0000-0000-0000-0000000010a1' and status='pending')$q$), 'scelto atleta: ruolo assegnato e invito ricevuto');
+select pg_temp.as_backend();
+delete from user_roles where user_id='a0000000-0000-0000-0000-0000000010a1';
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000010a1', $q$select choose_initial_role('coach')$q$), 'chi ha perso il ruolo non se lo riassegna');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import type { AreaRole } from "@/lib/roles";
+import ChooseRole from "@/pages/ChooseRole";
 import { Loader2 } from "lucide-react";
 
 type Props = {
@@ -16,7 +17,7 @@ type Props = {
  * possiede, quel ruolo diventa attivo (anche da link diretto o tasto indietro).
  */
 export default function ProtectedRoute({ children, role }: Props) {
-  const { user, loading, roleLoading, roles, activeRole, setActiveRole } = useAuth();
+  const { user, loading, roleLoading, needsRoleChoice, roles, activeRole, setActiveRole } = useAuth();
   const location = useLocation();
 
   const allowed = !role || roles.includes(role);
@@ -37,6 +38,8 @@ export default function ProtectedRoute({ children, role }: Props) {
       </div>
     );
   }
+
+  if (needsRoleChoice) return <ChooseRole />;
 
   // /app reindirizza all'area del ruolo attivo.
   if (!allowed) return <Navigate to="/app" replace />;

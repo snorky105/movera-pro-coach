@@ -21,6 +21,14 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   user: "Utente",
 };
 
+/** Ruoli che un utente può scegliere da solo. */
+export const SIGNUP_ROLES = [
+  { value: "coach", label: "Coach / Personal Trainer", hint: "Segui atleti e prepari le loro schede." },
+  { value: "atleta", label: "Atleta", hint: "Ti alleni, da solo o con un professionista." },
+  { value: "nutrizionista", label: "Nutrizionista", hint: "Segui atleti e prepari i loro piani alimentari." },
+] as const;
+export type SignupRole = (typeof SIGNUP_ROLES)[number]["value"];
+
 /** Ruoli con un'area, senza duplicati e ordinati per priorità. */
 export function areaRoles(roles: AppRole[]): AreaRole[] {
   return ROLE_PRIORITY.filter((r) => roles.includes(r));

@@ -6,6 +6,8 @@ const db = vi.hoisted(() => ({
   user: null as { id: string; email: string } | null,
   roles: [] as string[],
   error: null as { message: string } | null,
+  pending: false,
+  chosen: [] as unknown[],
   emit: (() => {}) as (event: string, session: unknown) => void,
 }));
 
@@ -14,7 +16,7 @@ vi.mock("@/integrations/supabase/client", () => {
     const result = () =>
       table === "user_roles"
         ? { data: db.error ? null : db.roles.map((role) => ({ role })), error: db.error }
-        : { data: [], error: null };
+        : { data: table === "pending_role_choices" && db.pending ? [{ user_id: "u1" }] : [], error: null };
     const q: Record<string, unknown> = {
       maybeSingle: async () => ({ data: { full_name: "Test", avatar_url: null }, error: null }),
       then: (ok: (v: unknown) => unknown) => Promise.resolve(result()).then(ok),
@@ -25,6 +27,13 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from: query,
+      rpc: async (name: string, args: { _role: string }) => {
+        if (name !== "choose_initial_role") return { data: null, error: null };
+        db.chosen.push(args);
+        db.roles = [args._role];
+        db.pending = false;
+        return { data: null, error: null };
+      },
       auth: {
         onAuthStateChange: (cb: typeof db.emit) => {
           db.emit = cb;
@@ -52,6 +61,8 @@ const KEY = "movera.activeRole.u1";
 beforeEach(() => {
   localStorage.clear();
   db.error = null;
+  db.pending = false;
+  db.chosen = [];
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
@@ -112,6 +123,26 @@ describe("rotte protette", () => {
   it("chi non ha un'area vede un messaggio, senza loop di redirect", async () => {
     open("/app/coach", ["user"]);
     await screen.findByText("Nessuna area disponibile");
+  });
+});
+
+describe("primo accesso senza ruolo", () => {
+  it("chiede il ruolo, lo salva e apre l'area giusta", async () => {
+    db.pending = true;
+    open("/app", []);
+    const next = await screen.findByRole("button", { name: "Continua" });
+    expect(next).toBeDisabled();
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("radio", { name: /Nutrizionista/ }));
+    fireEvent.click(next);
+    await expectPath("/app/nutrizione");
+    expect(db.chosen).toEqual([{ _role: "nutrizionista" }]);
+  });
+
+  it("chi ha perso il ruolo non può sceglierne un altro", async () => {
+    open("/app", []);
+    await screen.findByText("Nessuna area disponibile");
+    expect(screen.queryByRole("radio")).toBeNull();
   });
 });
 

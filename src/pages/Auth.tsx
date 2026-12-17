@@ -17,13 +17,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-
-const ROLES = [
-  { value: "coach", label: "Coach / Personal Trainer" },
-  { value: "atleta", label: "Atleta" },
-  { value: "nutrizionista", label: "Nutrizionista" },
-] as const;
-type RoleValue = (typeof ROLES)[number]["value"];
+import { SIGNUP_ROLES, type SignupRole } from "@/lib/roles";
 
 const emailSchema = z
   .string()
@@ -69,7 +63,7 @@ export default function AuthPage() {
   const [signupName, setSignupName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
-  const [signupRole, setSignupRole] = useState<RoleValue>("coach");
+  const [signupRole, setSignupRole] = useState<SignupRole>("coach");
 
   useEffect(() => {
     if (!authLoading && user) navigate(from, { replace: true });
@@ -420,14 +414,14 @@ export default function AuthPage() {
                     <Label htmlFor="signup-role">Sono un</Label>
                     <Select
                       value={signupRole}
-                      onValueChange={(v) => setSignupRole(v as RoleValue)}
+                      onValueChange={(v) => setSignupRole(v as SignupRole)}
                     >
                       <SelectTrigger id="signup-role" className="h-11 pl-9 relative">
                         <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <SelectValue placeholder="Seleziona il tuo ruolo" />
                       </SelectTrigger>
                       <SelectContent>
-                        {ROLES.map((r) => (
+                        {SIGNUP_ROLES.map((r) => (
                           <SelectItem key={r.value} value={r.value}>
                             {r.label}
                           </SelectItem>
