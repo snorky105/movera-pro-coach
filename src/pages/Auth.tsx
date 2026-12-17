@@ -17,7 +17,6 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
 
 const ROLES = [
   { value: "coach", label: "Coach / Personal Trainer" },
@@ -133,7 +132,7 @@ export default function AuthPage() {
       return;
     }
     setSubmitting(true);
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: parsed.data.email,
       password: parsed.data.password,
       options: {
@@ -152,28 +151,29 @@ export default function AuthPage() {
       });
       return;
     }
-    toast({
-      title: "Account creato",
-      description: "Stai per essere reindirizzato alla dashboard.",
-    });
+    // Senza sessione Supabase aspetta la conferma dell'indirizzo.
+    toast(
+      data.session
+        ? { title: "Account creato", description: "Stai per essere reindirizzato alla dashboard." }
+        : { title: "Controlla la tua email", description: "Apri il link che ti abbiamo inviato per attivare l'account." },
+    );
   };
 
   const handleGoogle = async () => {
     setGoogleLoading(true);
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin + "/app",
+    // Se va a buon fine il browser lascia la pagina per quella di Google.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/app` },
     });
-    if (result.error) {
+    if (error) {
       setGoogleLoading(false);
       toast({
         variant: "destructive",
         title: "Login Google fallito",
-        description: result.error.message ?? "Riprova.",
+        description: error.message,
       });
-      return;
     }
-    if (result.redirected) return;
-    setGoogleLoading(false);
   };
 
   const handleForgot = async (e: React.FormEvent) => {
