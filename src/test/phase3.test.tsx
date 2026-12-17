@@ -118,7 +118,7 @@ afterEach(cleanup);
 
 describe("abbonamento", () => {
   const base = {
-    source: "trial", plan: null, max_athletes: null, athletes: 3, trial_ends_at: new Date(Date.now() + 20 * 864e5).toISOString(),
+    source: "trial", plan: null, max_athletes: null, athletes: 3, members: 0, trial_ends_at: new Date(Date.now() + 20 * 864e5).toISOString(),
     has_customer: false, subscription: null, studio: null, invites: [],
   };
   const show = (over: object, path = "/app/abbonamento", roles = ["coach"], tables = {}) => {
@@ -136,6 +136,24 @@ describe("abbonamento", () => {
     click("Scegli Pro");
     await waitFor(() => expect(writes("invoke", "billing")[0]?.args).toEqual([{ action: "checkout", plan: "pro" }]));
   });
+  it("Studio: si sceglie quanti professionisti e il prezzo si aggiorna", async () => {
+    show({});
+    await screen.findByText("149 €");
+    type("Professionisti, te compreso", "11");
+    screen.getByText("451 €");
+    click("Scegli Studio");
+    await waitFor(() => expect(writes("invoke", "billing")[0]?.args).toEqual([{ action: "checkout", plan: "studio", seats: 11 }]));
+  });
+  it("Studio: chi è già abbonato cambia il numero, mai sotto i colleghi inseriti", async () => {
+    show({ source: "subscription", plan: "studio", members: 4, subscription: { plan: "studio", seats: 5, status: "active", current_period_end: "2027-01-10T10:00:00Z", cancel_at_period_end: false } });
+    const select = await screen.findByLabelText("Professionisti, te compreso");
+    expect(within(select).getAllByRole("option")[0]).toHaveTextContent("5");
+    screen.getByRole("button", { name: "Il tuo piano" });
+    type("Professionisti, te compreso", "6");
+    click("Passa a 6 professionisti");
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Passa a 6 professionisti" }));
+    await waitFor(() => expect(writes("invoke", "billing")[0]?.args).toEqual([{ action: "change", plan: "studio", seats: 6 }]));
+  });
   it("con troppi atleti Starter non si può scegliere", async () => {
     show({ athletes: 16 });
     await screen.findByRole("button", { name: "Scegli Pro" });
@@ -143,7 +161,7 @@ describe("abbonamento", () => {
   });
   it("da abbonati si cambia piano dopo conferma, e lo Studio gestisce i colleghi", async () => {
     show(
-      { source: "subscription", plan: "studio", has_customer: true, subscription: { plan: "studio", status: "active", current_period_end: "2027-01-10T10:00:00Z", cancel_at_period_end: false } },
+      { source: "subscription", plan: "studio", has_customer: true, members: 1, subscription: { plan: "studio", seats: 3, status: "active", current_period_end: "2027-01-10T10:00:00Z", cancel_at_period_end: false } },
       undefined, undefined, { studio_members: [{ id: "m1", email: "eva@x.it", member_id: null, owner_id: "me" }] },
     );
     await screen.findByText("eva@x.it");
@@ -170,7 +188,7 @@ describe("abbonamento", () => {
   });
   it("eliminando l'account l'abbonamento si chiude prima di tutto", async () => {
     db.files = { "progress-photos": [], avatars: [] };
-    show({ subscription: { plan: "pro", status: "active", current_period_end: null, cancel_at_period_end: false } }, "/app/account");
+    show({ subscription: { plan: "pro", seats: 1, status: "active", current_period_end: null, cancel_at_period_end: false } }, "/app/account");
     fireEvent.click(await screen.findByRole("button", { name: "Elimina il mio account" }));
     type("Scrivi ELIMINA", "ELIMINA");
     click("Elimina per sempre");
@@ -1152,6 +1170,6 @@ describe("pagina iniziale", () => {
     expect(week.getAllByRole("listitem")).toHaveLength(7);
     week.getByText("Simulazione, 4 stazioni");
     expect(screen.getByRole("link", { name: "Inizia la prova, piano Studio" })).toHaveAttribute("href", "/auth");
-    screen.getByText("129 €");
+    screen.getByText("149 €");
   });
 });

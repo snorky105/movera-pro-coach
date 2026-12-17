@@ -7,8 +7,14 @@ export const TRIAL_DAYS = 30;
 export const PLANS = [
   { id: "starter", name: "Starter", euro: 29, maxAthletes: 15, seats: 1 },
   { id: "pro", name: "Pro", euro: 59, maxAthletes: null, seats: 1 },
-  { id: "studio", name: "Studio", euro: 129, maxAthletes: null, seats: 5 },
+  { id: "studio", name: "Studio", euro: 149, maxAthletes: null, seats: 3 },
 ] as const;
+/** Studio: oltre ai professionisti compresi, `extra` euro l'uno e `discounted` dopo `discountAfter`. */
+export const STUDIO = { included: 3, extra: 39, discountAfter: 10, discounted: 29, max: 20 } as const;
+export const studioEuro = (seats: number) =>
+  PLANS[2].euro +
+  STUDIO.extra * Math.max(0, Math.min(seats, STUDIO.discountAfter) - STUDIO.included) +
+  STUDIO.discounted * Math.max(0, seats - STUDIO.discountAfter);
 export type PlanId = (typeof PLANS)[number]["id"];
 export const planName = (id: string | null) => PLANS.find((p) => p.id === id)?.name ?? "";
 
@@ -19,9 +25,11 @@ export type Billing = {
   plan: PlanId | null;
   max_athletes: number | null;
   athletes: number;
+  /** Colleghi inseriti nel proprio studio, titolare escluso. */
+  members: number;
   trial_ends_at: string | null;
   has_customer: boolean;
-  subscription: { plan: PlanId; status: string; current_period_end: string | null; cancel_at_period_end: boolean } | null;
+  subscription: { plan: PlanId; seats: number; status: string; current_period_end: string | null; cancel_at_period_end: boolean } | null;
   /** Studio di un collega di cui si fa parte. */
   studio: Invite | null;
   invites: Invite[];
@@ -37,8 +45,8 @@ export const daysLeft = (until: string | null, now = Date.now()) =>
 type Action = "checkout" | "change" | "portal" | "cancel";
 
 /** Chiama la funzione `billing`. I suoi errori sono già scritti per l'utente. */
-export async function callBilling(action: Action, plan?: PlanId): Promise<{ url?: string }> {
-  const { data, error } = await supabase.functions.invoke("billing", { body: { action, plan } });
+export async function callBilling(action: Action, plan?: PlanId, seats?: number): Promise<{ url?: string }> {
+  const { data, error } = await supabase.functions.invoke("billing", { body: { action, plan, seats } });
   if (!error) return data;
   const response = (error as { context?: unknown }).context;
   const body = response instanceof Response ? await response.json().catch(() => null) : null;

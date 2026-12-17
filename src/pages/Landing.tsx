@@ -41,7 +41,7 @@ const ROLES = [
 const PLAN_TEXT: Record<PlanId, { desc: string; features: string[] }> = {
   starter: { desc: "Per chi inizia a seguire atleti", features: ["Fino a 15 atleti", "Tutte le funzioni"] },
   pro: { desc: "Per chi segue molti atleti", features: ["Atleti senza limite", "Tutte le funzioni"] },
-  studio: { desc: "Per team e palestre", features: ["Fino a 5 professionisti", "Atleti senza limite per ognuno", "Un solo abbonamento"] },
+  studio: { desc: "Per team e palestre", features: ["3 professionisti compresi", "39 € per ognuno in più, 29 € dall'undicesimo", "Atleti senza limite per ognuno"] },
 };
 
 /** Apre la pagina di accesso direttamente sulla registrazione. */

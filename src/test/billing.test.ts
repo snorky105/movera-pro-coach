@@ -1,13 +1,17 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { daysLeft, PLANS } from "@/lib/billing";
+import { daysLeft, PLANS, STUDIO, studioEuro } from "@/lib/billing";
 import { billing, eventSdi, eventSubscription, form, readConfig, UserError, verifySignature } from "../../supabase/functions/_shared/stripe.ts";
 
 const DAY = 864e5;
 const config = { supabaseUrl: "https://db", serviceKey: "sb_secret_x", stripeKey: "sk_test_x", appUrl: "https://staging.it" };
-const plans = PLANS.map((p) => ({ id: p.id, name: p.name, amount_cents: p.euro * 100, max_athletes: p.maxAthletes, seats: p.seats }));
+const plans = PLANS.map((p) => ({ id: p.id, name: p.name, amount_cents: p.euro * 100, max_athletes: p.maxAthletes, seats: p.seats,
+  ...(p.id === "studio"
+    ? { extra_cents: STUDIO.extra * 100, discount_after: STUDIO.discountAfter, discount_cents: STUDIO.discounted * 100, max_seats: STUDIO.max }
+    : { extra_cents: null, discount_after: null, discount_cents: null, max_seats: 1 }),
+}));
 
-type Options = { account?: Record<string, unknown> | null; athletes?: number; subs?: Record<string, unknown>[]; sessions?: { id: string }[]; declined?: boolean };
+type Options = { account?: Record<string, unknown> | null; athletes?: number; members?: number; subs?: Record<string, unknown>[]; sessions?: { id: string }[]; declined?: boolean };
 const sub = (over: Record<string, unknown> = {}) => ({
   id: "sub_1", customer: "cus_1", status: "active", cancel_at_period_end: false, metadata: { user_id: "u1" },
   items: { data: [{ id: "si_1", current_period_end: 1800000000, price: { lookup_key: "movera_pro_5900" } }] }, ...over,
@@ -25,6 +29,7 @@ function setup(o: Options = {}) {
     if (url.startsWith("https://db")) {
       if (url.includes("billing_plans")) return Response.json(plans);
       if (url.includes("billing_athlete_count")) return Response.json(o.athletes ?? 0);
+      if (url.includes("studio_members")) return Response.json(Array(o.members ?? 0).fill({ id: "m" }));
       if (init.method === "PATCH") saved.push(JSON.parse(String(init.body)));
       return Response.json(account ? [account] : []);
     }
@@ -85,13 +90,47 @@ describe("pagamento", () => {
   });
 });
 
+describe("studio", () => {
+  it("il prezzo cresce con i professionisti e cala dall'undicesimo", () => {
+    expect([3, 4, 5, 10, 11, 20].map(studioEuro)).toEqual([149, 188, 227, 422, 451, 712]);
+  });
+  it("a Stripe arrivano gli stessi scaglioni e il numero scelto", async () => {
+    const { service, post } = setup();
+    await service.checkout("u1", "a@x.it", "studio", 12);
+    const price = Object.fromEntries(post("prices")!);
+    expect(price).toMatchObject({
+      billing_scheme: "tiered", tiers_mode: "graduated", lookup_key: "movera_studio_14900_3900_2900",
+      "tiers[0][up_to]": "3", "tiers[0][flat_amount]": "14900", "tiers[1][up_to]": "10", "tiers[1][unit_amount]": "3900",
+      "tiers[2][up_to]": "inf", "tiers[2][unit_amount]": "2900",
+    });
+    expect(price).not.toHaveProperty("unit_amount");
+    expect(post("checkout/sessions")!.get("line_items[0][quantity]")).toBe("12");
+  });
+  it.each([2, 21, 3.5, "5", -1])("rifiuta %s professionisti", async (n) => {
+    await expect(setup().service.checkout("u1", "a@x.it", "studio", n)).rejects.toThrow(/da 3 a 20/);
+  });
+  it("non si scende sotto i colleghi già inseriti, e sugli altri piani il numero non conta", async () => {
+    await expect(setup({ members: 4 }).service.checkout("u1", "a@x.it", "studio", 4)).rejects.toThrow(/siete in 5/);
+    await expect(setup({ members: 4 }).service.checkout("u1", "a@x.it", "studio", 5)).resolves.toBeTruthy();
+    const { service, post } = setup();
+    await service.checkout("u1", "a@x.it", "pro", 9);
+    expect(post("checkout/sessions")!.get("line_items[0][quantity]")).toBe("1");
+  });
+  it("salva il numero comprato", async () => {
+    const item = { id: "si_1", quantity: 7, current_period_end: 1800000000, price: { lookup_key: "movera_studio_14900_3900_2900" } };
+    const { service, saved } = setup({ subs: [sub({ items: { data: [item] } })] });
+    await service.sync("sub_1");
+    expect(saved[0]).toMatchObject({ plan: "studio", seats: 7 });
+  });
+});
+
 describe("gestione", () => {
   const account = { stripe_subscription_id: "sub_1", plan: "pro", status: "active" };
   it("cambia piano sullo stesso abbonamento, pagando la differenza", async () => {
     const { service, post } = setup({ account });
-    await service.change("u1", "studio");
+    await service.change("u1", "studio", 6);
     expect(Object.fromEntries(post("subscriptions/sub_1")!)).toMatchObject({
-      "items[0][id]": "si_1", "items[0][price]": "new_prices", proration_behavior: "always_invoice", payment_behavior: "error_if_incomplete",
+      "items[0][id]": "si_1", "items[0][price]": "new_prices", "items[0][quantity]": "6", proration_behavior: "always_invoice", payment_behavior: "error_if_incomplete",
     });
   });
   it("carta rifiutata o pagamento in sospeso: messaggio chiaro, nessun cambio", async () => {
@@ -165,8 +204,11 @@ describe("configurazione e interfaccia", () => {
     expect([daysLeft(null), daysLeft("2026-01-01", Date.parse("2026-02-01")), daysLeft("2026-01-03", Date.parse("2026-01-01T12:00Z"))]).toEqual([0, 0, 2]);
   });
   it("i piani mostrati coincidono con quelli del database", () => {
-    const files = import.meta.glob<string>("/supabase/migrations/*_billing.sql", { query: "?raw", import: "default", eager: true });
-    const sql = Object.values(files).join("\n");
-    for (const p of PLANS) expect(sql).toContain(`('${p.id}', '${p.name}', ${p.euro * 100}, ${p.maxAthletes}, ${p.seats})`);
+    const files = import.meta.glob<string>("/supabase/migrations/*_{billing,studio_seats}.sql", { query: "?raw", import: "default", eager: true });
+    const sql = Object.values(files).join("\n").replace(/\r/g, "");
+    expect(sql).toContain(
+      `amount_cents = ${PLANS[2].euro * 100}, seats = ${STUDIO.included}, extra_cents = ${STUDIO.extra * 100},\n  discount_after = ${STUDIO.discountAfter}, discount_cents = ${STUDIO.discounted * 100}, max_seats = ${STUDIO.max} where id = 'studio'`,
+    );
+    for (const p of PLANS.slice(0, 2)) expect(sql).toContain(`('${p.id}', '${p.name}', ${p.euro * 100}, ${p.maxAthletes}, ${p.seats})`);
   });
 });

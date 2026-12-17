@@ -9,7 +9,19 @@ export type Config = {
   stripeKey: string;
   appUrl: string;
 };
-export type Plan = { id: string; name: string; amount_cents: number; max_athletes: number | null; seats: number };
+export type Plan = {
+  id: string;
+  name: string;
+  amount_cents: number;
+  max_athletes: number | null;
+  /** Professionisti compresi nel prezzo. */
+  seats: number;
+  /** Prezzo di ogni professionista in più; null = numero fisso. */
+  extra_cents: number | null;
+  discount_after: number | null;
+  discount_cents: number | null;
+  max_seats: number;
+};
 type Account = {
   user_id: string;
   trial_ends_at: string;
@@ -26,7 +38,7 @@ type Subscription = {
   cancel_at?: number | null;
   current_period_end?: number;
   metadata: Record<string, string>;
-  items: { data: { id: string; current_period_end?: number; price: { lookup_key: string | null } }[] };
+  items: { data: { id: string; quantity?: number; current_period_end?: number; price: { lookup_key: string | null } }[] };
 };
 
 /** Errore con un testo da mostrare all'utente. */
@@ -108,8 +120,8 @@ export function billing(config: Config, http: Http = fetch) {
       body: { ...values, updated_at: new Date().toISOString() },
     });
 
-  /** Il piano, se esiste e se gli atleti attuali ci stanno. */
-  const plan = async (userId: string, id: unknown): Promise<Plan> => {
+  /** Il piano e la quantità da comprare, se esistono e se atleti e colleghi attuali ci stanno. */
+  const plan = async (userId: string, id: unknown, seats: unknown): Promise<{ chosen: Plan; quantity: number }> => {
     const plans: Plan[] = await db("billing_plans?select=*");
     const found = plans.find((p) => p.id === id);
     if (!found) throw new UserError("Piano non valido.");
@@ -118,17 +130,35 @@ export function billing(config: Config, http: Http = fetch) {
       if (used > found.max_athletes)
         throw new UserError(`Segui ${used} atleti, ma ${found.name} arriva a ${found.max_athletes}. Scegli un piano più grande.`);
     }
-    return found;
+    if (found.extra_cents === null) return { chosen: found, quantity: 1 };
+    const quantity = seats ?? found.seats;
+    if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < found.seats || quantity > found.max_seats)
+      throw new UserError(`Scegli da ${found.seats} a ${found.max_seats} professionisti.`);
+    const members: unknown[] = await db(`studio_members?select=id&owner_id=eq.${encodeURIComponent(userId)}`);
+    if (members.length + 1 > quantity)
+      throw new UserError(`Nel tuo studio siete in ${members.length + 1}: rimuovi prima qualche collega o scegli un numero più alto.`);
+    return { chosen: found, quantity };
   };
 
   /** Prezzo del piano: creato alla prima richiesta. L'importo è nella chiave, così se cambia se ne crea uno nuovo. */
   const price = async (p: Plan): Promise<string> => {
-    const key = `movera_${p.id}_${p.amount_cents}`;
+    const tiered = p.extra_cents !== null;
+    const key = ["movera", p.id, p.amount_cents, ...(tiered ? [p.extra_cents, p.discount_cents] : [])].join("_");
     const { data } = await stripe("GET", "prices", { lookup_keys: [key], active: true });
     if (data[0]) return data[0].id;
     const created = await stripe("POST", "prices", {
       currency: "eur",
-      unit_amount: p.amount_cents,
+      ...(tiered
+        ? {
+          billing_scheme: "tiered",
+          tiers_mode: "graduated",
+          tiers: [
+            { up_to: p.seats, flat_amount: p.amount_cents, unit_amount: 0 },
+            { up_to: p.discount_after, unit_amount: p.extra_cents },
+            { up_to: "inf", unit_amount: p.discount_cents },
+          ],
+        }
+        : { unit_amount: p.amount_cents }),
       recurring: { interval: "month" },
       tax_behavior: "exclusive",
       lookup_key: key,
@@ -164,12 +194,13 @@ export function billing(config: Config, http: Http = fetch) {
     // La chiusura di un vecchio abbonamento non deve toccare quello nuovo.
     if (acc.stripe_subscription_id && acc.stripe_subscription_id !== sub.id && !LIVE.includes(sub.status)) return;
     const item = sub.items.data[0];
-    const planId = /^movera_([a-z]+)_\d+$/.exec(item?.price.lookup_key ?? "")?.[1];
+    const planId = /^movera_([a-z]+)(?:_\d+)+$/.exec(item?.price.lookup_key ?? "")?.[1];
     if (!planId) throw new Error(`abbonamento ${sub.id}: prezzo non riconosciuto`);
     const end = item.current_period_end ?? sub.current_period_end;
     await update(userId, {
       stripe_subscription_id: sub.id,
       plan: planId,
+      seats: item.quantity ?? 1,
       status: sub.status,
       current_period_end: end ? new Date(end * 1000).toISOString() : null,
       cancel_at_period_end: sub.cancel_at_period_end || !!sub.cancel_at,
@@ -211,9 +242,9 @@ export function billing(config: Config, http: Http = fetch) {
     },
 
     /** Pagina di pagamento di Stripe. La prova residua resta gratuita. */
-    async checkout(userId: string, email: string, planId: unknown) {
+    async checkout(userId: string, email: string, planId: unknown, seats?: unknown) {
       const acc = await account(userId);
-      const chosen = await plan(userId, planId);
+      const { chosen, quantity } = await plan(userId, planId, seats);
       const customerId = await customer(acc, email);
       const { data: subs } = await stripe("GET", "subscriptions", { customer: customerId, status: "all", limit: 100 });
       const open = (subs as Subscription[]).find((s) => LIVE.includes(s.status) && s.status !== "incomplete");
@@ -232,7 +263,7 @@ export function billing(config: Config, http: Http = fetch) {
         managed_payments: { enabled: false },
         customer: customerId,
         locale: "it",
-        line_items: [{ price: await price(chosen), quantity: 1, tax_rates: [await vat()] }],
+        line_items: [{ price: await price(chosen), quantity, tax_rates: [await vat()] }],
         billing_address_collection: "required",
         tax_id_collection: { enabled: true },
         customer_update: { name: "auto", address: "auto" },
@@ -250,15 +281,15 @@ export function billing(config: Config, http: Http = fetch) {
       return session.url as string;
     },
 
-    /** Cambio di piano immediato: si paga o si scala solo la differenza. */
-    async change(userId: string, planId: unknown) {
+    /** Cambio immediato di piano o di professionisti: si paga o si scala solo la differenza. */
+    async change(userId: string, planId: unknown, seats?: unknown) {
       const acc = await account(userId);
       const sub = await current(acc);
       if (sub.status !== "active" && sub.status !== "trialing")
         throw new UserError("C'è un pagamento in sospeso: aggiorna la carta da \"Pagamenti e fatture\", poi cambia piano.");
-      const chosen = await plan(userId, planId);
+      const { chosen, quantity } = await plan(userId, planId, seats);
       await save(await stripe("POST", `subscriptions/${sub.id}`, {
-        items: [{ id: sub.items.data[0].id, price: await price(chosen), tax_rates: [await vat()] }],
+        items: [{ id: sub.items.data[0].id, price: await price(chosen), quantity, tax_rates: [await vat()] }],
         proration_behavior: "always_invoice",
         payment_behavior: "error_if_incomplete",
       }));

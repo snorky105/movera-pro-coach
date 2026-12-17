@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { PageHeader } from "@/components/PageHeader";
 import { Field } from "@/components/plans/PlanFields";
@@ -12,7 +12,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useBilling } from "@/hooks/useBilling";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { PLANS, billingKey, callBilling, daysLeft, planName, type Billing as BillingData, type PlanId } from "@/lib/billing";
+import { PLANS, STUDIO, billingKey, callBilling, daysLeft, planName, studioEuro, type Billing as BillingData, type PlanId } from "@/lib/billing";
 import { formatDate } from "@/lib/dates";
 import { unwrap } from "@/lib/query";
 
@@ -38,7 +38,7 @@ export default function Billing() {
           {data.invites.map((i) => <InviteCard key={i.id} invite={i} />)}
           <Status data={data} waiting={paid && !data.subscription} />
           {!data.studio && <Plans data={data} />}
-          {data.source === "subscription" && data.plan === "studio" && <Team />}
+          {data.source === "subscription" && data.plan === "studio" && <Team seats={data.subscription!.seats} />}
           <p className="text-sm text-muted-foreground">
             Prezzi al mese, IVA 22% esclusa. I pagamenti sono gestiti da Stripe: Movera non vede e non conserva i dati della carta.
           </p>
@@ -60,8 +60,8 @@ function useRefresh() {
 /** Apre una pagina di Stripe (pagamento o gestione). */
 function useStripePage() {
   return useMutation({
-    mutationFn: async ({ action, plan }: { action: "checkout" | "portal"; plan?: PlanId }) => {
-      const { url } = await callBilling(action, plan);
+    mutationFn: async ({ action, plan, seats }: { action: "checkout" | "portal"; plan?: PlanId; seats?: number }) => {
+      const { url } = await callBilling(action, plan, seats);
       if (!url) throw new Error("Pagina di pagamento non disponibile. Riprova.");
       window.location.assign(url);
     },
@@ -148,29 +148,56 @@ function Plans({ data }: { data: BillingData }) {
   const stripe = useStripePage();
   const sub = data.subscription;
   const change = useMutation({
-    mutationFn: (plan: PlanId) => callBilling("change", plan),
-    onSuccess: (_d, plan) => toast({ title: `Ora hai il piano ${planName(plan)}` }),
+    mutationFn: ({ plan, seats }: { plan: PlanId; seats?: number }) => callBilling("change", plan, seats),
+    onSuccess: (_d, { plan, seats }) => {
+      toast({ title: `Ora hai il piano ${planName(plan)}${seats ? ` per ${seats} professionisti` : ""}` });
+      setPicked(null);
+    },
     onError,
     onSettled: refresh,
   });
   const busy = stripe.isPending || change.isPending;
+  const [picked, setPicked] = useState<number | null>(null);
+  const minSeats = Math.max(STUDIO.included, data.members + 1);
+  const studioSeats = picked ?? (sub?.plan === "studio" ? sub.seats : minSeats);
 
   return (
     <section aria-label="Piani" className="grid gap-4 md:grid-cols-3">
       {PLANS.map((p) => {
+        const isStudio = p.id === "studio";
+        const seats = isStudio ? studioSeats : undefined;
+        const isCurrent = sub?.plan === p.id && (!isStudio || sub.seats === studioSeats);
+        const target = isStudio && sub?.plan === p.id ? `${studioSeats} professionisti` : p.name;
         const tooSmall = p.maxAthletes !== null && data.athletes > p.maxAthletes;
         return (
           <Card key={p.id} className={`flex flex-col gap-4 p-6 ${sub?.plan === p.id ? "border-primary" : "border-border/60"}`}>
             <div>
               <h3 className="font-display text-lg font-bold">{p.name}</h3>
-              <p><span className="font-display text-3xl font-bold">{p.euro} €</span> al mese</p>
+              <p><span className="font-display text-3xl font-bold">{isStudio ? studioEuro(studioSeats) : p.euro} €</span> al mese</p>
             </div>
             <ul className="flex-1 space-y-1 text-sm text-muted-foreground">
               <li>{p.maxAthletes ? `Fino a ${p.maxAthletes} atleti` : "Atleti senza limite"}</li>
-              <li>{p.seats > 1 ? `Fino a ${p.seats} professionisti, te compreso` : "1 professionista"}</li>
+              <li>{isStudio ? `${STUDIO.included} professionisti compresi, poi ${STUDIO.extra} € l'uno e ${STUDIO.discounted} € dall'undicesimo` : "1 professionista"}</li>
               <li>Tutte le funzioni</li>
             </ul>
-            {sub?.plan === p.id ? (
+            {isStudio && (
+              <div className="space-y-1">
+                <label htmlFor="studio-seats" className="text-sm font-medium">Professionisti, te compreso</label>
+                <select
+                  id="studio-seats"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={studioSeats}
+                  disabled={busy}
+                  onChange={(e) => setPicked(Number(e.target.value))}
+                >
+                  {Array.from({ length: STUDIO.max - minSeats + 1 }, (_, i) => minSeats + i).map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  Siete più di {STUDIO.max}? <Link to="/contatti" className="underline underline-offset-4">Contattaci</Link>
+                </p>
+              </div>
+            )}
+            {isCurrent ? (
               <Button variant="outline" disabled>Il tuo piano</Button>
             ) : tooSmall ? (
               <p className="text-sm text-muted-foreground">Segui {data.athletes} atleti: serve un piano più grande.</p>
@@ -178,19 +205,19 @@ function Plans({ data }: { data: BillingData }) {
               <ConfirmButton
                 variant="outline"
                 disabled={busy}
-                aria-label={`Passa a ${p.name}`}
-                title={`Passare al piano ${p.name}?`}
+                aria-label={`Passa a ${target}`}
+                title={isStudio ? `Passare a Studio per ${studioSeats} professionisti?` : `Passare al piano ${p.name}?`}
                 description={
-                  "Il cambio è immediato. Se il nuovo piano costa di più paghi subito la differenza per i giorni restanti, se costa meno la scaliamo dal prossimo pagamento." +
-                  (sub.plan === "studio" ? " I colleghi del tuo studio non saranno più coperti." : "")
+                  "Il cambio è immediato. Se costa di più paghi subito la differenza per i giorni restanti, se costa meno la scaliamo dal prossimo pagamento." +
+                  (sub.plan === "studio" && !isStudio ? " I colleghi del tuo studio non saranno più coperti." : "")
                 }
-                confirmLabel={`Passa a ${p.name}`}
-                onConfirm={() => change.mutate(p.id)}
+                confirmLabel={`Passa a ${target}`}
+                onConfirm={() => change.mutate({ plan: p.id, seats })}
               >
-                Passa a {p.name}
+                Passa a {target}
               </ConfirmButton>
             ) : (
-              <Button disabled={busy} aria-label={`Scegli ${p.name}`} onClick={() => stripe.mutate({ action: "checkout", plan: p.id })}>
+              <Button disabled={busy} aria-label={`Scegli ${p.name}`} onClick={() => stripe.mutate({ action: "checkout", plan: p.id, seats })}>
                 Scegli {p.name}
               </Button>
             )}
@@ -224,11 +251,10 @@ function InviteCard({ invite }: { invite: BillingData["invites"][number] }) {
 }
 
 /** Colleghi coperti dal piano Studio. */
-function Team() {
+function Team({ seats }: { seats: number }) {
   const { user } = useAuth();
   const refresh = useRefresh();
   const [email, setEmail] = useState("");
-  const seats = PLANS.find((p) => p.id === "studio")!.seats;
   const members = useQuery({
     queryKey: ["studio", user?.id],
     queryFn: async () =>
@@ -285,7 +311,9 @@ function Team() {
             ))}
           </ul>
         )}
-        {rows.length < seats - 1 && (
+        {rows.length >= seats - 1 ? (
+          <p className="text-sm text-muted-foreground">Posti esauriti: per aggiungere un collega aumenta i professionisti nel piano Studio.</p>
+        ) : (
           <form
             className="flex flex-wrap items-end gap-3"
             onSubmit={(e) => {

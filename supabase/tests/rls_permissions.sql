@@ -961,14 +961,14 @@ select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-000000002650', $q$update
               and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('memb@x')$q$)
               and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', 'select delete_my_account()'), 'Pro senza limite anche mentre Stripe ritenta; niente colleghi, niente account eliminato con abbonamento aperto');
 select pg_temp.as_backend();
-update billing_accounts set plan = 'studio', status = 'active' where user_id = 'c0000000-0000-0000-0000-0000000026a1';
+update billing_accounts set plan = 'studio', status = 'active', seats = 5 where user_id = 'c0000000-0000-0000-0000-0000000026a1';
 update billing_accounts set trial_ends_at = now() - interval '1 day' where user_id = 'd0000000-0000-0000-0000-0000000026a1';
 select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member(' Memb@X ')$q$) like 'OK:%'
               and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('owner@x')$q$)
               and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('s1@x')$q$) like 'OK:%'
               and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('s2@x')$q$) like 'OK:%'
               and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('s3@x')$q$) like 'OK:%'
-              and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('s4@x')$q$) like 'ERR:%5 professionisti%', 'Studio: cinque posti, titolare compreso');
+              and pg_temp.try('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('s4@x')$q$) like 'ERR:%5 professionisti%', 'Studio: i posti sono quelli comprati, titolare compreso');
 select pg_temp.as_backend();
 select id as invito from studio_members where email = 'memb@x' \gset
 select pg_temp.ok((select source from billing_state('d0000000-0000-0000-0000-0000000026a1')) = 'expired'

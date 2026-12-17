@@ -968,6 +968,7 @@ export type Database = {
           created_at: string
           current_period_end: string | null
           plan: string | null
+          seats: number
           status: string | null
           stripe_customer_id: string | null
           stripe_subscription_id: string | null
