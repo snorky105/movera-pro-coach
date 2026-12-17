@@ -78,8 +78,8 @@ export default function Contatti() {
 
       <div className="grid md:grid-cols-3 gap-4">
         {[
-          { icon: Mail, label: "Email", value: "hello@movera.app", href: "mailto:hello@movera.app" },
-          { icon: MessageCircle, label: "Supporto", value: "support@movera.app", href: "mailto:support@movera.app" },
+          { icon: Mail, label: "Email", value: "hello@fitnessbymovera.com", href: "mailto:hello@fitnessbymovera.com" },
+          { icon: MessageCircle, label: "Supporto", value: "support@fitnessbymovera.com", href: "mailto:support@fitnessbymovera.com" },
           { icon: MapPin, label: "Sede", value: "Milano, Italia" },
         ].map((c) => (
           <Card key={c.label} className="p-5 border-border/60 bg-card">

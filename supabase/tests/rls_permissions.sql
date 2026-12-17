@@ -833,6 +833,12 @@ select pg_temp.as_backend();
 delete from user_roles where user_id='a0000000-0000-0000-0000-0000000010a1';
 select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000010a1', $q$select choose_initial_role('coach')$q$), 'chi ha perso il ruolo non se lo riassegna');
 
+-- ---------------- 23. ripartenza programmata delle email --------------------
+select pg_temp.as_backend();
+select pg_temp.ok((select count(*) from cron.job where jobname = 'send-emails' and active) = 1
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000010a1', 'select run_email_queue()'), 'un solo job attivo, non avviabile dal client');
+select public.run_email_queue();  -- senza segreti nel Vault non deve fallire
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

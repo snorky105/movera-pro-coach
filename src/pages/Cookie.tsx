@@ -115,7 +115,7 @@ export default function Cookie() {
         <h2 className="font-display text-2xl font-bold">6. Contatti</h2>
         <p className="text-muted-foreground leading-relaxed">
           Per qualsiasi domanda relativa ai cookie scrivi a
-          <a href="mailto:privacy@movera.app" className="text-primary hover:underline"> privacy@movera.app</a>.
+          <a href="mailto:privacy@fitnessbymovera.com" className="text-primary hover:underline"> privacy@fitnessbymovera.com</a>.
         </p>
       </section>
     </article>
