@@ -649,9 +649,107 @@ describe("scheda atleta", () => {
     await waitFor(() => expect(writes("rpc")).toHaveLength(1));
     expect(writes("rpc")[0]).toMatchObject({
       table: "save_nutrition_plan",
-      args: [{ _plan: { kcal_target: 2200, meals: [{ name: "Pranzo", day_of_week: null, notes: "nota" }] } }],
+      args: [{ _plan: { kcal_target: 2200, days: [{ name: "Ogni giorno", kcal_target: 2200, meals: [{ name: "Pranzo", description: "Riso", notes: "nota", kcal: 700 }] }] } }],
     });
     screen.getByRole("tab", { name: "Anamnesi" });
+  });
+
+  describe("editor del piano alimentare", () => {
+    const food = (id: string, name: string, over: object = {}) => ({
+      id, created_by: null, name, category: "Cereali", swap_group: "carboidrati", kcal: 371, protein_g: 13, carbs_g: 71.5, fat_g: 1.5, fiber_g: 3.2,
+      micros: { iron_mg: 1.3 }, portions: [], ...over,
+    });
+    const foods = [
+      food("pasta", "Pasta di semola"),
+      food("riso", "Riso basmati", { kcal: 365, protein_g: 7, carbs_g: 78, fat_g: 0.7 }),
+      food("banana", "Banana", { category: "Frutta", swap_group: "frutta", kcal: 89, carbs_g: 20, portions: [{ label: "1 medio", grams: 118 }] }),
+    ];
+    const start = async (over: object = {}) => {
+      open("/app/nutrizione/atleti/ath", ["nutrizionista"], { foods, athlete_assignments: [linked("nutrition")], ...over });
+      await openTab(/^Nutrizione$/);
+    };
+    const saved = () => (writes("rpc", "save_nutrition_plan")[0].args[0] as { _plan: { days: { name: string; kind: string; meals: unknown[] }[] } })._plan;
+    const add = async (meal: string, text: string) => {
+      const field = screen.getByLabelText(`Aggiungi alimento a ${meal}`);
+      fireEvent.change(field, { target: { value: text } });
+      await waitFor(() => expect(within(screen.getByRole("listbox")).getAllByRole("option").length).toBeGreaterThan(1));
+      fireEvent.keyDown(field, { key: "Enter" });
+    };
+
+    it("ON e OFF: alimenti da tastiera, sostituto equivalente, copia, attivazione", async () => {
+      await start();
+      fireEvent.click(await screen.findByRole("button", { name: "Nuovo piano" }));
+      fireEvent.click(screen.getByRole("button", { name: /ON e OFF/ }));
+      type("Calorie (kcal)", "600");
+      await add("Pranzo", "pasta 80");
+      await add("Spuntino", "banana");
+      expect(screen.getByLabelText("Grammi di Banana")).toHaveValue("118");
+      const totals = within(screen.getAllByRole("region", { name: "Totali di Giorno ON" })[0]);
+      totals.getByText("402 kcal");
+      totals.getByText("Mancano 198 kcal");
+
+      click("Sostituti di Pasta di semola: 0");
+      click("Riso basmati, 75 g");
+      // Cambiando la quantità il sostituto segue.
+      type("Grammi di Pasta di semola", "160");
+      expect(screen.getByLabelText("Grammi di Riso basmati")).toHaveValue("145");
+
+      fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni per Pranzo" }), { key: "Enter" });
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Copia in Giorno OFF" }));
+      click("Riepilogo");
+      await screen.findByRole("region", { name: "Questa settimana" });
+      click("Salva e attiva");
+      await waitFor(() => expect(writes("update", "nutrition_plans")[0]?.args).toEqual([{ status: "active" }]));
+      expect(saved()).toMatchObject({
+        id: null, kcal_target: null,
+        days: [
+          { name: "Giorno ON", kind: "training", kcal_target: 600, meals: [
+            { name: "Spuntino", items: [{ food_id: "banana", grams: 118, portion_label: "1 medio" }] },
+            { name: "Pranzo", kcal: 594, items: [{ food_id: "pasta", grams: 160, swaps: [{ food_id: "riso", grams: 145 }] }] },
+          ] },
+          { name: "Giorno OFF", kind: "rest", meals: [{ name: "Pranzo", items: [{ grams: 160 }] }] },
+        ],
+      });
+    });
+
+    it("pasto libero, grammi mancanti e giorni fissi", async () => {
+      await start();
+      fireEvent.click(await screen.findByRole("button", { name: "Nuovo piano" }));
+      fireEvent.click(screen.getByRole("button", { name: /Uguale ogni giorno/ }));
+      await add("Colazione", "riso 50");
+      type("Grammi di Riso basmati", "");
+      click("Salva bozza");
+      await screen.findByText(/indica i grammi di "Riso basmati"/);
+      expect(writes("rpc", "save_nutrition_plan")).toHaveLength(0);
+      type("Grammi di Riso basmati", "62,5");
+
+      const dinner = within(screen.getByRole("region", { name: "Cena" }));
+      fireEvent.click(dinner.getByRole("checkbox"));
+      fireEvent.change(dinner.getByLabelText("Calorie (kcal)"), { target: { value: "700" } });
+      click("Lunedì");
+      click("Salva bozza");
+      await waitFor(() => expect(writes("rpc", "save_nutrition_plan")).toHaveLength(1));
+      expect(saved().days).toMatchObject([{
+        weekdays: [1], meals: [{ name: "Colazione", items: [{ grams: 62.5 }] }, { name: "Cena", is_flexible: true, kcal: 700, items: [] }],
+      }]);
+    });
+
+    it("un alimento che manca si crea e si usa subito", async () => {
+      await start();
+      fireEvent.click(await screen.findByRole("button", { name: "Nuovo piano" }));
+      fireEvent.click(screen.getByRole("button", { name: /Uguale ogni giorno/ }));
+      const field = screen.getByLabelText("Aggiungi alimento a Cena");
+      fireEvent.change(field, { target: { value: "bresaola 60" } });
+      fireEvent.click(await screen.findByRole("option", { name: 'Crea "bresaola"' }));
+      const form = within(await screen.findByRole("dialog", { name: "Nuovo alimento" }));
+      fireEvent.click(form.getByRole("button", { name: "Crea e usa" }));
+      await screen.findByText(/Calorie e macro sono obbligatori/);
+      for (const [label, value] of [["Calorie (kcal)", "151"], ["Proteine (g)", "32"], ["Carboidrati (g)", "0"], ["Grassi (g)", "2"]])
+        fireEvent.change(form.getByLabelText(label), { target: { value } });
+      fireEvent.click(form.getByRole("button", { name: "Crea e usa" }));
+      expect(await screen.findByLabelText("Grammi di bresaola")).toHaveValue("60");
+      expect(writes("insert", "foods")[0].args[0]).toMatchObject({ name: "bresaola", kcal: 151, protein_g: 32, carbs_g: 0, fiber_g: null });
+    });
   });
 
   it("atleta non collegato: nessun dato", async () => {

@@ -1,9 +1,16 @@
+import { PlanDayView } from "@/components/nutrition/PlanDayView";
 import { DAY_LABELS, MEAL_LABELS, type NutritionPlan } from "@/lib/plans";
 import { macroText } from "@/lib/macros";
 import { formatNumber } from "@/lib/numbers";
 
-/** Macro target e pasti, sempre in sola lettura. */
+/** Obiettivi e pasti, sempre in sola lettura. */
 export function NutritionPlanView({ plan }: { plan: NutritionPlan }) {
+  if (plan.days.length) return <div className="space-y-6">{plan.days.map((d) => <PlanDayView key={d.id} day={d} />)}</div>;
+  return <TextPlan plan={plan} />;
+}
+
+/** Piano scritto con la versione precedente: pasti a parole, senza giornate. */
+function TextPlan({ plan }: { plan: NutritionPlan }) {
   const targets: [string, number | null, string][] = [
     ["Calorie", plan.kcal_target, "kcal"],
     ["Proteine", plan.protein_g, "g"],

@@ -1,11 +1,7 @@
-import { useState } from "react";
+import { DraftGate } from "@/components/plans/DraftGate";
 import { PlanBuilder, type PlanBuilderProps } from "@/components/plans/PlanBuilder";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
-import { formatDate } from "@/lib/dates";
-import { draftKey, readDraft, removeDraft } from "@/lib/drafts";
-import { isEditorState, settled, type EditorState } from "@/lib/editorState";
+import { isEditorState, settled } from "@/lib/editorState";
 import { visibilityNote } from "@/lib/planForm";
 import { plansKey, saveWorkoutPlan, type WorkoutPlan } from "@/lib/plans";
 import { saveTemplate, templatesKey, type WorkoutTemplate } from "@/lib/templates";
@@ -58,53 +54,19 @@ export function TemplateEditor({ template, onClose }: { template?: WorkoutTempla
   );
 }
 
-type Props = Omit<PlanBuilderProps, "storageKey" | "base" | "restored"> & {
-  /** Riconosce la bozza sul dispositivo. */
-  scope: string;
-  /** Esiste già una versione salvata. */
-  saved: boolean;
-};
+type Props = Omit<PlanBuilderProps, "storageKey" | "base" | "restored"> & { scope: string; saved: boolean };
 
-/** Se c'è una bozza non salvata chiede prima se riprenderla: nessuna delle due versioni si perde per sbaglio. */
 function WithDraft({ scope, saved, ...props }: Props) {
-  const storageKey = draftKey(useAuth().user?.id ?? "", scope);
-  const [base] = useState(() => JSON.stringify(props.initial ?? null));
-  const [found, setFound] = useState(() => readDraft(storageKey, isEditorState));
-  const [restored, setRestored] = useState<EditorState>();
-  if (!found) return <PlanBuilder {...props} storageKey={storageKey} base={base} restored={restored} />;
-
-  const { state, at } = found;
   return (
-    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
-      <DialogContent onInteractOutside={(e) => e.preventDefault()}>
-        <DialogHeader>
-          <DialogTitle>Hai una bozza non salvata</DialogTitle>
-          <DialogDescription>
-            "{state.header.title.trim() || "Senza titolo"}", {countExercises(state.blocks.reduce((n, b) => n + b.exercises.length, 0))},
-            del {formatDate(new Date(at).toISOString(), "d MMM, HH:mm")}.
-            {saved && found.base !== base && " Nel frattempo la versione salvata è cambiata: se riprendi la bozza e salvi, la sostituisci."}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="gap-2 sm:gap-0">
-          <Button
-            variant="outline"
-            onClick={() => {
-              removeDraft(storageKey);
-              setFound(null);
-            }}
-          >
-            {saved ? "Scarta e apri quella salvata" : "Scarta e ricomincia"}
-          </Button>
-          <Button
-            onClick={() => {
-              setRestored(settled(state));
-              setFound(null);
-            }}
-          >
-            Riprendi la bozza
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <DraftGate
+      scope={scope}
+      saved={saved}
+      source={props.initial}
+      valid={isEditorState}
+      describe={(s) => [s.header.title, countExercises(s.blocks.reduce((n, b) => n + b.exercises.length, 0))]}
+      onClose={props.onClose}
+    >
+      {({ restored, ...draft }) => <PlanBuilder {...props} {...draft} restored={restored && settled(restored)} />}
+    </DraftGate>
   );
 }

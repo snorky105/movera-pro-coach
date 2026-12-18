@@ -1,3 +1,4 @@
+import type { Nutrients } from "@/lib/nutrition";
 import { formatNumber, parseNumber, rangeError, toInput } from "@/lib/numbers";
 
 export type Macros = {
@@ -48,6 +49,12 @@ export const macroText = (m: Macros) =>
   ]
     .filter(Boolean)
     .join(", ");
+
+/** Come macroText, arrotondando i totali calcolati. */
+export const nutrientText = (n: Nutrients) => {
+  const round = (v: number | undefined, digits = 0) => (v === undefined ? null : Math.round(v * 10 ** digits) / 10 ** digits);
+  return macroText({ kcal: round(n.kcal), protein_g: round(n.protein_g, 1), carbs_g: round(n.carbs_g, 1), fat_g: round(n.fat_g, 1) });
+};
 
 /** Somma i valori presenti; null se nessuna voce lo riporta, per non mostrare uno zero inventato. */
 export function sumMacros(rows: Macros[]): Macros {

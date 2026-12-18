@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { resolveDay, trainingDays, weekdayOf, weekOf } from "@/lib/dayType";
 import { equivalent, mainNutrient, refreshSwaps, roundGrams, swapCandidates } from "@/lib/equivalence";
-import { foodError, itemFromFood, searchFoods, type Food, type FoodValues } from "@/lib/foods";
+import { foodError, itemFromFood, searchFoods, splitGrams, type Food, type FoodValues } from "@/lib/foods";
 import { normalizeName } from "@/lib/muscles";
 import {
-  buildDays, copyDay, daysError, daysPayload, dayTotals, energySplit, mealTotals, newDay, newMeal, progress, recipePer100, sumNutrients,
+  buildDays, copyDay, firstIssue, daysPayload, dayTotals, energySplit, mealTotals, newDay, newMeal, progress, recipePer100, sumNutrients,
   toNutrients, weekAverage, type DayRow, type MealRow, type Nutrients, type PlanDay, type PlanMeal,
 } from "@/lib/nutrition";
 import { reuseDays } from "@/lib/nutritionTemplates";
@@ -200,6 +200,13 @@ describe("alimenti", () => {
     expect(names("tuberi")).toEqual(["Patate, crude"]);
     expect(names("  ")).toEqual([]);
   });
+  it("nome e grammi insieme", () => {
+    expect(splitGrams("pollo 150")).toEqual({ name: "pollo", grams: 150 });
+    expect(splitGrams("riso  80,5 g")).toEqual({ name: "riso", grams: 80.5 });
+    expect(splitGrams("farina 00")).toEqual({ name: "farina 00", grams: null });
+    expect(splitGrams("yogurt 2%")).toEqual({ name: "yogurt 2%", grams: null });
+    expect(splitGrams("150")).toEqual({ name: "150", grams: null });
+  });
   it("un'etichetta impossibile è rifiutata", () => {
     const ok: FoodValues = { name: "Bresaola", category: null, swap_group: null, kcal: 151, protein_g: 32, carbs_g: 0.4, fat_g: 2, fiber_g: null, micros: {}, portions: [] };
     expect(foodError(ok)).toBeNull();
@@ -237,12 +244,18 @@ describe("piano: lettura, controlli e copie", () => {
     expect(saved.meals[0]).toMatchObject({ kcal: 297, protein_g: 10.4, carbs_g: 57.2 });
   });
   it("controlla nomi, giorni doppi e grammi", () => {
-    expect(daysError([])).toMatch(/almeno una/);
-    expect(daysError([day([meal([itemFromFood(pasta, 80)])])])).toBeNull();
-    expect(daysError([day([], { weekdays: [1] }), day([], { weekdays: [1] })])).toMatch(/una sola giornata/);
-    expect(daysError([day([meal([itemFromFood(pasta, 0)])])])).toMatch(/grammi di "Pasta/);
-    expect(daysError([day([meal([itemFromFood(pasta, NaN)])])])).toMatch(/grammi/);
-    expect(daysError([day([meal([], { name: " " })])])).toMatch(/nome/);
+    expect(firstIssue([])?.message).toMatch(/almeno una/);
+    expect(firstIssue([day([meal([itemFromFood(pasta, 80)])])])).toBeNull();
+    expect(firstIssue([day([], { weekdays: [1] }), day([], { weekdays: [1] })])?.message).toMatch(/una sola giornata/);
+    expect(firstIssue([day([meal([itemFromFood(pasta, 0)])])])?.message).toMatch(/grammi di "Pasta/);
+    expect(firstIssue([day([meal([itemFromFood(pasta, NaN)])])])?.message).toMatch(/grammi/);
+    expect(firstIssue([day([meal([itemFromFood(pasta, 80)], { name: " " })])])?.message).toMatch(/nome/);
+  });
+  it("i pasti vuoti non si salvano, quelli liberi vogliono le calorie", () => {
+    const [saved] = daysPayload([day([newMeal("Merenda", "snack_pm"), meal([itemFromFood(pasta, 80)])])]) as unknown as PlanDay[];
+    expect(saved.meals.map((m) => m.name)).toEqual(["Pranzo"]);
+    expect(firstIssue([day([newMeal("", "other")])])).toBeNull();
+    expect(firstIssue([day([meal([], { is_flexible: true })])])?.message).toMatch(/calorie/);
   });
   it("le copie hanno id nuovi ovunque", () => {
     const original = day([meal([{ ...itemFromFood(pasta, 80), swaps: [itemFromFood(patate, 370)] }], { alternatives: [meal([])] })], { weekdays: [1], workout_block_id: "b" });

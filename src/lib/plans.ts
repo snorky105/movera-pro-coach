@@ -106,6 +106,12 @@ export async function saveWorkoutPlan(athleteId: string, plan: Json) {
   return unwrap(await supabase.rpc("save_workout_plan", { _athlete_id: athleteId, _plan: plan }));
 }
 
+/** L'obiettivo scritto sul piano serve a chi non conosce le giornate: vale solo se è uno per tutte. */
+export function planTarget(days: PlanDay[]) {
+  const { kcal_target, protein_g, carbs_g, fat_g } = days.length === 1 ? days[0] : newDay();
+  return { kcal_target, protein_g, carbs_g, fat_g };
+}
+
 export async function saveNutritionPlan(athleteId: string, plan: Json) {
   return unwrap(await supabase.rpc("save_nutrition_plan", { _athlete_id: athleteId, _plan: plan }));
 }

@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { copyDay, daysPayload, type PlanDay } from "@/lib/nutrition";
-import { saveNutritionPlan, setPlanStatus } from "@/lib/plans";
+import { planTarget, saveNutritionPlan, setPlanStatus } from "@/lib/plans";
 import { unwrap } from "@/lib/query";
 import type { AssignOptions, AssignOutcome } from "@/lib/templates";
 
@@ -44,7 +44,7 @@ export async function assignNutritionTemplate(
   let planId: string;
   try {
     planId = await saveNutritionPlan(athleteId, {
-      title: template.title, description: template.description, ...dates, days: daysPayload(reuseDays(template.days)),
+      title: template.title, description: template.description, ...dates, ...planTarget(template.days), days: daysPayload(reuseDays(template.days)),
     });
   } catch {
     return "failed";

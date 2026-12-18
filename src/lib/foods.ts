@@ -61,6 +61,22 @@ export function searchFoods(foods: Food[], query: string, limit = 12): Food[] {
     .map((x) => x.f);
 }
 
+/** "pollo 150" o "riso 80g": nome e grammi insieme, per compilare senza lasciare la tastiera. */
+export function splitGrams(text: string): { name: string; grams: number | null } {
+  const found = /^(.*\S)\s+(\d{1,4}(?:[.,]\d+)?)\s*(?:g|gr|grammi)?$/i.exec(text.trim());
+  const grams = found ? Number(found[2].replace(",", ".")) : 0;
+  return grams > 0 ? { name: found![1], grams } : { name: text.trim(), grams: null };
+}
+
+export const FOOD_CATEGORIES = [
+  "Cereali", "Pane e forno", "Tuberi", "Legumi", "Carne", "Salumi", "Pesce", "Uova", "Latte e yogurt", "Formaggi", "Verdura", "Frutta",
+  "Frutta secca e semi", "Condimenti e grassi", "Dolci e zuccheri", "Integratori", "Bevande",
+];
+/** Gli alimenti dello stesso gruppo si possono sostituire tra loro. */
+export const SWAP_GROUPS = [
+  "carboidrati", "proteine", "proteine vegetali", "latte e yogurt", "formaggi", "verdura", "frutta", "grassi", "dolci", "bevande",
+];
+
 export type FoodValues = {
   name: string;
   category: string | null;

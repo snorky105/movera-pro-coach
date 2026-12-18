@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -10,12 +10,16 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { usePlanDays } from "@/hooks/usePlanDays";
 import { useToday } from "@/hooks/useToday";
 import { toast } from "@/hooks/use-toast";
 import { addDays, formatDate } from "@/lib/dates";
 import { deleteFoodEntry, fetchFoodDiary, foodDiaryKey, saveFoodEntry, type FoodEntry, type FoodValues } from "@/lib/foodDiary";
 import { macroForm, macroText, parseMacros, sumMacros } from "@/lib/macros";
+import type { PlanDay } from "@/lib/nutrition";
 import { fetchNutritionPlans, MEAL_LABELS, plansKey, type MealType } from "@/lib/plans";
+
+const NO_DAYS: PlanDay[] = [];
 
 /** Diario alimentare: l'atleta scrive un giorno alla volta, i professionisti leggono settimane intere. */
 export function FoodDiary({ athleteId, editable = false }: { athleteId: string; editable?: boolean }) {
@@ -36,7 +40,10 @@ export function FoodDiary({ athleteId, editable = false }: { athleteId: string; 
     queryFn: () => fetchNutritionPlans(athleteId),
   });
   // Il target vale per oggi: i giorni passati potevano seguire un altro piano.
-  const target = plans.data?.find((p) => p.status === "active");
+  const plan = plans.data?.find((p) => p.status === "active");
+  const now = useMemo(() => [today], [today]);
+  const { resolved } = usePlanDays(athleteId, plan?.days ?? NO_DAYS, now);
+  const target = resolved[0]?.match?.day ?? plan;
   const days = Array.from({ length: span }, (_, i) => addDays(last, -i));
 
   return (
