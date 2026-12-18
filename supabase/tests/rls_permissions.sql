@@ -1102,6 +1102,18 @@ select pg_temp.ok(jsonb_array_length(pg_temp.feed('c')) = 2 and not pg_temp.feed
 select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$insert into feeds select 'a', 2, calendar_token(true)$q$) = 1
               and pg_temp.feed('a', 1) is null and jsonb_array_length(pg_temp.feed('a', 2)) = 3, 'calendario: rigenerando, il vecchio link smette di funzionare');
 
+-- ---------------- 31. esercizi preferiti --------------------------------------
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000029a1', $q$insert into exercise_favorites (name) values ('Hack Squat'), ('Leg curl')$q$) = 2
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$insert into exercise_favorites (name) values ('Hack Squat')$q$) = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000029a1', 'select 1 from exercise_favorites') = 2
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', 'select 1 from exercise_favorites') = 1, 'preferiti: ognuno vede i propri');
+select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000029a2', $q$insert into exercise_favorites (user_id, name) values ('c0000000-0000-0000-0000-0000000029a1', 'X')$q$)
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000029a2', 'delete from exercise_favorites') = 0
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000029a1', $q$update exercise_favorites set name = 'X'$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000029a1', $q$insert into exercise_favorites (name) values (' ')$q$)
+              and pg_temp.denied(null, $q$insert into exercise_favorites (name) values ('X')$q$), 'preferiti: nessuno tocca quelli degli altri');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000029a1', $q$delete from exercise_favorites where name = 'Leg curl'$q$) = 1, 'preferiti: si tolgono i propri');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

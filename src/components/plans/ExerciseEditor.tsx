@@ -1,13 +1,15 @@
 import { useId, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Plus, Star, Trash2 } from "lucide-react";
+import { ExerciseSearch } from "@/components/plans/ExerciseSearch";
 import { MuscleFields } from "@/components/plans/MuscleFields";
 import { Field } from "@/components/plans/PlanFields";
 import { PastLoad, SetsDetails, SetsInline } from "@/components/plans/SetsFields";
 import { VideoFields } from "@/components/plans/VideoFields";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { ExerciseSearchData } from "@/hooks/useExerciseSearch";
 import { KINDS, type ExerciseKind } from "@/lib/effort";
+import { exerciseFrom, replaceExercise, type Defaults } from "@/lib/exerciseSearch";
 import { applyToSets, splitSets, type ExerciseForm, type Issue, type SetsForm } from "@/lib/workoutForm";
 
 type Props = {
@@ -18,7 +20,12 @@ type Props = {
   withLoad: boolean;
   /** Errori e suggerimenti di questo esercizio. */
   issues: Issue[];
+  search: ExerciseSearchData;
+  /** Valori e tipo per un esercizio appena messo sulla riga. */
+  proposed: { defaults: Defaults; defaultKind: ExerciseKind };
   onChange: (patch: Partial<ExerciseForm>) => void;
+  /** Invio in un campo della riga: si passa al prossimo esercizio. */
+  onNext: () => void;
   onApplyToDay: () => void;
   onMove: (to: number) => void;
   onRemove: () => void;
@@ -31,7 +38,7 @@ const extras = (g: SetsForm) =>
   [g.rest.trim() && `recupero ${g.rest.trim()}`, g.rpe.trim() && `RPE ${g.rpe.trim()}`, ...g.techniques].filter(Boolean).join(" · ");
 
 /** Una riga con nome e prescrizione; tutto il resto sta in "Dettagli". */
-export function ExerciseEditor({ exercise: e, index, count, withLoad, issues, onChange, onApplyToDay, onMove, onRemove }: Props) {
+export function ExerciseEditor({ exercise: e, index, count, withLoad, issues, search, proposed, onChange, onNext, onApplyToDay, onMove, onRemove }: Props) {
   const { kind, groups } = e;
   const [opened, setOpened] = useState(false);
   const panelId = useId();
@@ -40,7 +47,7 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, issues, on
   const split = groups.length > 1;
   const issuesOf = (g: SetsForm) => errors.filter((i) => i.group === g.key);
   const patchSets = (key: string, patch: Partial<SetsForm>) =>
-    onChange({ groups: groups.map((g) => (g.key === key ? { ...g, ...patch } : g)) });
+    onChange({ fresh: false, groups: groups.map((g) => (g.key === key ? { ...g, ...patch } : g)) });
   const summary = [
     ...groups.map((g, i) => extras(g) && `${split ? `Gruppo ${i + 1}: ` : ""}${extras(g)}`),
     e.notes.trim() && "con note",
@@ -50,15 +57,25 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, issues, on
   return (
     <li aria-label={`${index + 1}. ${e.exercise_name.trim() || "Esercizio senza nome"}`} className="py-3 space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Input
-          className="min-w-48 flex-1 font-medium aria-[invalid=true]:border-destructive"
-          aria-label={`Esercizio ${index + 1}`}
-          aria-invalid={errors.some((i) => i.field === "name") || undefined}
+        <ExerciseSearch
+          className="min-w-48 flex-1"
+          label={`Esercizio ${index + 1}`}
+          search={search}
+          invalid={errors.some((i) => i.field === "name")}
           value={e.exercise_name}
           // Con un altro nome la scelta dei muscoli non vale più.
-          onChange={(ev) => onChange({ exercise_name: ev.target.value, muscle: null, secondary: null })}
+          onChange={(exercise_name) => onChange({ exercise_name, muscle: null, secondary: null })}
+          onPick={(option) => onChange(replaceExercise(e, exerciseFrom(option, proposed)))}
+          onEnter={onNext}
         />
-        <div className="space-y-1.5">
+        <div
+          className="space-y-1.5"
+          onKeyDown={(ev) => {
+            if (ev.key !== "Enter") return;
+            ev.preventDefault();
+            onNext();
+          }}
+        >
           {groups.map((g, i) => {
             const line = <SetsInline kind={kind} value={g} withLoad={withLoad} issues={issuesOf(g)} onChange={(patch) => patchSets(g.key, patch)} />;
             return split ? <fieldset key={g.key} aria-label={`Gruppo di serie ${i + 1}`}>{line}</fieldset> : <div key={g.key}>{line}</div>;
@@ -129,6 +146,18 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, issues, on
             </Button>
             {!split && count > 1 && (
               <Button type="button" variant="outline" size="sm" onClick={onApplyToDay}>Applica a tutto il giorno</Button>
+            )}
+            {e.exercise_name.trim() && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="gap-1.5"
+                aria-pressed={search.favorites.has(e.exercise_name)}
+                onClick={() => search.favorites.toggle(e.exercise_name)}
+              >
+                <Star className={`h-4 w-4 ${search.favorites.has(e.exercise_name) ? "fill-primary text-primary" : ""}`} /> Preferito
+              </Button>
             )}
           </div>
           <div className="w-48 space-y-1.5">

@@ -1025,6 +1025,20 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      exercise_favorites: {
+        Row: {
+          created_at: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          name: string
+          user_id?: string
+        }
+        Update: never
+        Relationships: []
+      }
       health_consents: {
         Row: {
           granted_at: string

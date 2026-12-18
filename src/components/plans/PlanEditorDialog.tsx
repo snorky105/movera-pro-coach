@@ -50,6 +50,8 @@ export function PlanEditorDialog<T>({ title, description, queryKey, build, save,
       <DialogContent
         className="max-w-4xl max-h-[92vh] overflow-y-auto"
         onInteractOutside={(e) => e.preventDefault()}
+        // Esc chiude prima l'elenco dei suggerimenti, se è aperto.
+        onEscapeKeyDown={(e) => e.target instanceof Element && e.target.matches('[role="combobox"][aria-expanded="true"]') && e.preventDefault()}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

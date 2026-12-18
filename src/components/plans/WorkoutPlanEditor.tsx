@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, BookOpen, Plus, Trash2 } from "lucide-react";
 import { ExercisePickerDialog } from "@/components/ExercisePickerDialog";
 import { ExerciseEditor, IconButton } from "@/components/plans/ExerciseEditor";
+import { ExerciseSearch } from "@/components/plans/ExerciseSearch";
+import { PasteExercisesDialog } from "@/components/plans/PasteExercisesDialog";
 import { PlanEditorDialog } from "@/components/plans/PlanEditorDialog";
 import { Field, PlanFields } from "@/components/plans/PlanFields";
 import { PlanSportSelect } from "@/components/plans/PlanSportSelect";
@@ -9,10 +12,12 @@ import { VolumeSummary } from "@/components/plans/VolumeSummary";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
+import { useExerciseSearch } from "@/hooks/useExerciseSearch";
 import { useSports } from "@/hooks/useSports";
 import type { Json } from "@/integrations/supabase/types";
 import type { LibraryExercise } from "@/lib/exercises";
-import { guessMuscles, isMuscle } from "@/lib/muscles";
+import { DEFAULTS, exerciseFrom, recentKey, type Option } from "@/lib/exerciseSearch";
+import { normalizeName } from "@/lib/muscles";
 import { headerError, headerOf, headerPayload, visibilityNote } from "@/lib/planForm";
 import { plansKey, saveWorkoutPlan, type WorkoutPlan } from "@/lib/plans";
 import { saveTemplate, templatesKey, type WorkoutTemplate } from "@/lib/templates";
@@ -25,7 +30,6 @@ import {
   copyBlocks,
   draftExercises,
   newBlock,
-  newExercise,
   toForm,
   type BlockData,
   type BlockForm,
@@ -54,6 +58,7 @@ export function WorkoutPlanEditor({ athleteId, plan, from, onClose }: {
       initial={plan ?? (from && { ...from, start_date: null, end_date: null, blocks: copyBlocks(from.blocks) })}
       dates
       withLoad={own}
+      athleteId={athleteId}
       save={(values) => saveWorkoutPlan(athleteId, { id: plan?.id ?? null, ...values })}
       onClose={onClose}
     />
@@ -84,15 +89,23 @@ type EditorProps = {
   initial?: Parameters<typeof headerOf>[0] & { sport: string | null; blocks: BlockData[] };
   dates?: boolean;
   withLoad?: boolean;
+  /** Assente per i modelli. */
+  athleteId?: string | null;
   save: (values: Values) => Promise<unknown>;
   onClose: () => void;
 };
 
-function WorkoutEditor({ title, description, queryKey, initial, dates = false, withLoad = false, save, onClose }: EditorProps) {
+function WorkoutEditor({ title, description, queryKey, initial, dates = false, withLoad = false, athleteId = null, save, onClose }: EditorProps) {
   const [header, setHeader] = useState(() => headerOf(initial));
   const [sport, setSport] = useState(initial?.sport ?? null);
   const [blocks, setBlocks] = useState(() => toForm(initial?.blocks));
   const defaultKind = useSports().kindOf(sport);
+  const queryClient = useQueryClient();
+  const userId = useAuth().user?.id;
+  const search = useExerciseSearch({ sport, athleteId, withLoad });
+  const proposed = { defaults: DEFAULTS, defaultKind };
+  const [adding, setAdding] = useState<Record<string, string>>({});
+  const addFields = useRef<Record<string, HTMLInputElement | null>>({});
 
   const patchBlock = (key: string, patch: (b: BlockForm) => Partial<BlockForm>) =>
     setBlocks((prev) => prev.map((b) => (b.key === key ? { ...b, ...patch(b) } : b)));
@@ -100,13 +113,12 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, w
     patchBlock(blockKey, (b) => ({ exercises: b.exercises.map((e) => (e.key === key ? { ...e, ...patch } : e)) }));
   const addExercises = (blockKey: string, added: ExerciseForm[]) =>
     patchBlock(blockKey, (b) => ({ exercises: [...b.exercises, ...added] }));
-  // Il gruppo scelto in libreria vale più del nome, se i due non coincidono.
-  const fromLibrary = ({ name, group, preset, video_url, video_path }: LibraryExercise) =>
-    newExercise(preset?.kind ?? defaultKind, name, {
-      muscle: isMuscle(group) && guessMuscles(name)?.primary !== group ? group : null,
-      sets: preset?.sets,
-      video: { video_url, video_path },
-    });
+  const addOption = (blockKey: string, option: Pick<Option, "name" | "library" | "recent">) => {
+    addExercises(blockKey, [exerciseFrom(option, proposed)]);
+    setAdding((prev) => ({ ...prev, [blockKey]: "" }));
+  };
+  const fromLibrary = (e: LibraryExercise) =>
+    exerciseFrom({ name: e.name, library: e, recent: search.recents.get(normalizeName(e.name)) }, proposed);
   const issues = [...blockErrors(blocks), ...blockTips(blocks)];
   const drafts = blocks.map((b) => ({ exercises: draftExercises(b) }));
 
@@ -123,7 +135,10 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, w
       description={description}
       queryKey={queryKey}
       build={build}
-      save={save}
+      save={async (values) => {
+        await save(values);
+        queryClient.invalidateQueries({ queryKey: recentKey(userId) });
+      }}
       onClose={onClose}
     >
       <PlanFields value={header} onChange={setHeader} dates={dates} />
@@ -164,6 +179,9 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, w
               count={b.exercises.length}
               withLoad={withLoad}
               issues={issues.filter((i) => i.exercise === e.key)}
+              search={search}
+              proposed={proposed}
+              onNext={() => addFields.current[b.key]?.focus()}
               onApplyToDay={() => patchBlock(b.key, (x) => ({ exercises: applyToDay(x.exercises, e) }))}
               onChange={(patch) => patchExercise(b.key, e.key, patch)}
               onMove={(to) => patchBlock(b.key, (x) => ({ exercises: move(x.exercises, ei, to) }))}
@@ -171,16 +189,17 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, w
             />
           ))}
           </ol>
+          <ExerciseSearch
+            label={blocks.length > 1 ? `Aggiungi esercizio a ${b.title}` : "Aggiungi esercizio"}
+            placeholder="Cerca o scrivi un esercizio, poi Invio"
+            search={search}
+            suggest
+            inputRef={(el) => void (addFields.current[b.key] = el)}
+            value={adding[b.key] ?? ""}
+            onChange={(text) => setAdding((prev) => ({ ...prev, [b.key]: text }))}
+            onPick={(option) => addOption(b.key, option)}
+          />
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="gap-1.5"
-              onClick={() => addExercises(b.key, [newExercise(defaultKind)])}
-            >
-              <Plus className="h-4 w-4" /> Esercizio
-            </Button>
             <ExercisePickerDialog
               sport={sport}
               trigger={
@@ -189,6 +208,10 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, w
                 </Button>
               }
               onPick={(picked) => addExercises(b.key, picked.map(fromLibrary))}
+            />
+            <PasteExercisesDialog
+              context={{ ...proposed, index: search.index, withLoad }}
+              onAdd={(added) => addExercises(b.key, added)}
             />
           </div>
         </Card>

@@ -60,6 +60,8 @@ export type ExerciseForm = {
   secondary: Muscle[] | null;
   /** Almeno uno; di più quando le serie hanno parametri diversi. */
   groups: SetsForm[];
+  /** Nuovo, con i valori ancora quelli proposti: cambiando esercizio si ripropongono. */
+  fresh?: boolean;
 } & VideoForm;
 export type BlockForm = { key: string; id?: string; title: string; notes: string; exercises: ExerciseForm[] };
 

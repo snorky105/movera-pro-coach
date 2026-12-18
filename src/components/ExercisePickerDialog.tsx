@@ -8,7 +8,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Plus } from "lucide-react";
+import { Plus, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card";
 import { CustomExerciseForm } from "@/components/CustomExerciseForm";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
+import { useFavorites } from "@/hooks/useExerciseSearch";
 import { useSports } from "@/hooks/useSports";
 import { sportDrills } from "@/lib/sports";
 import {
@@ -38,6 +39,7 @@ export function ExercisePickerDialog({ trigger, onPick, sport = null }: Props) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const { nameOf } = useSports();
+  const favorites = useFavorites();
   const [open, setOpen] = useState(false);
   const [library, setLibrary] = useState<LibraryExercise[]>([]);
   const [query, setQuery] = useState("");
@@ -135,10 +137,10 @@ export function ExercisePickerDialog({ trigger, onPick, sport = null }: Props) {
                     {items.map((ex) => {
                       const checked = selected.has(ex.id);
                       return (
+                        <div key={ex.id} className="flex items-center gap-1">
                         <label
-                          key={ex.id}
                           className={cn(
-                            "flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer transition-colors border border-border/60",
+                            "flex-1 flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer transition-colors border border-border/60",
                             checked ? "bg-primary-soft border-primary/30" : "hover:bg-muted bg-card"
                           )}
                         >
@@ -148,6 +150,17 @@ export function ExercisePickerDialog({ trigger, onPick, sport = null }: Props) {
                             <Badge variant="outline" className="text-[10px] h-5">Custom</Badge>
                           )}
                         </label>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Preferito: ${ex.name}`}
+                          aria-pressed={favorites.has(ex.name)}
+                          onClick={() => favorites.toggle(ex.name)}
+                        >
+                          <Star className={cn("h-4 w-4", favorites.has(ex.name) && "fill-primary text-primary")} />
+                        </Button>
+                        </div>
                       );
                     })}
                   </div>

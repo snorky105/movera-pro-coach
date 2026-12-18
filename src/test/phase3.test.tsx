@@ -574,6 +574,55 @@ describe("scheda atleta", () => {
     ] }] } }]);
   });
 
+  it("coach: cerca, sceglie con Invio e ritrova gli ultimi valori", async () => {
+    const plan = { ...workout("active"), created_by: "me" };
+    open("/app/coach/atleti/ath", ["coach"], {
+      workout_plans: [plan], athlete_assignments: [linked("coaching")], exercise_favorites: [{ name: "Leg curl" }],
+    });
+    await openTab(/^Allenamento$/);
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    const field = screen.getByRole("combobox", { name: "Aggiungi esercizio" });
+    fireEvent.focus(field);
+    await screen.findByRole("option", { name: "Leg curl, Femorali, preferito" });
+    screen.getByRole("option", { name: "Squat, Quadricipiti, ultima volta 2 x 5" });
+    type("Aggiungi esercizio", "femorali");
+    expect(field).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    screen.getByRole("dialog"); // Esc ha chiuso solo l'elenco
+    type("Aggiungi esercizio", "femoral");
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(field).toHaveValue("");
+    expect(screen.getByLabelText("Esercizio 2")).toHaveValue("Leg curl");
+    // Cambiare esercizio su una riga salvata non cambia il suo id.
+    type("Esercizio 1", "front");
+    fireEvent.keyDown(screen.getByLabelText("Esercizio 1"), { key: "Enter" });
+    click("Salva");
+    await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
+    expect(writes("rpc", "save_workout_plan")[0].args).toMatchObject([{ _plan: { blocks: [{ exercises: [
+      { id: "e1", exercise_name: "Front squat", sets: 2, reps: "5" },
+      { id: null, exercise_name: "Leg curl", kind: "load", sets: 3, reps: "8-10", rest: "90s", rest_seconds: 90, load_kg: null },
+    ] }] } }]);
+  });
+
+  it("coach: incolla un elenco e segna un preferito", async () => {
+    open("/app/coach/atleti/ath", ["coach"], { workout_plans: [workout("active")], athlete_assignments: [linked("coaching")] });
+    await openTab(/^Allenamento$/);
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    click("Dettagli");
+    click("Preferito");
+    await waitFor(() => expect(writes("insert", "exercise_favorites")[0]?.args).toEqual([{ name: "Squat" }]));
+    click("Incolla elenco");
+    type("Elenco di esercizi", "Leg curl 3x12 rec 60s\nCorsa 5 km");
+    screen.getByText("3 x 12, recupero 60s");
+    click("Aggiungi (2)");
+    click("Salva");
+    await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
+    expect(writes("rpc", "save_workout_plan")[0].args).toMatchObject([{ _plan: { blocks: [{ exercises: [
+      { id: "e1" }, { exercise_name: "Leg curl", sets: 3, reps: "12", rest_seconds: 60 }, { exercise_name: "Corsa", kind: "time", distance_m: 5000 },
+    ] }] } }]);
+  });
+
   it("coach: un carico salvato in passato si può togliere", async () => {
     open("/app/coach/atleti/ath", ["coach"], { workout_plans: [workout("active")], athlete_assignments: [linked("coaching")] });
     await openTab(/^Allenamento$/);
@@ -1060,8 +1109,9 @@ describe("fase 7: modelli e allenamenti per sport", () => {
     type("Titolo", "10 km");
     fireEvent.keyDown(screen.getByLabelText("Sport (facoltativo)"), { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: "Running" }));
-    click("Esercizio");
-    type("Esercizio 1", "Lento");
+    type("Aggiungi esercizio", "Lento");
+    fireEvent.click(screen.getByRole("option", { name: 'Usa "Lento"' }));
+    expect(screen.getByLabelText("Esercizio 1")).toHaveValue("Lento");
     expect(screen.queryByLabelText("Carico (kg)")).toBeNull();
     type("Distanza", "10km");
     fireEvent.blur(screen.getByLabelText("Distanza"));
