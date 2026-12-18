@@ -14,3 +14,7 @@ verify_jwt = false
 # Le app di calendario non hanno una sessione: la funzione controlla il codice segreto nel link.
 [functions.calendar-feed]
 verify_jwt = false
+
+# Come billing: chi chiama lo controllano le funzioni del database.
+[functions.delete-account]
+verify_jwt = false

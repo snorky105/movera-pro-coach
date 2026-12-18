@@ -1117,6 +1117,46 @@ select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000029a2', $q$inse
               and pg_temp.denied(null, $q$insert into exercise_favorites (name) values ('X')$q$), 'preferiti: nessuno tocca quelli degli altri');
 select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000029a1', $q$delete from exercise_favorites where name = 'Leg curl'$q$) = 1, 'preferiti: si tolgono i propri');
 
+-- ---------------- 32. l'amministratore elimina un account ---------------------
+select pg_temp.as_backend();
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('c0000000-0000-0000-0000-0000000032a1', 'coach32@x', '{"role":"coach","full_name":"Coach32"}'),
+  ('a0000000-0000-0000-0000-0000000032a1', 'atleta32@x', '{"role":"atleta","full_name":"Atleta32"}');
+insert into health_consents (user_id, version) values ('a0000000-0000-0000-0000-0000000032a1', health_consent_version());
+insert into athlete_assignments (athlete_id, professional_id, assignment_type, status)
+values ('a0000000-0000-0000-0000-0000000032a1', 'c0000000-0000-0000-0000-0000000032a1', 'coaching', 'active');
+insert into workout_plans (athlete_id, title, status, created_by, owner)
+values ('a0000000-0000-0000-0000-0000000032a1', 'Scheda32', 'active', 'c0000000-0000-0000-0000-0000000032a1', 'professional');
+select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000032a1', $q$select admin_delete_account('a0000000-0000-0000-0000-0000000032a1')$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000032a1', $q$select admin_account_summary('a0000000-0000-0000-0000-0000000032a1')$q$)
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000032a1', $q$select admin_delete_account('a0000000-0000-0000-0000-0000000032a1')$q$)
+              and pg_temp.denied(null, $q$select admin_delete_account('a0000000-0000-0000-0000-0000000032a1')$q$)
+              and pg_temp.denied(:adm, $q$select assert_can_delete_account('a0000000-0000-0000-0000-0000000032a1')$q$), 'solo un admin elimina o consulta un account altrui');
+select pg_temp.ok(pg_temp.try(:adm, format('select admin_delete_account(%L)', :adm)) like 'ERR:%Il mio account%'
+              and pg_temp.try(:adm, 'select admin_delete_account(gen_random_uuid())') like 'ERR:%non trovato%'
+              and pg_temp.try(:adm, 'select admin_delete_account(null)') like 'ERR:%non trovato%', 'admin: non se stesso, non un account inesistente');
+select pg_temp.as_backend();
+insert into user_roles (user_id, role) values ('c0000000-0000-0000-0000-0000000032a1', 'admin');
+select pg_temp.ok(pg_temp.try(:adm, $q$select admin_delete_account('c0000000-0000-0000-0000-0000000032a1')$q$) like 'ERR:%togli prima il ruolo%', 'admin: non un altro admin');
+select pg_temp.as_backend();
+delete from user_roles where user_id = 'c0000000-0000-0000-0000-0000000032a1' and role = 'admin';
+update billing_accounts set stripe_subscription_id = 'sub_32', plan = 'pro', status = 'active' where user_id = 'c0000000-0000-0000-0000-0000000032a1';
+select pg_temp.ok(pg_temp.try(:adm, $q$select admin_delete_account('c0000000-0000-0000-0000-0000000032a1')$q$) like 'ERR:%abbonamento%', 'admin: non con l''abbonamento aperto');
+select pg_temp.as_backend();
+update billing_accounts set status = 'canceled' where user_id = 'c0000000-0000-0000-0000-0000000032a1';
+insert into storage.objects (bucket_id, name) values ('exercise-videos', 'c0000000-0000-0000-0000-0000000032a1/v.mp4');
+select pg_temp.ok(pg_temp.try(:adm, $q$select admin_delete_account('c0000000-0000-0000-0000-0000000032a1')$q$) like 'ERR:%file%', 'admin: non lasciando file orfani');
+select pg_temp.as_backend();
+select set_config('storage.allow_delete_query', 'true', true);
+delete from storage.objects where name like 'c0000000-0000-0000-0000-0000000032a1/%';
+select pg_temp.ok(pg_temp.try(:adm, $q$select admin_delete_account('c0000000-0000-0000-0000-0000000032a1')$q$) like 'OK:%'
+              and pg_temp.chk($q$select not exists (select 1 from auth.users where email = 'coach32@x') and not exists (select 1 from profiles where full_name = 'Coach32')
+                                  and exists (select 1 from workout_plans where title = 'Scheda32')$q$), 'admin: elimina il coach, l''atleta conserva la scheda');
+select pg_temp.ok(pg_temp.try(:adm, $q$select admin_delete_account('a0000000-0000-0000-0000-0000000032a1')$q$) like 'OK:%'
+              and pg_temp.chk($q$select not exists (select 1 from workout_plans where title = 'Scheda32')
+                                  and (select count(*) = 2 from activity_log where action = 'account.deleted' and by_admin)
+                                  and not exists (select 1 from activity_log where detail in ('Scheda32', 'Coach32', 'Atleta32'))$q$), 'admin: elimina l''atleta; nel registro restano solo i codici');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

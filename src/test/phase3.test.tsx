@@ -1733,3 +1733,33 @@ describe("primi passi e omonimi", () => {
     expect(screen.getByText("Marco Rossi (m2@x.it)").closest("a")).toHaveAttribute("href", "/app/coach/atleti/a2");
   });
 });
+
+describe("admin: elimina un account", () => {
+  const created_at = "2026-12-01T10:00:00Z";
+  const tables = {
+    profiles: [
+      { id: "me", full_name: "Io", created_at }, { id: "u2", full_name: "Carlo", created_at }, { id: "u3", full_name: "Altra Admin", created_at },
+    ],
+    user_roles: [
+      { id: "1", user_id: "me", role: "admin" }, { id: "2", user_id: "u2", role: "coach" }, { id: "3", user_id: "u3", role: "admin" },
+    ],
+  };
+  afterEach(() => void delete db.rpc.admin_account_summary);
+
+  it("solo dopo aver scritto l'email; né se stessi né un altro admin", async () => {
+    db.rpc.admin_account_summary = { email: "carlo@x.it", athletes: 2, professionals: 0, subscription: true };
+    open("/app/admin", [], tables);
+    const trigger = await screen.findByRole("button", { name: "Elimina l'account di Carlo" });
+    expect(screen.queryByRole("button", { name: /^Elimina l'account di (Io|Altra)/ })).toBeNull();
+    fireEvent.click(trigger);
+    await screen.findByText(/Gli atleti seguiti \(2\)/);
+    screen.getByText(/L'abbonamento si chiude subito/);
+    const confirm = screen.getByRole("button", { name: "Elimina per sempre" });
+    type(/Per confermare scrivi/, "altro@x.it");
+    expect(confirm).toBeDisabled();
+    type(/Per confermare scrivi/, "Carlo@x.it");
+    fireEvent.click(confirm);
+    await waitFor(() => expect(writes("invoke", "delete-account")[0]?.args).toEqual([{ user_id: "u2" }]));
+    await screen.findByText("Account eliminato");
+  });
+});

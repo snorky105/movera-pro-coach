@@ -87,6 +87,8 @@ jobs:
             code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$VITE_SUPABASE_URL/functions/v1/$f")
             case "$code" in 400|401|500) ;; *) echo "::error::$f risponde $code"; exit 1 ;; esac
           done
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$VITE_SUPABASE_URL/functions/v1/delete-account")
+          test "$code" = 401 || { echo "::error::delete-account risponde $code invece di 401"; exit 1; }
           # Senza codice il calendario rifiuta la richiesta.
           code=$(curl -s -o /dev/null -w '%{http_code}' "$VITE_SUPABASE_URL/functions/v1/calendar-feed/x.ics")
           test "$code" = 400 || { echo "::error::calendar-feed risponde $code invece di 400"; exit 1; }

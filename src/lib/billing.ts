@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { callFunction } from "@/lib/functions";
 import { unwrap } from "@/lib/query";
 
 export const TRIAL_DAYS = 30;
@@ -45,10 +46,5 @@ export const daysLeft = (until: string | null, now = Date.now()) =>
 type Action = "checkout" | "change" | "portal" | "cancel";
 
 /** Chiama la funzione `billing`. I suoi errori sono già scritti per l'utente. */
-export async function callBilling(action: Action, plan?: PlanId, seats?: number): Promise<{ url?: string }> {
-  const { data, error } = await supabase.functions.invoke("billing", { body: { action, plan, seats } });
-  if (!error) return data;
-  const response = (error as { context?: unknown }).context;
-  const body = response instanceof Response ? await response.json().catch(() => null) : null;
-  throw new Error(body?.error ?? "I pagamenti non sono disponibili in questo momento. Riprova più tardi.");
-}
+export const callBilling = (action: Action, plan?: PlanId, seats?: number) =>
+  callFunction<{ url?: string }>("billing", { action, plan, seats }, "I pagamenti non sono disponibili in questo momento. Riprova più tardi.");

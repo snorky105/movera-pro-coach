@@ -1936,6 +1936,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      admin_account_summary: {
+        Args: { _user_id: string }
+        Returns: Json
+      }
+      admin_delete_account: {
+        Args: { _user_id: string }
+        Returns: undefined
+      }
       delete_my_account: {
         Args: never
         Returns: undefined

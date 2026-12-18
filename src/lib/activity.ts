@@ -17,6 +17,7 @@ export const CATEGORIES: Record<string, string> = {
   "Profilo e vetrina": "profile,sponsorship",
   Ruoli: "role",
   Accessi: "access",
+  Account: "account",
 };
 
 const LABELS: Record<string, string> = {
@@ -43,6 +44,7 @@ const LABELS: Record<string, string> = {
   "invitation.cancelled": "Invito via email annullato",
   "access.login": "Accesso effettuato",
   "access.password": "Password modificata",
+  "account.deleted": "Account eliminato da un amministratore",
   "role.added": "Ruolo assegnato",
   "role.removed": "Ruolo rimosso",
   "profile.updated": "Profilo vetrina modificato",

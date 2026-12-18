@@ -6,6 +6,7 @@ import type { AppRole } from "@/lib/roles";
 import { ActivityLog } from "@/components/ActivityLog";
 import { AppErrors } from "@/components/AppErrors";
 import { ClosedAssignments } from "@/components/ClosedAssignments";
+import { DeleteAccountButton } from "@/components/DeleteAccountButton";
 import { SponsorshipAdmin } from "@/components/SponsorshipAdmin";
 import { UserRolesEditor } from "@/components/UserRolesEditor";
 import { PageHeader } from "@/components/PageHeader";
@@ -155,6 +156,7 @@ export default function Admin() {
                     <TableHead>Nome</TableHead>
                     <TableHead>Ruoli</TableHead>
                     <TableHead>Registrato</TableHead>
+                    <TableHead><span className="sr-only">Azioni</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -182,6 +184,19 @@ export default function Admin() {
                         </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
                           {new Date(p.created_at).toLocaleDateString("it-IT")}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {p.id !== user?.id &&
+                            (userRoles.some((r) => r.role === "admin") ? (
+                              <span className="text-xs text-muted-foreground">Per eliminarlo togli prima il ruolo Admin</span>
+                            ) : (
+                              <DeleteAccountButton
+                                userId={p.id}
+                                name={nameOf(p.id)}
+                                roles={userRoles.map((r) => r.role)}
+                                onDeleted={load}
+                              />
+                            ))}
                         </TableCell>
                       </TableRow>
                     );
