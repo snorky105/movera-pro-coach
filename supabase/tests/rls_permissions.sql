@@ -1157,6 +1157,14 @@ select pg_temp.ok(pg_temp.try(:adm, $q$select admin_delete_account('a0000000-000
                                   and (select count(*) = 2 from activity_log where action = 'account.deleted' and by_admin)
                                   and not exists (select 1 from activity_log where detail in ('Scheda32', 'Coach32', 'Atleta32'))$q$), 'admin: elimina l''atleta; nel registro restano solo i codici');
 
+-- ---------------- 33. permessi espliciti --------------------------------------
+-- Supabase in locale concede tutto in automatico, i progetti nuovi nulla. Una tabella su cui un
+-- anonimo ha permessi è una tabella senza revoke e grant nella sua migrazione: in produzione
+-- l'app non la leggerebbe.
+select pg_temp.as_backend();
+select pg_temp.ok(not exists (select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'v', 'p', 'm')
+                              and has_table_privilege('anon', oid, 'select, insert, update, delete')), 'ogni tabella dichiara i propri permessi');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;
