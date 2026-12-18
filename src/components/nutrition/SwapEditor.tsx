@@ -3,7 +3,6 @@ import { NumberField, SelectField } from "@/components/nutrition/fields";
 import { FoodSearch } from "@/components/nutrition/FoodSearch";
 import { IconButton } from "@/components/plans/ExerciseEditor";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useFoods } from "@/hooks/useFoods";
 import { BASIS_LABELS, equivalent, KCAL_WARNING, mainNutrient, refreshSwaps, swapCandidates } from "@/lib/equivalence";
 import { itemFromFood, type Food } from "@/lib/foods";
@@ -94,12 +93,6 @@ export function SwapEditor({ item, onChange }: { item: PlanItem; onChange: (next
         placeholder="Cerca un altro sostituto"
         onPick={(food, grams) => add(food, grams ?? equivalent(item, food.per_100)?.grams ?? 100)}
       />
-      {item.swap_group && (
-        <label className="flex items-start gap-2 text-sm">
-          <Checkbox className="mt-0.5" checked={item.free_swap} onCheckedChange={(v) => onChange({ ...item, free_swap: v === true })} />
-          L'atleta può scegliere anche altri alimenti del gruppo "{item.swap_group}", con la quantità equivalente
-        </label>
-      )}
     </div>
   );
 }

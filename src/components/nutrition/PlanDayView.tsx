@@ -1,7 +1,8 @@
 import { macroText, nutrientText } from "@/lib/macros";
-import { dayTotals, isEmptyMeal, mealTotals, whenText, type PlanDay, type PlanItem, type PlanMeal } from "@/lib/nutrition";
+import { dayTotals, isEmptyMeal, mealTotals, totalGrams, whenText, type PlanDay, type PlanItem, type PlanMeal } from "@/lib/nutrition";
 import { formatNumber } from "@/lib/numbers";
 import { MEAL_LABELS } from "@/lib/plans";
+import { formatGrams } from "@/lib/shoppingList";
 
 const amount = (i: PlanItem) => `${i.name}, ${i.portion_label ? `${i.portion_label} (${formatNumber(i.grams)} g)` : `${formatNumber(i.grams)} g`}`;
 
@@ -52,7 +53,7 @@ function MealView({ meal }: { meal: PlanMeal }) {
             <li key={i.id}>
               {amount(i)}
               {i.swaps.length > 0 && <span className="text-muted-foreground"> oppure {i.swaps.map(amount).join(" oppure ")}</span>}
-              {i.notes && <span className="block whitespace-pre-line text-xs text-muted-foreground">{i.notes}</span>}
+              {i.ingredients ? <RecipeDetails item={i} /> : i.notes && <span className="block whitespace-pre-line text-xs text-muted-foreground">{i.notes}</span>}
             </li>
           ))}
         </ul>
@@ -60,5 +61,20 @@ function MealView({ meal }: { meal: PlanMeal }) {
       {meal.description && <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{meal.description}</p>}
       {meal.notes && <p className="mt-1 text-xs text-muted-foreground">{meal.notes}</p>}
     </>
+  );
+}
+
+/** Ingredienti per la quantità prevista dal piano, non per l'intera ricetta. */
+function RecipeDetails({ item }: { item: PlanItem }) {
+  const ingredients = item.ingredients ?? [];
+  const share = item.grams / (totalGrams(ingredients) || 1);
+  return (
+    <details className="mt-0.5 text-muted-foreground">
+      <summary className="cursor-pointer">Ingredienti e preparazione</summary>
+      <ul className="mt-1 pl-4">
+        {ingredients.map((x, n) => <li key={n}>{x.name}, {formatGrams(x.grams * share)}</li>)}
+      </ul>
+      {item.notes && <p className="mt-1 whitespace-pre-line pl-4">{item.notes}</p>}
+    </details>
   );
 }

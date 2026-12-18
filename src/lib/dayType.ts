@@ -30,21 +30,19 @@ type DayRule = Pick<PlanDay, "id" | "kind" | "weekdays" | "workout_block_id">;
 export type ResolvedDay<T> = {
   day: T;
   /** Perché vale questa giornata, da spiegare a chi legge. */
-  reason: "choice" | "weekday" | DayKind;
+  reason: "weekday" | DayKind;
 };
 
 /**
- * Giornata del piano che vale in una data. Nell'ordine: scelta dell'atleta, giorno della settimana,
- * allenamento in calendario (ON) o riposo (OFF), giornata per ogni giorno. Con almeno una
- * giornata nel piano ne restituisce sempre una.
+ * Giornata del piano che vale in una data. Nell'ordine: giorno della settimana, allenamento in
+ * calendario (ON) o riposo (OFF), giornata per ogni giorno. Con almeno una giornata nel piano
+ * ne restituisce sempre una.
  */
 export function resolveDay<T extends DayRule>(
   days: T[],
   date: string,
-  { training, choice }: { training: Map<string, string[]>; choice?: string | null },
+  training: Map<string, string[]>,
 ): ResolvedDay<T> | null {
-  const chosen = choice && days.find((d) => d.id === choice);
-  if (chosen) return { day: chosen, reason: "choice" };
   const weekday = days.find((d) => d.weekdays.includes(weekdayOf(date)));
   if (weekday) return { day: weekday, reason: "weekday" };
 

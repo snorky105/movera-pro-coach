@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AthletePlan } from "@/components/nutrition/AthletePlan";
 import { NutritionPlanEditor, type MealPlanSource } from "@/components/plans/NutritionPlanEditor";
 import { NutritionPlanView } from "@/components/plans/NutritionPlanView";
 import { PlanActions, PlanCard } from "@/components/plans/PlanCard";
@@ -85,7 +86,7 @@ export function NutritionPlans({ athleteId, editable = false }: { athleteId: str
             </>
           }
         >
-          <NutritionPlanView plan={p} />
+          {access.own && p.status === "active" ? <OwnPlan athleteId={athleteId} plan={p} /> : <NutritionPlanView plan={p} />}
         </PlanCard>
       ))}
       {editing && (
@@ -93,6 +94,12 @@ export function NutritionPlans({ athleteId, editable = false }: { athleteId: str
       )}
     </div>
   );
+}
+
+function OwnPlan({ athleteId, plan }: { athleteId: string; plan: NutritionPlan }) {
+  // I piani vecchi diventano giornate con id nuovi: vanno calcolate una volta sola.
+  const days = useMemo(() => daysOf(plan), [plan]);
+  return days.length ? <AthletePlan athleteId={athleteId} days={days} /> : <NutritionPlanView plan={plan} />;
 }
 
 function SaveAsTemplate({ plan }: { plan: NutritionPlan }) {

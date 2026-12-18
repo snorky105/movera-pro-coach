@@ -112,8 +112,8 @@ describe("giornate ON e OFF", () => {
   const sunday = rule("sunday", "any", [7]);
   // 14 dicembre 2026 = lunedì
   const training = new Map([["2026-12-14", []], ["2026-12-16", ["gambe"]], ["2026-12-20", []]]);
-  const at = (days: ReturnType<typeof rule>[], date: string, choice?: string) => {
-    const r = resolveDay(days, date, { training, choice });
+  const at = (days: ReturnType<typeof rule>[], date: string) => {
+    const r = resolveDay(days, date, training);
     return r && [r.day.id, r.reason];
   };
   it("segue il calendario degli allenamenti", () => {
@@ -121,10 +121,8 @@ describe("giornate ON e OFF", () => {
     expect(at([on, off, legs, sunday], "2026-12-15")).toEqual(["off", "rest"]);
     expect(at([on, off, legs, sunday], "2026-12-16")).toEqual(["legs", "training"]);
   });
-  it("il giorno della settimana prevale sul calendario, la scelta dell'atleta su tutto", () => {
+  it("il giorno della settimana prevale sul calendario", () => {
     expect(at([on, off, sunday], "2026-12-20")).toEqual(["sunday", "weekday"]);
-    expect(at([on, off, sunday], "2026-12-20", "off")).toEqual(["off", "choice"]);
-    expect(at([on, off], "2026-12-14", "eliminata")).toEqual(["on", "training"]);
   });
   it("trova sempre una giornata, se ce n'è una", () => {
     expect(at([on, rule("base", "any")], "2026-12-15")).toEqual(["base", "any"]);
@@ -176,7 +174,7 @@ describe("ricette", () => {
   it("la spesa somma lo stesso alimento tra pasti, giorni e ricette", () => {
     const lunch = meal([itemFromFood(pasta, 80)]);
     const { groups, uncounted } = shoppingList([
-      { meal: lunch }, { meal: lunch }, { meal: meal([itemFromRecipe(recipe)]) }, { meal: meal([], { is_flexible: true }) },
+      lunch, lunch, meal([itemFromRecipe(recipe)]), meal([], { is_flexible: true }),
     ]);
     expect(groups.map((g) => [g.category, g.items.map((i) => [i.name, i.grams])])).toEqual([
       ["Carne", [["Petto di pollo, crudo", 120]]],
@@ -184,14 +182,9 @@ describe("ricette", () => {
     ]);
     expect(uncounted).toBe(1);
   });
-  it("la spesa segue sostituzioni, alternative e pasti saltati", () => {
-    const lunch = meal([itemFromFood(pasta, 80)], { alternatives: [meal([itemFromFood(pollo, 150)])] });
-    const grams = (choice: Parameters<typeof shoppingList>[0][number]["choice"]) =>
-      shoppingList([{ meal: lunch, choice }]).groups.flatMap((g) => g.items.map((i) => [i.name, i.grams]));
-    const base = { status: "planned" as const, alternative_id: null, swaps: [] };
-    expect(grams({ ...base, swaps: [{ item_id: lunch.items[0].id, item: itemFromFood(patate, 370) }] })).toEqual([["Patate, crude", 370]]);
-    expect(grams({ ...base, alternative_id: lunch.alternatives[0].id })).toEqual([["Petto di pollo, crudo", 150]]);
-    expect(grams({ ...base, status: "skipped" })).toEqual([]);
+  it("la spesa conta la prima scelta, non sostituti e alternative", () => {
+    const lunch = meal([{ ...itemFromFood(pasta, 80), swaps: [itemFromFood(patate, 370)] }], { alternatives: [meal([itemFromFood(pollo, 150)])] });
+    expect(shoppingList([lunch]).groups.flatMap((g) => g.items.map((i) => [i.name, i.grams]))).toEqual([["Pasta di semola, cruda", 80]]);
   });
   it("pesi leggibili", () => {
     expect([1250, 320.4, 0.3].map(formatGrams)).toEqual(["1,25 kg", "320 g", "1 g"]);

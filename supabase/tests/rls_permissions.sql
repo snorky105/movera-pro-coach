@@ -1202,7 +1202,6 @@ select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000034a1', 'select 1
               and pg_temp.rows('c0000000-0000-0000-0000-0000000034a1', 'select 1 from nutrition_days') = 0
               and pg_temp.rows('c0000000-0000-0000-0000-0000000034a1', 'select 1 from nutrition_meals') = 0
               and pg_temp.rows('c0000000-0000-0000-0000-0000000034a1', 'select 1 from nutrition_meal_items') = 0, 'bozza: non la vedono né l''atleta né il coach');
-select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000034a1', $q$insert into nutrition_meal_logs (athlete_id, day, meal_id, meal_name, status) values ('a0000000-0000-0000-0000-0000000034a1', current_date, '34000000-0000-0000-0000-0000000000e1', 'x', 'done')$q$), 'aderenza: non su un pasto in bozza');
 select pg_temp.ok(pg_temp.rows('d0000000-0000-0000-0000-0000000034a1', $q$update nutrition_plans set status = 'active' where title = 'Dieta34'$q$) = 1
               and pg_temp.rows('a0000000-0000-0000-0000-0000000034a1', 'select 1 from nutrition_meal_items') = 2
               and pg_temp.rows('c0000000-0000-0000-0000-0000000034a1', 'select 1 from nutrition_days') = 2
@@ -1215,19 +1214,10 @@ select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000034a1', format(
               and pg_temp.rows('a0000000-0000-0000-0000-0000000034a1', $q$update nutrition_meal_items set grams = 1$q$) = 0
               and pg_temp.rows('a0000000-0000-0000-0000-0000000034a1', 'delete from nutrition_days') = 0, 'coach e atleta non scrivono il piano');
 
-select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000034a1', $q$insert into nutrition_meal_logs (athlete_id, day, meal_id, alternative_id, meal_name, status) values
-                ('a0000000-0000-0000-0000-0000000034a1', current_date, '34000000-0000-0000-0000-0000000000e1', '34000000-0000-0000-0000-0000000000e2', 'Pranzo', 'done'),
-                ('a0000000-0000-0000-0000-0000000034a1', current_date + 5, '34000000-0000-0000-0000-0000000000e1', null, 'Pranzo', 'planned')$q$) = 2
-              and pg_temp.rows('a0000000-0000-0000-0000-0000000034a1', $q$insert into nutrition_day_choices (athlete_id, day, day_id) values ('a0000000-0000-0000-0000-0000000034a1', current_date, '34000000-0000-0000-0000-0000000000d2')$q$) = 1
-              and pg_temp.rows('a0000000-0000-0000-0000-0000000034a1', $q$insert into shopping_lists (athlete_id, from_day, to_day, checked) values ('a0000000-0000-0000-0000-0000000034a1', current_date, current_date + 6, '{pasta}')$q$) = 1, 'l''atleta registra pasti, giornata e spesa');
-select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000034a1', $q$insert into nutrition_meal_logs (athlete_id, day, meal_id, meal_name, status) values ('a0000000-0000-0000-0000-0000000034a1', current_date + 5, '34000000-0000-0000-0000-0000000000e2', 'x', 'done')$q$)
-              and pg_temp.denied('a0000000-0000-0000-0000-0000000034a1', $q$insert into nutrition_meal_logs (athlete_id, day, meal_id, meal_name, status) values ('a0000000-0000-0000-0000-0000000034a1', current_date, '34000000-0000-0000-0000-0000000000e1', 'x', 'done')$q$), 'aderenza: non nel futuro e una volta sola per pasto');
-select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000034a1', 'select 1 from nutrition_meal_logs') = 2
-              and pg_temp.rows('d0000000-0000-0000-0000-0000000034a1', 'select 1 from nutrition_day_choices') = 1
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000034a1', $q$insert into shopping_lists (athlete_id, from_day, to_day, checked) values ('a0000000-0000-0000-0000-0000000034a1', current_date, current_date + 6, '{pasta}')$q$) = 1
               and pg_temp.rows('d0000000-0000-0000-0000-0000000034a1', 'select 1 from shopping_lists') = 0
-              and pg_temp.rows('d0000000-0000-0000-0000-0000000034a2', 'select 1 from nutrition_meal_logs') = 0
-              and pg_temp.rows('d0000000-0000-0000-0000-0000000034a1', $q$update nutrition_meal_logs set status = 'skipped'$q$) = 0
-              and pg_temp.denied('d0000000-0000-0000-0000-0000000034a1', $q$insert into nutrition_meal_logs (athlete_id, day, meal_name, status) values ('a0000000-0000-0000-0000-0000000034a1', current_date, 'x', 'done')$q$), 'aderenza: i professionisti leggono soltanto, la spesa è privata');
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000034a1', 'select 1 from shopping_lists') = 0
+              and pg_temp.denied('d0000000-0000-0000-0000-0000000034a1', $q$insert into shopping_lists (athlete_id, from_day, to_day) values ('a0000000-0000-0000-0000-0000000034a1', current_date + 7, current_date + 13)$q$), 'spesa: le spunte sono private dell''atleta');
 
 -- Salvando di nuovo gli id restano, la voce spostata segue il pasto nuovo e ciò che manca sparisce.
 select pg_temp.ok(pg_temp.try('d0000000-0000-0000-0000-0000000034a1', format($q$select save_nutrition_plan('a0000000-0000-0000-0000-0000000034a1', %L)$q$, jsonb_build_object('id', :'dieta', 'title', 'Dieta34', 'days', jsonb_build_array(
@@ -1236,8 +1226,7 @@ select pg_temp.ok(pg_temp.try('d0000000-0000-0000-0000-0000000034a1', format($q$
                     jsonb_build_object('id', '34000000-0000-0000-0000-0000000000f1', 'name', 'Pasta', 'grams', 90, 'per_100', '{}'::jsonb))))))))) like 'OK:%'
               and pg_temp.chk($q$select (select meal_id = '34000000-0000-0000-0000-0000000000e3' and grams = 90 from nutrition_meal_items where id = '34000000-0000-0000-0000-0000000000f1')
                 and (select count(*) = 1 from nutrition_meal_items where athlete_id = 'a0000000-0000-0000-0000-0000000034a1')
-                and (select count(*) = 1 from nutrition_days where athlete_id = 'a0000000-0000-0000-0000-0000000034a1')
-                and (select count(*) = 2 and count(meal_id) = 0 and bool_and(meal_name = 'Pranzo') from nutrition_meal_logs where athlete_id = 'a0000000-0000-0000-0000-0000000034a1')$q$), 'modifica del piano: voci spostate e storico dell''atleta conservato');
+                and (select count(*) = 1 from nutrition_days where athlete_id = 'a0000000-0000-0000-0000-0000000034a1')$q$), 'modifica del piano: voci spostate, quelle tolte eliminate');
 select pg_temp.ok(pg_temp.denied('d0000000-0000-0000-0000-0000000034a2', $q$select save_nutrition_plan('a0000000-0000-0000-0000-0000000034a2', pg_temp.diet(null))$q$)
               and pg_temp.chk($q$select not exists (select 1 from nutrition_plans where athlete_id = 'a0000000-0000-0000-0000-0000000034a2')$q$), 'id di un altro piano rifiutati, nulla salvato a metà');
 select pg_temp.ok(pg_temp.try('d0000000-0000-0000-0000-0000000034a1', format($q$select save_nutrition_plan('a0000000-0000-0000-0000-0000000034a1', '{"id":"%s","title":"x"}')$q$, :'dieta')) like 'ERR:%ricarica la pagina%'
@@ -1267,10 +1256,10 @@ select pg_temp.ok(pg_temp.denied('d0000000-0000-0000-0000-0000000034a1', format(
               and pg_temp.denied('d0000000-0000-0000-0000-0000000034a1', $q$insert into recipes (title) values ('x')$q$)
               and pg_temp.rows('d0000000-0000-0000-0000-0000000034a1', 'select 1 from nutrition_days') = 1, 'abbonamento scaduto: sola lettura');
 select pg_temp.ok(pg_temp.chk($q$select true$q$) and pg_temp.rows('a0000000-0000-0000-0000-0000000034a1',
-  $q$select 1 from (select export_my_data() as d) x where jsonb_array_length(d -> 'nutrition_meal_logs') = 2 and jsonb_array_length(d -> 'nutrition_meal_items') = 1 and jsonb_array_length(d -> 'shopping_lists') = 1$q$) = 1, 'copia dei dati: comprende la nutrizione');
+  $q$select 1 from (select export_my_data() as d) x where jsonb_array_length(d -> 'nutrition_meal_items') = 1 and jsonb_array_length(d -> 'shopping_lists') = 1$q$) = 1, 'copia dei dati: comprende la nutrizione');
 select pg_temp.ok(pg_temp.try('a0000000-0000-0000-0000-0000000034a1', 'select withdraw_health_consent()') like 'OK:%'
-              and pg_temp.denied('a0000000-0000-0000-0000-0000000034a1', $q$insert into nutrition_meal_logs (athlete_id, day, meal_name, status) values ('a0000000-0000-0000-0000-0000000034a1', current_date, 'x', 'done')$q$)
-              and pg_temp.rows('d0000000-0000-0000-0000-0000000034a1', 'select 1 from nutrition_meal_logs') = 0, 'senza consenso: l''atleta non registra e i professionisti non leggono');
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000034a1', $q$insert into shopping_lists (athlete_id, from_day, to_day) values ('a0000000-0000-0000-0000-0000000034a1', current_date + 7, current_date + 13)$q$)
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000034a1', 'select 1 from nutrition_days') = 0, 'senza consenso: l''atleta non registra e i professionisti non leggono');
 
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='

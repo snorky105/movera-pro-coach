@@ -16,7 +16,7 @@ export function usePlanDays(athleteId: string, days: PlanDay[], dates: string[])
   });
   const resolved = useMemo(() => {
     const training = trainingDays(data ?? [], today);
-    return dates.map((date) => ({ date, trains: training.has(date), match: resolveDay(days, date, { training }) }));
+    return dates.map((date) => ({ date, trains: training.has(date), match: resolveDay(days, date, training) }));
   }, [data, today, days, dates]);
   return { resolved, isPending: days.length > 0 && isPending, error };
 }

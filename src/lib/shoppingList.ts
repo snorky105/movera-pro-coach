@@ -1,21 +1,9 @@
+import { supabase } from "@/integrations/supabase/client";
+import { addDays } from "@/lib/dates";
 import { normalizeName } from "@/lib/muscles";
-import { totalGrams, type PlanItem, type PlanMeal } from "@/lib/nutrition";
+import { totalGrams, type PlanMeal } from "@/lib/nutrition";
 import { formatNumber } from "@/lib/numbers";
-
-/** Sostituzione scelta dall'atleta: la voce del piano e ciò che mangia al suo posto. */
-export type Swap = { item_id: string; item: PlanItem };
-export type MealChoice = {
-  status: "planned" | "done" | "partial" | "skipped";
-  alternative_id: string | null;
-  swaps: Swap[];
-};
-
-/** Il pasto come lo mangia l'atleta: l'alternativa scelta, con gli alimenti sostituiti. */
-export function chosenMeal(meal: PlanMeal, choice?: Pick<MealChoice, "alternative_id" | "swaps">): PlanMeal {
-  const base = meal.alternatives.find((a) => a.id === choice?.alternative_id) ?? meal;
-  if (!choice?.swaps.length) return base;
-  return { ...base, items: base.items.map((i) => choice.swaps.find((s) => s.item_id === i.id)?.item ?? i) };
-}
+import { unwrap } from "@/lib/query";
 
 export type ShoppingItem = {
   /** Riconosce la voce nelle spunte salvate. */
@@ -34,9 +22,10 @@ const OTHER = "Altro";
 
 /**
  * Somma gli alimenti dei pasti di un periodo, un elemento per ogni volta che il pasto ricorre.
- * Le ricette si scompongono negli ingredienti. I pesi sono a crudo e al netto degli scarti.
+ * Conta ciò che il piano indica per primo, non sostituti e alternative. Le ricette si scompongono
+ * negli ingredienti. I pesi sono a crudo e al netto degli scarti.
  */
-export function shoppingList(meals: { meal: PlanMeal; choice?: MealChoice }[]): ShoppingList {
+export function shoppingList(meals: Pick<PlanMeal, "items" | "is_flexible">[]): ShoppingList {
   const found = new Map<string, ShoppingItem>();
   let uncounted = 0;
   const add = (name: string, category: string | null, grams: number) => {
@@ -46,9 +35,7 @@ export function shoppingList(meals: { meal: PlanMeal; choice?: MealChoice }[]): 
     if (known) known.grams += grams;
     else found.set(key, { key, name, category: category ?? OTHER, grams });
   };
-  for (const { meal, choice } of meals) {
-    if (choice?.status === "skipped") continue;
-    const { items, is_flexible } = chosenMeal(meal, choice);
+  for (const { items, is_flexible } of meals) {
     if (is_flexible || !items.length) {
       uncounted++;
       continue;
@@ -73,3 +60,20 @@ export function shoppingList(meals: { meal: PlanMeal; choice?: MealChoice }[]): 
 /** Es. "1,25 kg" o "320 g". */
 export const formatGrams = (grams: number) =>
   grams >= 1000 ? `${formatNumber(grams / 1000, 2)} kg` : `${formatNumber(Math.max(1, Math.round(grams)), 0)} g`;
+
+/* ---------- Spunte: private dell'atleta, una riga per settimana ---------- */
+
+export const shoppingKey = (athleteId: string, monday: string) => ["shopping-list", athleteId, monday];
+
+export async function fetchChecked(athleteId: string, monday: string): Promise<string[]> {
+  const row = unwrap(await supabase.from("shopping_lists").select("checked").eq("athlete_id", athleteId).eq("from_day", monday).maybeSingle());
+  return row?.checked ?? [];
+}
+
+export async function saveChecked(athleteId: string, monday: string, checked: string[]) {
+  unwrap(
+    await supabase
+      .from("shopping_lists")
+      .upsert({ athlete_id: athleteId, from_day: monday, to_day: addDays(monday, 6), checked }, { onConflict: "athlete_id,from_day,to_day" }),
+  );
+}

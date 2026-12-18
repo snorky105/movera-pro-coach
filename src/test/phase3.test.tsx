@@ -880,6 +880,46 @@ describe("atleta: schede e piano", () => {
     await screen.findByRole("button", { name: "Archivia" }); // piano di un nutrizionista che non lo segue più
     expect(screen.queryByRole("button", { name: /Modifica|Nuovo piano|Attiva|Elimina/ })).toBeNull();
   });
+  it("l'atleta vede la giornata giusta, i sostituti e la spesa con le sue spunte", async () => {
+    const per_100 = { kcal: 360, protein_g: 10, carbs_g: 75, fat_g: 1 };
+    const item = (id: string, meal: string, name: string, grams: number, extra = {}) => ({
+      id, position: 0, alternative_to: null, food_id: null, recipe_id: null, name, category: "Cereali", swap_group: null,
+      grams, portion_label: null, per_100, ingredients: null, swap_basis: null, free_swap: false, notes: null, ...extra,
+    });
+    const day = (id: string, name: string, kind: string, position: number) => ({
+      id, position, name, kind, weekdays: [], workout_block_id: null, kcal_target: null, protein_g: null, carbs_g: null, fat_g: null, fiber_g: null, micro_targets: {}, notes: null,
+    });
+    const lunch = (id: string, day_id: string, items: object[]) => ({ ...diet("active").meals[0], id, day_id, alternative_to: null, is_flexible: false, time_of_day: null, fiber_g: null, description: null, items });
+    const plan = {
+      ...diet("active"), athlete_id: "me", days: [day("on", "Giorno ON", "training", 0), day("off", "Giorno OFF", "rest", 1)],
+      meals: [
+        lunch("m-on", "on", [item("a", "m-on", "Pasta", 100), item("b", "m-on", "Riso", 95, { alternative_to: "a" })]),
+        lunch("m-off", "off", [item("c", "m-off", "Farro", 60, {
+          recipe_id: "r", name: "Insalata di farro", notes: "Cuoci il farro.", ingredients: [{ food_id: null, name: "Farro", category: "Cereali", grams: 240, per_100 }],
+        })]),
+      ],
+    };
+    open("/app/atleta/nutrizione", ["atleta"], {
+      nutrition_plans: [plan],
+      planned_workouts: [{ id: "p", athlete_id: "me", plan_id: "w", block_id: null, day: today, notes: null, plan: { title: "Forza", status: "active" }, block: null }],
+    });
+    expect(await screen.findByRole("button", { name: /^Oggi, .*allenamento$/ })).toHaveAttribute("aria-pressed", "true");
+    screen.getByText("Giorno ON");
+    screen.getByText(/Riso/);
+    const other = screen.getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "false" && /\d/.test(b.getAttribute("aria-label") ?? ""))!;
+    fireEvent.click(other);
+    screen.getByText("Giorno OFF");
+    screen.getByText("Farro, 60 g");
+    screen.getByText("Cuoci il farro.");
+    await openTab(/^Spesa$/);
+    const pasta = await screen.findByRole("checkbox", { name: /^Pasta\s*100 g$/ });
+    expect(screen.queryByRole("checkbox", { name: /Riso/ })).toBeNull();
+    await waitFor(() => expect(pasta).toBeEnabled());
+    fireEvent.click(pasta);
+    await waitFor(() => expect(writes("upsert", "shopping_lists")).toHaveLength(1));
+    expect(writes("upsert", "shopping_lists")[0].args[0]).toMatchObject({ athlete_id: "me", checked: ["pasta"] });
+    expect(pasta).toBeChecked();
+  });
 });
 
 describe("fase 3b", () => {
