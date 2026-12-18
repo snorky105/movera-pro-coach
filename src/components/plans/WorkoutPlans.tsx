@@ -19,7 +19,12 @@ import { startRest, type Rest } from "@/lib/rest";
 import { saveTemplate, type WorkoutTemplate } from "@/lib/templates";
 
 /** Schede di un atleta. `editable` solo per il coach; l'atleta gestisce le proprie e registra le serie. */
-export function WorkoutPlans({ athleteId, editable = false }: { athleteId: string; editable?: boolean }) {
+export function WorkoutPlans({ athleteId, editable = false, activeOnly = false }: {
+  athleteId: string;
+  editable?: boolean;
+  /** Solo le schede in corso, per la panoramica. */
+  activeOnly?: boolean;
+}) {
   const [editing, setEditing] = useState<{ plan?: WorkoutPlan; from?: WorkoutTemplate } | null>(null);
   const [rest, setRest] = useState<Rest | null>(null);
   const access = usePlanAccess("workout_plans", athleteId, editable);
@@ -38,7 +43,7 @@ export function WorkoutPlans({ athleteId, editable = false }: { athleteId: strin
 
   if (error) return <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>;
   if (isPending || (access.own && logs.isPending)) return <Skeleton className="h-60" />;
-  const plans = activeFirst(access.visible(data));
+  const plans = activeFirst(access.visible(data)).filter((p) => !activeOnly || p.status === "active");
 
   return (
     <div className="space-y-5">
@@ -53,7 +58,9 @@ export function WorkoutPlans({ athleteId, editable = false }: { athleteId: strin
       {logs.error && <p className="text-sm text-destructive">Serie eseguite non disponibili: {logs.error.message}</p>}
       {plans.length === 0 && (
         <p className="py-10 text-center text-sm text-muted-foreground">
-          {access.canCreate
+          {activeOnly
+            ? "Nessuna scheda attiva. Bozze e schede archiviate sono in Allenamento."
+            : access.canCreate
             ? "Nessuna scheda. Creane una: resterà in bozza finché non la attivi."
             : "Nessuna scheda attiva."}
         </p>

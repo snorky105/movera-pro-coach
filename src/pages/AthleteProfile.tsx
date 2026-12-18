@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { AnamnesisForm } from "@/components/AnamnesisForm";
+import { AthleteMetrics } from "@/components/AthleteMetrics";
 import { FoodDiary } from "@/components/FoodDiary";
 import { MetricsPanel } from "@/components/MetricsPanel";
 import { PageHeader } from "@/components/PageHeader";
@@ -75,27 +77,46 @@ export default function AthleteProfile() {
               modificare i suoi dati quando lo darà, accedendo a Movera.
             </p>
           ) : (
-          <Tabs key={`${athleteId}-${type}`} defaultValue="andamento">
-            <TabsList className="mb-6 h-auto flex-wrap">
-              <TabsTrigger value="andamento">Andamento</TabsTrigger>
-              <TabsTrigger value="allenamento">Allenamento{!isCoach && " (sola lettura)"}</TabsTrigger>
-              <TabsTrigger value="sport">Sport{!isCoach && " (sola lettura)"}</TabsTrigger>
-              <TabsTrigger value="nutrizione">Nutrizione{isCoach && " (sola lettura)"}</TabsTrigger>
-              <TabsTrigger value="diario">Diario alimentare</TabsTrigger>
-              {!isCoach && <TabsTrigger value="anamnesi">Anamnesi</TabsTrigger>}
-              <TabsTrigger value="note">Note private</TabsTrigger>
-            </TabsList>
-            <TabsContent value="andamento"><MetricsPanel athleteId={athleteId} /></TabsContent>
-            <TabsContent value="allenamento"><WorkoutPlans athleteId={athleteId} editable={isCoach} /></TabsContent>
-            <TabsContent value="sport"><SportPanel athleteId={athleteId} canTest={isCoach} /></TabsContent>
-            <TabsContent value="nutrizione"><NutritionPlans athleteId={athleteId} editable={!isCoach} /></TabsContent>
-            <TabsContent value="diario"><FoodDiary athleteId={athleteId} /></TabsContent>
-            {!isCoach && <TabsContent value="anamnesi"><AnamnesisForm athleteId={athleteId} /></TabsContent>}
-            <TabsContent value="note"><PrivateNotes athleteId={athleteId} type={type} /></TabsContent>
-          </Tabs>
+          <ProfileTabs key={`${athleteId}-${type}`} athleteId={athleteId} isCoach={isCoach} />
           )}
         </>
       )}
     </div>
+  );
+}
+
+/** Il coach parte dalla panoramica: scheda attiva e metriche nella stessa schermata. */
+function ProfileTabs({ athleteId, isCoach }: { athleteId: string; isCoach: boolean }) {
+  const [tab, setTab] = useState(isCoach ? "panoramica" : "andamento");
+  return (
+    <Tabs value={tab} onValueChange={setTab}>
+      <TabsList className="mb-6 h-auto flex-wrap">
+        {isCoach && <TabsTrigger value="panoramica">Panoramica</TabsTrigger>}
+        <TabsTrigger value="andamento">Andamento</TabsTrigger>
+        <TabsTrigger value="allenamento">Allenamento{!isCoach && " (sola lettura)"}</TabsTrigger>
+        <TabsTrigger value="sport">Sport{!isCoach && " (sola lettura)"}</TabsTrigger>
+        <TabsTrigger value="nutrizione">Nutrizione{isCoach && " (sola lettura)"}</TabsTrigger>
+        <TabsTrigger value="diario">Diario alimentare</TabsTrigger>
+        {!isCoach && <TabsTrigger value="anamnesi">Anamnesi</TabsTrigger>}
+        <TabsTrigger value="note">Note private</TabsTrigger>
+      </TabsList>
+      {isCoach && (
+        <TabsContent value="panoramica">
+          <div className="grid gap-6 items-start xl:grid-cols-[minmax(0,1fr)_340px]">
+            <AthleteMetrics athleteId={athleteId} onDetails={() => setTab("andamento")} />
+            <section aria-label="Scheda attiva" className="min-w-0 xl:order-first">
+              <WorkoutPlans athleteId={athleteId} editable activeOnly />
+            </section>
+          </div>
+        </TabsContent>
+      )}
+      <TabsContent value="andamento"><MetricsPanel athleteId={athleteId} /></TabsContent>
+      <TabsContent value="allenamento"><WorkoutPlans athleteId={athleteId} editable={isCoach} /></TabsContent>
+      <TabsContent value="sport"><SportPanel athleteId={athleteId} canTest={isCoach} /></TabsContent>
+      <TabsContent value="nutrizione"><NutritionPlans athleteId={athleteId} editable={!isCoach} /></TabsContent>
+      <TabsContent value="diario"><FoodDiary athleteId={athleteId} /></TabsContent>
+      {!isCoach && <TabsContent value="anamnesi"><AnamnesisForm athleteId={athleteId} /></TabsContent>}
+      <TabsContent value="note"><PrivateNotes athleteId={athleteId} type={isCoach ? "coaching" : "nutrition"} /></TabsContent>
+    </Tabs>
   );
 }

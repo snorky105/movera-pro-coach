@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HEALTH_CONSENT_VERSION } from "@/lib/consent";
-import { toDay } from "@/lib/dates";
+import { addDays, toDay } from "@/lib/dates";
 
 type Call = { table: string; op: string; args: unknown[]; filters: unknown[][] };
 const db = vi.hoisted(() => ({
@@ -515,6 +515,34 @@ describe("scheda atleta", () => {
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Rigenera link" }));
     await waitFor(() => expect(screen.getByLabelText("Link personale")).toHaveDisplayValue(/cdcd\.ics$/));
     delete db.rpc.calendar_token;
+  });
+
+  it("coach: scheda attiva e metriche nella stessa schermata", async () => {
+    const checkIn = (n: number, over: object) => ({
+      athlete_id: "ath", checkin_date: addDays(today, -n), weight_kg: null, sleep_hours: null, sleep_quality: null, energy_level: null,
+      soreness_level: null, steps: null, resting_hr: null, hrv_ms: null, shared: true, ...over,
+    });
+    const tables = {
+      workout_plans: [workout("active"), workout("draft")],
+      check_ins: [checkIn(0, { weight_kg: 80.5, steps: 8200 }), checkIn(8, { weight_kg: 81.5, steps: 7000 })],
+    };
+    open("/app/coach/atleti/ath", ["coach"], { ...tables, athlete_assignments: [linked("coaching")] });
+    await screen.findByText("Scheda active");
+    expect(screen.queryByText("Scheda draft")).toBeNull();
+    screen.getByRole("button", { name: "Modifica" });
+    const metrics = within(screen.getByRole("region", { name: "Metriche" }));
+    const weight = within(await metrics.findByRole("listitem", { name: "Peso" }));
+    weight.getByText("80,5 kg");
+    weight.getByText(/▼ -1 kg/);
+    weight.getByRole("img", { name: /Peso, ultimi 30 giorni: da 80,5 kg a 81,5 kg/ });
+    within(metrics.getByRole("listitem", { name: "Sonno" })).getByText("Nessun dato condiviso");
+    expect(metrics.queryByRole("listitem", { name: "HRV" })).toBeNull();
+    click("Vedi andamento");
+    await screen.findByRole("heading", { name: "Andamento peso" });
+    cleanup();
+    open("/app/nutrizione/atleti/ath", ["nutrizionista"], { ...tables, athlete_assignments: [linked("nutrition")] });
+    await screen.findByRole("heading", { name: "Andamento peso" });
+    expect(screen.queryByRole("tab", { name: "Panoramica" })).toBeNull();
   });
 
   it("coach: crea un esercizio dall'editor senza perdere le modifiche", async () => {
