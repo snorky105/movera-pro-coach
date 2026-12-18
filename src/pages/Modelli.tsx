@@ -14,6 +14,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useSports } from "@/hooks/useSports";
 import { useTemplates } from "@/hooks/useTemplates";
 import { toast } from "@/hooks/use-toast";
+import { groupExercises } from "@/lib/exerciseGroups";
 import { deleteTemplate, templatesKey, type WorkoutTemplate } from "@/lib/templates";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -66,7 +67,7 @@ export default function Modelli() {
                   )}
                   <p className="text-xs text-muted-foreground mt-1">
                     {count(t.blocks.length, "blocco", "blocchi")},{" "}
-                    {count(t.blocks.reduce((n, b) => n + b.exercises.length, 0), "esercizio", "esercizi")}
+                    {count(t.blocks.reduce((n, b) => n + groupExercises(b.exercises).length, 0), "esercizio", "esercizi")}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">

@@ -99,8 +99,10 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, w
     patchBlock(blockKey, (b) => ({ exercises: [...b.exercises, ...added] }));
   // Il gruppo scelto in libreria vale più del nome, se i due non coincidono.
   const fromLibrary = ({ name, group, preset }: LibraryExercise) => ({
-    ...newExercise(defaultKind, name, isMuscle(group) && guessMuscles(name)?.primary !== group ? group : null),
-    ...preset,
+    ...newExercise(preset?.kind ?? defaultKind, name, {
+      muscle: isMuscle(group) && guessMuscles(name)?.primary !== group ? group : null,
+      sets: preset?.sets,
+    }),
   });
   const drafts = blocks.map((b) => ({ exercises: draftExercises(b) }));
 

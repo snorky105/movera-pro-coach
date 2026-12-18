@@ -79,13 +79,15 @@ export function WorkoutPlans({ athleteId, editable = false }: { athleteId: strin
           <WorkoutPlanView
             plan={p}
             volume
-            renderExercise={(e) => {
+            renderExercise={(e, position, group) => {
               if (access.own && p.status === "active" && logs.data)
                 return (
                   <SetLogger
                     key={today}
                     athleteId={athleteId}
                     exercise={e}
+                    position={position}
+                    group={group}
                     logs={logs.data}
                     today={today}
                     onRest={(seconds) => setRest(startRest(e.exercise_name, seconds))}

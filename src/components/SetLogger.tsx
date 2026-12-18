@@ -14,7 +14,16 @@ import { describeSets, lastSession, setLogsKey, type SetLog } from "@/lib/setLog
 import { DEFAULT_REST, fetchPreviousSets, newRecord } from "@/lib/training";
 import { effortError } from "@/lib/workoutForm";
 
-type Props = { athleteId: string; exercise: WorkoutExercise; logs: SetLog[]; today: string; onRest: (seconds: number) => void };
+type Props = {
+  athleteId: string;
+  exercise: WorkoutExercise;
+  /** Righe dello stesso esercizio, se le serie hanno parametri diversi, e posto di questa. */
+  group: WorkoutExercise[];
+  position: number;
+  logs: SetLog[];
+  today: string;
+  onRest: (seconds: number) => void;
+};
 type SetForm = { reps: string; load: string; distance: string; duration: string };
 type Row = Pick<SetLog, "set_number" | "reps" | "load_kg" | "distance_m" | "duration_s">;
 
@@ -23,9 +32,11 @@ const isEmpty = (r: Row) =>
   r.reps === null && r.load_kg === null && r.distance_m === null && r.duration_s === null;
 
 /** Ciò che l'atleta ha eseguito oggi per un esercizio della scheda. */
-export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
+export function SetLogger({ athleteId, exercise, group, position, logs, today, onRest }: Props) {
   const queryClient = useQueryClient();
   const { kind } = exercise;
+  const prefix = group.length > 1 ? `Gruppo ${position + 1}, serie` : "Serie";
+  const title = `${exercise.exercise_name}${group.length > 1 ? `, gruppo ${position + 1}` : ""}`;
   const previous = lastSession(logs, exercise.id, today);
   const done = logs.filter((l) => l.workout_exercise_id === exercise.id && l.log_date === today);
   const [sets, setSets] = useState<SetForm[]>(() => {
@@ -91,7 +102,9 @@ export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
         );
       }
       // Le serie sono già salvate: se il confronto non riesce si rinuncia solo all'avviso.
-      const before = await fetchPreviousSets(athleteId, exercise.exercise_name, today).catch(() => []);
+      // Contano anche gli altri gruppi di oggi: non è un record ciò che è stato battuto un'ora prima.
+      const others = logs.filter((l) => l.log_date === today && l.workout_exercise_id !== exercise.id && group.some((e) => e.id === l.workout_exercise_id));
+      const before = [...(await fetchPreviousSets(athleteId, exercise.exercise_name, today).catch(() => [])), ...others];
       const record = newRecord(before, filled);
       return record === newRecord(before, done) ? null : record;
     },
@@ -99,7 +112,7 @@ export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
       toast(
         record
           ? { title: "Nuovo record personale!", description: `${exercise.exercise_name}: ${record}` }
-          : { title: "Serie salvate", description: exercise.exercise_name },
+          : { title: "Serie salvate", description: title },
       ),
     onError: (e) => toast({ title: "Serie non salvate", description: e.message, variant: "destructive" }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: setLogsKey(athleteId) }),
@@ -128,7 +141,7 @@ export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
   };
 
   return (
-    <form onSubmit={submit} noValidate className="mt-3 space-y-3" aria-label={`Serie di ${exercise.exercise_name}`}>
+    <form onSubmit={submit} noValidate className="mt-3 space-y-3" aria-label={`Serie di ${title}`}>
       {previous.length > 0 && (
         <p className="text-xs text-muted-foreground">
           Ultima volta ({formatDate(previous[0].log_date)}): {describeSets(previous)}
@@ -142,7 +155,7 @@ export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
                 className={`h-9 ${width}`}
                 inputMode={mode}
                 placeholder={placeholder}
-                aria-label={`Serie ${i + 1}, ${label}`}
+                aria-label={`${prefix} ${i + 1}, ${label}`}
                 value={s[field]}
                 onChange={(e) => patch(i, { [field]: e.target.value })}
                 onBlur={() => {
@@ -181,7 +194,7 @@ export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
             type="button"
             size="sm"
             variant="outline"
-            aria-label={`Avvia recupero, ${exercise.exercise_name}`}
+            aria-label={`Avvia recupero, ${title}`}
             onClick={() => onRest(exercise.rest_seconds || DEFAULT_REST)}
           >
             Recupero {restLabel(exercise) ?? formatDuration(DEFAULT_REST)}

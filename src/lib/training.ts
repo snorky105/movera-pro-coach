@@ -74,6 +74,8 @@ type TimedExercise = {
   distance_m: number | null;
   duration_s: number | null;
   rest_seconds: number | null;
+  /** Altre serie dell'esercizio della riga prima: in mezzo c'è un recupero, non un cambio. */
+  continues?: boolean;
 };
 
 /**
@@ -83,13 +85,13 @@ type TimedExercise = {
 export function sessionMinutes(exercises: TimedExercise[]): number | null {
   const unknown = (e: TimedExercise) => !e.duration_s && (e.distance_m ?? 0) >= SHORT_METERS;
   if (!exercises.length || exercises.some(unknown)) return null;
-  const seconds = exercises.reduce((total, e) => {
+  const seconds = exercises.reduce((total, e, i) => {
     const sets = e.sets || 1;
     const byDistance = e.distance_m && e.distance_m * SECONDS_PER_METER;
     const work = e.duration_s || byDistance || (e.kind === "load" ? repsSeconds(e.reps) : 60);
     const rest = e.rest_seconds ?? (e.kind === "load" ? DEFAULT_REST : 0);
-    return total + sets * work + (sets - 1) * rest;
-  }, (exercises.length - 1) * CHANGE_SECONDS);
+    return total + sets * work + (sets - 1) * rest + (i === 0 ? 0 : e.continues ? rest : CHANGE_SECONDS);
+  }, 0);
   return Math.max(5, Math.round(seconds / 300) * 5);
 }
 

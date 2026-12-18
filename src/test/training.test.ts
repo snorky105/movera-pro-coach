@@ -102,14 +102,14 @@ describe("progressi e record", () => {
 
 describe("muscoli nella scheda", () => {
   it("si salvano solo se scelti a mano e seguono le copie", () => {
-    const block = { key: "b", title: "A", notes: "", exercises: [newExercise("load", "Squat"), newExercise("load", "Macchina X", "Petto")] };
+    const block = { key: "b", title: "A", notes: "", exercises: [newExercise("load", "Squat"), newExercise("load", "Macchina X", { muscle: "Petto" })] };
     const built = buildBlocks([block]).blocks as { exercises: object[] }[];
     expect(built[0].exercises).toMatchObject([{ muscle: null, secondary_muscles: null }, { muscle: "Petto", secondary_muscles: [] }]);
     const back = toForm(copyBlocks(built as never))[0].exercises;
     expect(back.map((e) => [e.muscle, e.secondary])).toEqual([[null, null], ["Petto", []]]);
   });
   it("mentre si scrive un valore non valido conta come vuoto", () => {
-    const e = { ...newExercise("load", "Squat"), sets: "abc", rest: "-5" };
+    const e = newExercise("load", "Squat", { sets: { sets: "abc", rest: "-5" } });
     expect(draftExercises({ key: "b", title: "", notes: "", exercises: [e] })[0]).toMatchObject({ sets: null, rest_seconds: null });
   });
 });

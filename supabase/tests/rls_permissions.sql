@@ -1049,6 +1049,11 @@ select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003"
               and pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$select 1 from workout_exercises where techniques = '{Drop set,Serie della casa}' and technique_note = 'ultima serie'$q$) = 1, 'tecniche dell''elenco e personali arrivano all''atleta');
 select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003","exercise_name":"Squat","sets":4}$q$) like 'OK:%'
               and pg_temp.chk($q$select sets = 4 and cardinality(techniques) = 2 from workout_exercises where id = '29000000-0000-0000-0000-000000000003'$q$), 'un''app non aggiornata non le cancella');
+select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003","exercise_name":"Squat","sets":2,"reps":"6-8"},{"id":"29000000-0000-0000-0000-000000000004","exercise_name":"Squat","sets":3,"reps":"10-12","continues":true}$q$) like 'OK:%'
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$insert into workout_set_logs (athlete_id, workout_exercise_id, exercise_name, set_number, reps) select athlete_id, id, exercise_name, 1, 10 from workout_exercises where athlete_id = 'a0000000-0000-0000-0000-0000000029a1'$q$) = 2
+              and pg_temp.chk($q$select array_agg(continues order by position) = '{f,t}' from workout_exercises where athlete_id = 'a0000000-0000-0000-0000-0000000029a1'$q$), 'serie divise: due gruppi, ognuno con le proprie serie registrate');
+select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003","exercise_name":"Squat","sets":2},{"id":"29000000-0000-0000-0000-000000000004","exercise_name":"Squat","sets":3}$q$) like 'OK:%'
+              and pg_temp.chk($q$select continues from workout_exercises where id = '29000000-0000-0000-0000-000000000004'$q$), 'un''app non aggiornata non le separa');
 
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='

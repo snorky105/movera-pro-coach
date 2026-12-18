@@ -1,6 +1,7 @@
 import { VolumeSummary } from "@/components/plans/VolumeSummary";
 import { Badge } from "@/components/ui/badge";
 import { formatDistance, formatDuration } from "@/lib/effort";
+import { groupExercises } from "@/lib/exerciseGroups";
 import { formatNumber } from "@/lib/numbers";
 import type { WorkoutExercise } from "@/lib/plans";
 import { restLabel } from "@/lib/restText";
@@ -25,11 +26,61 @@ function prescription(e: BlockData["exercises"][number]) {
     .join(", ");
 }
 
+/** `position` e `group` servono quando l'esercizio ha serie con parametri diversi. */
+export type RenderExercise = (exercise: WorkoutExercise, position: number, group: WorkoutExercise[]) => React.ReactNode;
+type Exercise = BlockData["exercises"][number];
+
+const Techniques = ({ exercise: e }: { exercise: Exercise }) => (
+  <>{e.techniques?.map((t) => <Badge key={t} variant="secondary">{t}</Badge>)}</>
+);
+
+/** Un esercizio si legge una volta sola, anche se le serie sono divise in gruppi. */
+function ExerciseItem({ group, render }: { group: Exercise[]; render?: RenderExercise }) {
+  const [first] = group;
+  const split = group.length > 1;
+  const total = group.reduce((n, e) => n + (e.sets ?? 0), 0);
+  const details = (e: Exercise, i: number) => (
+    <>
+      {e.technique_note && <p className="text-sm mt-1">{e.technique_note}</p>}
+      {render?.(e as WorkoutExercise, i, group as WorkoutExercise[])}
+    </>
+  );
+  return (
+    <li className="py-3">
+      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
+          {first.exercise_name}
+          {!split && <Techniques exercise={first} />}
+        </span>
+        <span className="text-sm text-muted-foreground tabular-nums">
+          {split ? total > 0 && `${total} ${first.kind === "load" ? "serie" : "ripetute"} in tutto` : prescription(first)}
+        </span>
+      </div>
+      {group.map((e, i) => e.notes && <p key={i} className="text-xs text-muted-foreground mt-1">{e.notes}</p>)}
+      {split ? (
+        <ol aria-label={`Gruppi di serie di ${first.exercise_name}`} className="mt-2 space-y-3 border-l-2 border-border pl-4">
+          {group.map((e, i) => (
+            <li key={e.id ?? i}>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm tabular-nums">
+                {prescription(e) || "Serie libere"}
+                <Techniques exercise={e} />
+              </div>
+              {details(e, i)}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        details(first, 0)
+      )}
+    </li>
+  );
+}
+
 /** Contenuto di una scheda, o di un modello, in sola lettura. `renderExercise` aggiunge contenuti sotto ogni esercizio, `volume` le serie settimanali. */
 export function WorkoutPlanView({ plan, renderExercise, volume = false }: {
   plan: { blocks: BlockData[] };
   volume?: boolean;
-  renderExercise?: (exercise: WorkoutExercise) => React.ReactNode;
+  renderExercise?: RenderExercise;
 }) {
   if (!plan.blocks.length) return <p className="text-sm text-muted-foreground">Scheda senza blocchi.</p>;
   return (
@@ -44,20 +95,7 @@ export function WorkoutPlanView({ plan, renderExercise, volume = false }: {
           </div>
           {b.notes && <p className="text-sm text-muted-foreground mb-2 whitespace-pre-line">{b.notes}</p>}
           <ul className="divide-y divide-border/60 border-y border-border/60">
-            {b.exercises.map((e, ei) => (
-              <li key={e.id ?? ei} className="py-3">
-                <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
-                    {e.exercise_name}
-                    {e.techniques?.map((t) => <Badge key={t} variant="secondary">{t}</Badge>)}
-                  </span>
-                  <span className="text-sm text-muted-foreground tabular-nums">{prescription(e)}</span>
-                </div>
-                {e.technique_note && <p className="text-sm mt-1">{e.technique_note}</p>}
-                {e.notes && <p className="text-xs text-muted-foreground mt-1">{e.notes}</p>}
-                {renderExercise?.(e as WorkoutExercise)}
-              </li>
-            ))}
+            {groupExercises(b.exercises).map((group, i) => <ExerciseItem key={group[0].id ?? i} group={group} render={renderExercise} />)}
             {b.exercises.length === 0 && <li className="py-3 text-sm text-muted-foreground">Nessun esercizio.</li>}
           </ul>
         </section>

@@ -2,10 +2,11 @@ import type { LibraryExercise } from "@/lib/exercises";
 import type { Interval } from "@/lib/interval";
 import type { TestId } from "@/lib/sportTests";
 import type { ToolId } from "@/lib/zones";
-import type { ExerciseForm } from "@/lib/workoutForm";
+import type { ExerciseKind } from "@/lib/effort";
+import type { SetsForm } from "@/lib/workoutForm";
 
 /** Valori già compilati quando si aggiunge l'esercizio alla scheda. */
-export type Preset = Partial<Pick<ExerciseForm, "kind" | "sets" | "reps" | "distance" | "duration" | "rest">>;
+export type Preset = { kind: ExerciseKind; sets: Partial<Pick<SetsForm, "sets" | "reps" | "distance" | "duration" | "rest">> };
 type Drill = [name: string, preset: Preset];
 
 export type SportConfig = {
@@ -19,12 +20,12 @@ const interval = (label: string, work: number, rest: number, rounds: number): In
 const TABATA = interval("Tabata 8 x 20/10", 20, 10, 8);
 
 const pause = (seconds: number) => (seconds ? `${seconds}s` : "");
-const lift = (name: string, sets: number, reps: string, rest: number): Drill => [name, { kind: "load", sets: String(sets), reps, rest: pause(rest) }];
-const timed = (name: string, sets: number, duration: string, rest: number): Drill => [name, { kind: "time", sets: String(sets), duration, rest: pause(rest) }];
-const meters = (name: string, sets: number, distance: string, rest: number): Drill => [name, { kind: "time", sets: String(sets), distance, rest: pause(rest) }];
+const lift = (name: string, sets: number, reps: string, rest: number): Drill => [name, { kind: "load", sets: { sets: String(sets), reps, rest: pause(rest) } }];
+const timed = (name: string, sets: number, duration: string, rest: number): Drill => [name, { kind: "time", sets: { sets: String(sets), duration, rest: pause(rest) } }];
+const meters = (name: string, sets: number, distance: string, rest: number): Drill => [name, { kind: "time", sets: { sets: String(sets), distance, rest: pause(rest) } }];
 /** `effort` è una distanza ("400 m") o una durata ("20:00"). */
 const endurance = (name: string, sets: number, effort: string, rest = 0): Drill =>
-  [name, { kind: "time", sets: String(sets), [effort.includes(":") ? "duration" : "distance"]: effort, rest: pause(rest) }];
+  [name, { kind: "time", sets: { sets: String(sets), [effort.includes(":") ? "duration" : "distance"]: effort, rest: pause(rest) } }];
 
 const GENERIC: SportConfig = { tests: ["hr-max", "hr-rest", "cooper", "push-ups", "plank"], tools: ["hr", "vo2"], timers: [TABATA], drills: [] };
 

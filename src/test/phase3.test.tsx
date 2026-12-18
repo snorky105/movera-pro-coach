@@ -444,6 +444,34 @@ describe("scheda atleta", () => {
     screen.getByText("Solo l'ultima serie");
   });
 
+  it("coach: divide le serie di un esercizio; l'atleta lo legge una volta sola e registra ogni gruppo", async () => {
+    open("/app/coach/atleti/ath", ["coach"], { workout_plans: [workout("active")], athlete_assignments: [linked("coaching")] });
+    await openTab(/^Allenamento$/);
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    click("Serie con parametri diversi");
+    const second = within(screen.getByRole("group", { name: "Gruppo di serie 2" }));
+    fireEvent.change(second.getByLabelText("Serie"), { target: { value: "3" } });
+    fireEvent.change(second.getByLabelText("Ripetizioni"), { target: { value: "10-12" } });
+    click("Salva");
+    await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
+    const { _plan } = writes("rpc")[0].args[0] as { _plan: { blocks: { exercises: object[] }[] } };
+    expect(_plan.blocks[0].exercises).toMatchObject([
+      { id: "e1", sets: 2, reps: "5", load_kg: 100, continues: false }, { id: null, exercise_name: "Squat", sets: 3, reps: "10-12", load_kg: null, continues: true },
+    ]);
+    cleanup();
+
+    const plan = workout("active");
+    const [e1] = plan.blocks[0].exercises;
+    const e2 = { ...e1, id: "e2", position: 1, sets: 3, reps: "10-12", load_kg: null, continues: true };
+    open("/app/atleta/schede", ["atleta"], { workout_plans: [{ ...plan, athlete_id: "me", blocks: [{ ...plan.blocks[0], exercises: [e1, e2] }] }] });
+    await screen.findByText("5 serie in tutto");
+    expect(screen.getAllByText("Squat")).toHaveLength(1);
+    type("Gruppo 2, serie 1, ripetizioni", "12");
+    fireEvent.click(within(screen.getByRole("form", { name: "Serie di Squat, gruppo 2" })).getByRole("button", { name: "Salva serie" }));
+    await waitFor(() => expect(writes("upsert", "workout_set_logs")).toHaveLength(1));
+    expect(writes("upsert")[0].args[0]).toMatchObject([{ workout_exercise_id: "e2", set_number: 1, reps: 12 }]);
+  });
+
   it("coach: un carico salvato in passato si può togliere", async () => {
     open("/app/coach/atleti/ath", ["coach"], { workout_plans: [workout("active")], athlete_assignments: [linked("coaching")] });
     await openTab(/^Allenamento$/);

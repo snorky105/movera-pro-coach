@@ -23,13 +23,13 @@ describe("recupero", () => {
     expect(restError("Squat", "60-90s")).toBeNull();
   });
   it("nella scheda si salva il testo con i secondi, anche copiando da un modello", () => {
-    const build = (rest: string) => buildBlocks([{ key: "b", title: "A", notes: "", exercises: [{ ...newExercise("load", "Squat"), rest }] }]);
+    const build = (rest: string) => buildBlocks([{ key: "b", title: "A", notes: "", exercises: [newExercise("load", "Squat", { sets: { rest } })] }]);
     const { blocks } = build("60-90s");
     expect(blocks).toMatchObject([{ exercises: [{ rest: "60-90s", rest_seconds: 90 }] }]);
     expect(build("90").blocks).toMatchObject([{ exercises: [{ rest: "90s", rest_seconds: 90 }] }]);
     expect(build("completo").blocks).toMatchObject([{ exercises: [{ rest: "completo", rest_seconds: null }] }]);
     expect(build("").blocks).toMatchObject([{ exercises: [{ rest: null, rest_seconds: null }] }]);
     expect(build("2 ore").error).toBeUndefined();
-    expect(toForm(copyBlocks(blocks as unknown as BlockData[]))[0].exercises[0].rest).toBe("60-90s");
+    expect(toForm(copyBlocks(blocks as unknown as BlockData[]))[0].exercises[0].groups[0].rest).toBe("60-90s");
   });
 });

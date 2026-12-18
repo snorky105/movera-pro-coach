@@ -6,6 +6,7 @@ import {
   parseDuration,
   type ExerciseKind,
 } from "@/lib/effort";
+import { groupExercises } from "@/lib/exerciseGroups";
 import { isMuscle, type Muscle } from "@/lib/muscles";
 import { parseNumber, rangeError, toInput } from "@/lib/numbers";
 import { restError, restLabel, restSeconds, tidyRest } from "@/lib/restText";
@@ -24,7 +25,7 @@ type Prescription = Pick<
   | "notes"
 >;
 /** Campi arrivati dopo: mancano nei modelli salvati prima che esistessero. */
-type Later = Pick<Tables<"workout_exercises">, "muscle" | "secondary_muscles" | "rest" | "techniques" | "technique_note">;
+type Later = Pick<Tables<"workout_exercises">, "muscle" | "secondary_muscles" | "rest" | "techniques" | "technique_note" | "continues">;
 /** Blocco di una scheda, con gli id, o di un modello, senza. */
 export type BlockData = {
   id?: string;
@@ -33,12 +34,11 @@ export type BlockData = {
   exercises: (Prescription & Partial<Later> & { id?: string })[];
 };
 
-export type ExerciseForm = {
+/** Serie uguali tra loro. Ogni gruppo è una riga nel database, con le sue serie registrate. */
+export type SetsForm = {
   key: string;
   /** Assente finché non è salvato. Gli id vanno conservati: le serie registrate li usano. */
   id?: string;
-  kind: ExerciseKind;
-  exercise_name: string;
   sets: string;
   reps: string;
   load: string;
@@ -48,10 +48,17 @@ export type ExerciseForm = {
   rpe: string;
   techniques: string[];
   techniqueNote: string;
+};
+export type ExerciseForm = {
+  key: string;
+  kind: ExerciseKind;
+  exercise_name: string;
   notes: string;
   /** Scelti a mano; null = riconosciuti dal nome. */
   muscle: Muscle | null;
   secondary: Muscle[] | null;
+  /** Almeno uno; di più quando le serie hanno parametri diversi. */
+  groups: SetsForm[];
 };
 export type BlockForm = { key: string; id?: string; title: string; notes: string; exercises: ExerciseForm[] };
 
@@ -62,10 +69,7 @@ export const KIND_FIELDS: Record<ExerciseKind, EffortField[]> = {
   time: ["duration", "distance", "load"],
 };
 
-export const newExercise = (kind: ExerciseKind, exercise_name = "", muscle: Muscle | null = null): ExerciseForm => ({
-  key: crypto.randomUUID(),
-  kind,
-  exercise_name,
+const newSets = (kind: ExerciseKind, values: Partial<SetsForm> = {}): SetsForm => ({
   sets: kind === "load" ? "3" : "1",
   reps: "",
   load: "",
@@ -75,10 +79,26 @@ export const newExercise = (kind: ExerciseKind, exercise_name = "", muscle: Musc
   rpe: "",
   techniques: [],
   techniqueNote: "",
+  ...values,
+  key: crypto.randomUUID(),
+});
+
+type NewExercise = { muscle?: Muscle | null; sets?: Partial<SetsForm> };
+export const newExercise = (kind: ExerciseKind, exercise_name = "", { muscle = null, sets }: NewExercise = {}): ExerciseForm => ({
+  key: crypto.randomUUID(),
+  kind,
+  exercise_name,
   notes: "",
   muscle,
   secondary: muscle && [],
+  groups: [newSets(kind, sets)],
 });
+
+/** Altre serie dello stesso esercizio: partono uguali alle ultime, senza tecniche. */
+export const splitSets = (e: ExerciseForm): SetsForm[] => [
+  ...e.groups,
+  newSets(e.kind, { ...e.groups[e.groups.length - 1], id: undefined, load: "", techniques: [], techniqueNote: "" }),
+];
 
 export const newBlock = (n: number): BlockForm => ({
   key: crypto.randomUUID(),
@@ -93,24 +113,30 @@ export const toForm = (blocks?: BlockData[]): BlockForm[] =>
     id: b.id,
     title: b.title,
     notes: b.notes ?? "",
-    exercises: b.exercises.map((e) => ({
-      key: e.id ?? crypto.randomUUID(),
-      id: e.id,
-      kind: e.kind,
-      exercise_name: e.exercise_name,
-      sets: toInput(e.sets),
-      reps: e.reps ?? "",
-      load: toInput(e.load_kg),
-      distance: e.distance_m === null ? "" : formatDistance(e.distance_m),
-      duration: e.duration_s === null ? "" : formatDuration(e.duration_s),
-      rest: restLabel(e) ?? "",
-      rpe: toInput(e.rpe),
-      techniques: e.techniques ?? [],
-      techniqueNote: e.technique_note ?? "",
-      notes: e.notes ?? "",
-      muscle: isMuscle(e.muscle) ? e.muscle : null,
-      secondary: e.secondary_muscles?.filter(isMuscle) ?? null,
-    })),
+    exercises: groupExercises(b.exercises).map((rows) => {
+      const [first] = rows;
+      return {
+        key: first.id ?? crypto.randomUUID(),
+        kind: first.kind,
+        exercise_name: first.exercise_name,
+        notes: rows.map((e) => e.notes).filter(Boolean).join(". "),
+        muscle: isMuscle(first.muscle) ? first.muscle : null,
+        secondary: first.secondary_muscles?.filter(isMuscle) ?? null,
+        groups: rows.map((e) => ({
+          key: e.id ?? crypto.randomUUID(),
+          id: e.id,
+          sets: toInput(e.sets),
+          reps: e.reps ?? "",
+          load: toInput(e.load_kg),
+          distance: e.distance_m === null ? "" : formatDistance(e.distance_m),
+          duration: e.duration_s === null ? "" : formatDuration(e.duration_s),
+          rest: restLabel(e) ?? "",
+          rpe: toInput(e.rpe),
+          techniques: e.techniques ?? [],
+          techniqueNote: e.technique_note ?? "",
+        })),
+      };
+    }),
   })) ?? [newBlock(1)];
 
 /** Contenuto da copiare altrove: senza gli id, che appartengono alla scheda d'origine. */
@@ -134,6 +160,7 @@ export const copyBlocks = (blocks: BlockData[]): BlockData[] =>
       notes: e.notes,
       muscle: e.muscle ?? null,
       secondary_muscles: e.secondary_muscles ?? null,
+      continues: e.continues ?? false,
     })),
   }));
 
@@ -149,37 +176,40 @@ export function effortError(label: string, distance: number | null, duration: nu
   return null;
 }
 
-const numbersOf = (e: ExerciseForm) => {
-  const uses = (f: EffortField) => KIND_FIELDS[e.kind].includes(f);
+const numbersOf = (kind: ExerciseKind, g: SetsForm) => {
+  const uses = (f: EffortField) => KIND_FIELDS[kind].includes(f);
   return {
-    sets: parseNumber(e.sets),
-    load_kg: uses("load") ? parseNumber(e.load) : null,
-    distance_m: uses("distance") ? parseDistance(e.distance) : null,
-    duration_s: uses("duration") ? parseDuration(e.duration) : null,
-    rest_seconds: restSeconds(e.rest),
-    rpe: parseNumber(e.rpe),
+    sets: parseNumber(g.sets),
+    load_kg: uses("load") ? parseNumber(g.load) : null,
+    distance_m: uses("distance") ? parseDistance(g.distance) : null,
+    duration_s: uses("duration") ? parseDuration(g.duration) : null,
+    rest_seconds: restSeconds(g.rest),
+    rpe: parseNumber(g.rpe),
   };
 };
-const contentOf = (e: ExerciseForm) => ({
+const contentOf = (e: ExerciseForm, g: SetsForm) => ({
   exercise_name: e.exercise_name.trim(),
   kind: e.kind,
-  reps: (KIND_FIELDS[e.kind].includes("reps") && e.reps.trim()) || null,
-  rest: tidyRest(e.rest) || null,
-  techniques: e.techniques,
-  technique_note: e.techniqueNote.trim() || null,
+  reps: (KIND_FIELDS[e.kind].includes("reps") && g.reps.trim()) || null,
+  rest: tidyRest(g.rest) || null,
+  techniques: g.techniques,
+  technique_note: g.techniqueNote.trim() || null,
   muscle: e.muscle,
   secondary_muscles: e.muscle && e.secondary,
+  continues: g !== e.groups[0],
 });
 
-/** Esercizi mentre si scrive, per volume e durata: ciò che non è ancora valido conta come vuoto. */
+/** Righe della scheda mentre si scrive, per volume e durata: ciò che non è ancora valido conta come vuoto. */
 export const draftExercises = (b: BlockForm) =>
-  b.exercises.map((e) => {
-    const n = numbersOf(e);
-    const valid = Object.fromEntries(
-      Object.entries(n).map(([k, v]) => [k, v !== null && Number.isFinite(v) && v >= 0 ? v : null]),
-    ) as typeof n;
-    return { ...contentOf(e), ...valid };
-  });
+  b.exercises.flatMap((e) =>
+    e.groups.map((g) => {
+      const n = numbersOf(e.kind, g);
+      const valid = Object.fromEntries(
+        Object.entries(n).map(([k, v]) => [k, v !== null && Number.isFinite(v) && v >= 0 ? v : null]),
+      ) as typeof n;
+      return { ...contentOf(e, g), ...valid };
+    }),
+  );
 
 /** Valida i blocchi e li converte nel formato di save_workout_plan. */
 export function buildBlocks(blocks: BlockForm[]): { error?: string; blocks?: Json } {
@@ -190,20 +220,19 @@ export function buildBlocks(blocks: BlockForm[]): { error?: string; blocks?: Jso
     for (const e of b.exercises) {
       const name = e.exercise_name.trim();
       if (!name) return { error: `${b.title}: c'è un esercizio senza nome.` };
-      const n = numbersOf(e);
-      const invalid =
-        rangeError([
-          [n.sets, { label: `${name}, ${e.kind === "load" ? "serie" : "ripetute"}`, min: 1, max: 50, integer: true }],
-          [n.load_kg, { label: `${name}, carico`, min: 0, max: 9999 }],
-          [n.rpe, { label: `${name}, RPE`, min: 1, max: 10 }],
-        ]) ?? restError(name, e.rest) ?? effortError(name, n.distance_m, n.duration_s);
-      if (invalid) return { error: invalid };
-      exercises.push({
-        id: e.id ?? null,
-        ...contentOf(e),
-        ...n,
-        notes: e.notes.trim() || null,
-      });
+      for (const [i, g] of e.groups.entries()) {
+        const label = e.groups.length > 1 ? `${name}, gruppo ${i + 1}` : name;
+        const n = numbersOf(e.kind, g);
+        const invalid =
+          rangeError([
+            [n.sets, { label: `${label}, ${e.kind === "load" ? "serie" : "ripetute"}`, min: 1, max: 50, integer: true }],
+            [n.load_kg, { label: `${label}, carico`, min: 0, max: 9999 }],
+            [n.rpe, { label: `${label}, RPE`, min: 1, max: 10 }],
+          ]) ?? restError(label, g.rest) ?? effortError(label, n.distance_m, n.duration_s);
+        if (invalid) return { error: invalid };
+        // Le note sono dell'esercizio: stanno sulla prima riga.
+        exercises.push({ id: g.id ?? null, ...contentOf(e, g), ...n, notes: (i === 0 && e.notes.trim()) || null });
+      }
     }
     out.push({ id: b.id ?? null, title: b.title.trim(), notes: b.notes.trim() || null, exercises });
   }

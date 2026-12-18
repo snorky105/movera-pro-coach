@@ -1569,6 +1569,7 @@ export type Database = {
         Row: {
           athlete_id: string
           block_id: string
+          continues: boolean
           created_at: string
           created_by: string | null
           distance_m: number | null
@@ -1598,6 +1599,7 @@ export type Database = {
         Insert: {
           athlete_id: string
           block_id: string
+          continues?: boolean
           created_at?: string
           created_by?: string | null
           distance_m?: number | null
@@ -1626,6 +1628,7 @@ export type Database = {
         Update: {
           athlete_id?: string
           block_id?: string
+          continues?: boolean
           created_at?: string
           created_by?: string | null
           distance_m?: number | null

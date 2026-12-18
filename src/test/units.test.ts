@@ -11,7 +11,7 @@ import { photoError } from "@/lib/photos";
 import { fetchAll } from "@/lib/query";
 import { describeSets, lastSession } from "@/lib/setLogs";
 import { weeklyChange, weightSeries } from "@/lib/weight";
-import { buildBlocks, newBlock, newExercise, toForm, type BlockData, type ExerciseForm } from "@/lib/workoutForm";
+import { buildBlocks, newBlock, newExercise, toForm, type BlockData, type SetsForm } from "@/lib/workoutForm";
 
 const w = (checkin_date: string, weight_kg: number | null) => ({ checkin_date, weight_kg });
 
@@ -183,8 +183,8 @@ describe("distanza, durata e ritmo", () => {
 });
 
 describe("editor della scheda", () => {
-  const build = (e: Partial<ExerciseForm>) =>
-    buildBlocks([{ ...newBlock(1), exercises: [{ ...newExercise("time", "Corsa"), ...e }] }]);
+  const build = (sets: Partial<SetsForm>, notes = "") =>
+    buildBlocks([{ ...newBlock(1), exercises: [{ ...newExercise("time", "Corsa", { sets }), notes }] }]);
   it("salva solo i campi del tipo scelto", () => {
     const { blocks } = build({ distance: "400 m", reps: "8", sets: "6" });
     expect(blocks).toMatchObject([{ exercises: [{ kind: "time", sets: 6, distance_m: 400, reps: null }] }]);
@@ -200,7 +200,7 @@ describe("editor della scheda", () => {
     expect(build({ sets: "0" }).error).toMatch(/ripetute/);
   });
   it("riaprire e salvare senza modifiche non cambia nulla", () => {
-    const { blocks } = build({ distance: "1,5 km", duration: "6:45", rest: "90s", rpe: "7,5", notes: "n" });
+    const { blocks } = build({ distance: "1,5 km", duration: "6:45", rest: "90s", rpe: "7,5" }, "n");
     expect(buildBlocks(toForm(blocks as unknown as BlockData[])).blocks).toEqual(blocks);
   });
 });

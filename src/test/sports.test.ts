@@ -28,7 +28,7 @@ describe("configurazione degli sport", () => {
     expect(new Set(tests).size).toBe(tests.length);
     expect(timers.length).toBeGreaterThan(0);
     expect(drills.length).toBeGreaterThan(4);
-    const exercises = sportDrills(sport).map((d) => ({ ...newExercise("load", d.name), ...d.preset }));
+    const exercises = sportDrills(sport).map((d) => (newExercise(d.preset!.kind, d.name, { sets: d.preset!.sets })));
     expect(buildBlocks([{ key: "b", title: "A", notes: "", exercises }]).error).toBeUndefined();
     // Gli esercizi di forza devono contare nelle serie per muscolo.
     expect(exercises.filter((e) => e.kind === "load" && !guessMuscles(e.exercise_name)).map((e) => e.exercise_name)).toEqual([]);
