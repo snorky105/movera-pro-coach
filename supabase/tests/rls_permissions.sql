@@ -1103,6 +1103,9 @@ select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$insert
               and pg_temp.feed('a', 1) is null and jsonb_array_length(pg_temp.feed('a', 2)) = 3, 'calendario: rigenerando, il vecchio link smette di funzionare');
 
 -- ---------------- 31. esercizi preferiti --------------------------------------
+-- calendar_feed() lascia l'identità in request.jwt.claims fino a fine transazione, che qui è una
+-- sola per tutti i test: senza toglierla, l'utente anonimo sarebbe quello del test precedente.
+select set_config('request.jwt.claims', '', true);
 select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000029a1', $q$insert into exercise_favorites (name) values ('Hack Squat'), ('Leg curl')$q$) = 2
               and pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$insert into exercise_favorites (name) values ('Hack Squat')$q$) = 1
               and pg_temp.rows('c0000000-0000-0000-0000-0000000029a1', 'select 1 from exercise_favorites') = 2
