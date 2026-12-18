@@ -354,6 +354,33 @@ export type Database = {
           },
         ]
       }
+      calendar_feeds: {
+        Row: {
+          created_at: string
+          token: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          token: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          token?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_feeds_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       check_ins: {
         Row: {
           active_kcal: number | null
@@ -1852,6 +1879,8 @@ export type Database = {
         }
         Returns: undefined
       }
+      calendar_feed: { Args: { _token: string }; Returns: Json }
+      calendar_token: { Args: { _rotate?: boolean }; Returns: string }
       cancel_appointment: {
         Args: {
           _id: string

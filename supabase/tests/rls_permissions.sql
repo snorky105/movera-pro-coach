@@ -1074,6 +1074,34 @@ select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000029a1', $q$select
               and pg_temp.rows('c0000000-0000-0000-0000-0000000029a2', $q$select 1 where unused_exercise_videos() = '{}'$q$) = 1, 'si ripuliscono solo i propri video non usati e non recenti');
 select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000029a1', 'select delete_my_account()') like 'ERR:%file%', 'non si cancella l''account lasciando video orfani');
 
+-- ---------------- 30. calendario in abbonamento -------------------------------
+select pg_temp.as_backend();
+insert into planned_workouts (athlete_id, plan_id, day, notes) values
+  ('a0000000-0000-0000-0000-0000000029a1', '29000000-0000-0000-0000-000000000001', current_date + 1, 'nota riservata'),
+  ('a0000000-0000-0000-0000-0000000029a1', '29000000-0000-0000-0000-000000000001', current_date + 500, null);
+insert into appointments (professional_id, athlete_id, title, starts_at, notes, cancelled_at) values
+  ('c0000000-0000-0000-0000-0000000029a1', 'a0000000-0000-0000-0000-0000000029a1', 'Controllo', now() + interval '2 days', 'nota riservata', null),
+  ('c0000000-0000-0000-0000-0000000029a1', 'a0000000-0000-0000-0000-0000000029a1', 'Saltato', now() + interval '3 days', null, now());
+create temp table feeds(who text, n int, token text);
+grant all on feeds to authenticated;
+create function pg_temp.feed(_who text, _n int default 1) returns jsonb language plpgsql as $$
+begin perform pg_temp.as_backend(); return public.calendar_feed((select token from feeds where who = _who and n = _n)); end $$;
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$insert into feeds select 'a', 1, calendar_token()$q$) = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000029a1', $q$insert into feeds select 'c', 1, calendar_token()$q$) = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000029a2', $q$insert into feeds select 'x', 1, calendar_token()$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$select 1 from feeds where who = 'a' and token = calendar_token()$q$) = 1
+              and pg_temp.chk($q$select count(distinct token) = 3 and bool_and(token ~ '^[0-9a-f]{64}$') from feeds$q$), 'calendario: un codice per utente, sempre lo stesso finché non si rigenera');
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000029a1', 'select 1 from calendar_feeds')
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000029a1', $q$select calendar_feed('x')$q$)
+              and pg_temp.denied(null, 'select calendar_token()'), 'calendario: codici e contenuto chiusi ai client');
+select pg_temp.ok(jsonb_array_length(pg_temp.feed('a')) = 3 and jsonb_array_length(pg_temp.feed('c')) = 3 and pg_temp.feed('x') = '[]', 'calendario: ognuno i propri eventi, chi è estraneo nessuno');
+select pg_temp.ok(pg_temp.feed('c')::text not like '%riservata%' and pg_temp.feed('a') @> '[{"kind":"workout","title":"S","person":null}, {"title":"Saltato","cancelled":true}]', 'calendario: niente note, annullati segnati');
+select pg_temp.as_backend();
+update health_consents set withdrawn_at = now() where user_id = 'a0000000-0000-0000-0000-0000000029a1';
+select pg_temp.ok(jsonb_array_length(pg_temp.feed('c')) = 2 and not pg_temp.feed('c') @> '[{"kind":"workout"}]', 'calendario: senza consenso il coach non vede gli allenamenti');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$insert into feeds select 'a', 2, calendar_token(true)$q$) = 1
+              and pg_temp.feed('a', 1) is null and jsonb_array_length(pg_temp.feed('a', 2)) = 3, 'calendario: rigenerando, il vecchio link smette di funzionare');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

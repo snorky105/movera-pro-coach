@@ -50,9 +50,9 @@ jobs:
       # Le migrazioni saltano lo Storage se manca: qui deve esserci davvero.
       - name: Bucket creati
         run: |
-          n=$(psql "$DB_URL" -v ON_ERROR_STOP=1 -Atc "select count(*) from storage.buckets where id in ('progress-photos','workout-files','nutrition-files','avatars')")
+          n=$(psql "$DB_URL" -v ON_ERROR_STOP=1 -Atc "select count(*) from storage.buckets where id in ('progress-photos','workout-files','nutrition-files','avatars','exercise-videos')")
           echo "bucket: $n"
-          test "$n" = 4
+          test "$n" = 5
       - name: Test dei permessi
         shell: bash
         run: |

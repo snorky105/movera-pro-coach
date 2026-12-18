@@ -10,3 +10,7 @@ verify_jwt = false
 # Stripe non ha un account Supabase: la funzione controlla la firma di ogni avviso.
 [functions.stripe-webhook]
 verify_jwt = false
+
+# Le app di calendario non hanno una sessione: la funzione controlla il codice segreto nel link.
+[functions.calendar-feed]
+verify_jwt = false

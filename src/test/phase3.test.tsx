@@ -503,6 +503,20 @@ describe("scheda atleta", () => {
     expect(db.signed[0]).toEqual(["exercise-videos", path, 3600]);
   });
 
+  it("calendario sul telefono: link personale, che si rigenera solo dopo conferma", async () => {
+    db.rpc.calendar_token = "ab".repeat(32);
+    open("/app/atleta/calendario", ["atleta"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Calendario sul telefono" }));
+    expect(await screen.findByLabelText("Link personale")).toHaveDisplayValue(new RegExp(`/functions/v1/calendar-feed/${"ab".repeat(32)}\\.ics$`));
+    expect(screen.getByRole("link", { name: "Apple o altra app" }).getAttribute("href")).toMatch(/^webcal:/);
+    expect(writes("rpc", "calendar_token").map((c) => c.args)).toEqual([[{ _rotate: false }]]);
+    db.rpc.calendar_token = "cd".repeat(32);
+    click("Rigenera link");
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Rigenera link" }));
+    await waitFor(() => expect(screen.getByLabelText("Link personale")).toHaveDisplayValue(/cdcd\.ics$/));
+    delete db.rpc.calendar_token;
+  });
+
   it("coach: crea un esercizio dall'editor senza perdere le modifiche", async () => {
     open("/app/coach/atleti/ath", ["coach"], {
       workout_plans: [workout("active")], athlete_assignments: [linked("coaching")],

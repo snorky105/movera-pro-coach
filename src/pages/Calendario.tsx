@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AppointmentDialog } from "@/components/agenda/AppointmentDialog";
 import { AppointmentItem } from "@/components/agenda/AppointmentItem";
+import { CalendarSyncDialog } from "@/components/agenda/CalendarSyncDialog";
 import { PlannedDialog } from "@/components/agenda/PlannedDialog";
 import { PlannedItem } from "@/components/agenda/PlannedItem";
 import { ScheduleDialog } from "@/components/agenda/ScheduleDialog";
@@ -46,7 +47,7 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
   const today = useToday();
   const [month, setMonth] = useState((initialDay ?? today).slice(0, 7));
   const [selected, setSelected] = useState(initialDay ?? today);
-  const [dialog, setDialog] = useState<"schedule" | "planned" | "appointment" | Appointment | null>(null);
+  const [dialog, setDialog] = useState<"schedule" | "planned" | "appointment" | "sync" | Appointment | null>(null);
   const isAthlete = activeRole === "atleta";
   const linked = useLinkedAthletes();
   const athletes = linked.data?.athletes ?? [];
@@ -123,6 +124,7 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
             : "Allenamenti in programma, appuntamenti e attività dei tuoi atleti."
         }
       >
+        <Button variant="outline" onClick={() => setDialog("sync")}>Calendario sul telefono</Button>
         {managesPlan && (
           <Button variant={isAthlete ? "default" : "outline"} onClick={() => setDialog("schedule")}>Programma la settimana</Button>
         )}
@@ -249,7 +251,9 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
           </ul>
         </Card>
       </div>
-      {dialog === "schedule" ? (
+      {dialog === "sync" ? (
+        <CalendarSyncDialog onClose={() => setDialog(null)} />
+      ) : dialog === "schedule" ? (
         <ScheduleDialog {...forWhom} onClose={() => setDialog(null)} />
       ) : dialog === "planned" ? (
         <PlannedDialog {...forWhom} day={selected} onClose={() => setDialog(null)} />

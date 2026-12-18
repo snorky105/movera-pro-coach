@@ -8,7 +8,7 @@ allenamento, piani nutrizionali, progressi, agenda e vetrina dei professionisti.
 | Parte | Tecnologia |
 |---|---|
 | Sito | React 18, TypeScript, Vite, Tailwind, shadcn/ui (SPA) |
-| Backend | Supabase: Postgres con RLS, Auth, Storage, Edge Function `send-emails` |
+| Backend | Supabase: Postgres con RLS, Auth, Storage, Edge Function (`send-emails`, `billing`, `stripe-webhook`, `calendar-feed`) |
 | Email | Resend ([dettagli](supabase/functions/send-emails/README.md)) |
 | Hosting | Cloudflare Workers, file statici |
 | Rilasci | GitHub Actions |
