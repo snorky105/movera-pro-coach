@@ -410,16 +410,28 @@ describe("scheda atleta", () => {
     });
     await openTab(/^Allenamento$/);
     fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
-    type("Carico (kg)", "102,5");
+    expect(screen.queryByLabelText("Carico (kg)")).toBeNull(); // il carico lo sceglie l'atleta
+    screen.getByText(/Carico indicato in passato: 100 kg/);
+    type("Ripetizioni", "6");
     click("Salva");
     await waitFor(() => expect(writes("rpc")).toHaveLength(1));
     expect(writes("rpc")[0]).toMatchObject({
       table: "save_workout_plan",
       args: [{
         _athlete_id: "ath",
-        _plan: { id: "w-active", blocks: [{ id: "b1", exercises: [{ id: "e1", load_kg: 102.5, sets: 2 }] }] },
+        _plan: { id: "w-active", blocks: [{ id: "b1", exercises: [{ id: "e1", load_kg: 100, reps: "6", sets: 2 }] }] },
       }],
     });
+  });
+
+  it("coach: un carico salvato in passato si può togliere", async () => {
+    open("/app/coach/atleti/ath", ["coach"], { workout_plans: [workout("active")], athlete_assignments: [linked("coaching")] });
+    await openTab(/^Allenamento$/);
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    click("Togli");
+    click("Salva");
+    await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
+    expect(writes("rpc")[0].args).toMatchObject([{ _plan: { blocks: [{ exercises: [{ id: "e1", load_kg: null }] }] } }]);
   });
 
   it("nutrizionista: modifica i piani, vede solo le schede attive senza pulsanti", async () => {

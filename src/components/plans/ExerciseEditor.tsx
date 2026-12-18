@@ -20,12 +20,14 @@ type Props = {
   exercise: ExerciseForm;
   index: number;
   count: number;
+  /** Il carico lo sceglie l'atleta: si indica solo nelle schede che scrive per sé. */
+  withLoad: boolean;
   onChange: (patch: Partial<ExerciseForm>) => void;
   onMove: (to: number) => void;
   onRemove: () => void;
 };
 
-export function ExerciseEditor({ exercise: e, index, count, onChange, onMove, onRemove }: Props) {
+export function ExerciseEditor({ exercise: e, index, count, withLoad, onChange, onMove, onRemove }: Props) {
   const { kind } = e;
   const fields: Record<EffortField, React.ReactNode> = {
     reps: <Field key="reps" label="Ripetizioni" placeholder="8-10" value={e.reps} onChange={(reps) => onChange({ reps })} />,
@@ -104,10 +106,16 @@ export function ExerciseEditor({ exercise: e, index, count, onChange, onMove, on
           value={e.sets}
           onChange={(sets) => onChange({ sets })}
         />
-        {KIND_FIELDS[kind].map((f) => fields[f])}
+        {KIND_FIELDS[kind].filter((f) => f !== "load" || withLoad).map((f) => fields[f])}
         <Field label="Recupero (sec)" inputMode="numeric" value={e.rest} onChange={(rest) => onChange({ rest })} />
         <Field label="RPE" inputMode="decimal" value={e.rpe} onChange={(rpe) => onChange({ rpe })} />
       </div>
+      {!withLoad && e.load && (
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          Carico indicato in passato: {e.load.replace(".", ",")} kg. Ora lo sceglie l'atleta.
+          <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => onChange({ load: "" })}>Togli</Button>
+        </p>
+      )}
       {(kind === "load" || kind === "time") && <MuscleFields exercise={e} index={index} onChange={onChange} />}
       <Field label="Note" value={e.notes} onChange={(notes) => onChange({ notes })} />
     </div>

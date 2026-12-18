@@ -47,7 +47,7 @@ export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
   const has = (f: keyof SetForm) => sets.some((s) => s[f] !== "");
   const show = {
     reps: kind === "load" || has("reps"),
-    load: kind === "load" || (kind === "time" && exercise.load_kg !== null) || has("load"),
+    load: kind === "load" || kind === "time" || has("load"),
     distance: !!KINDS[kind].pace || (kind === "time" && exercise.distance_m !== null) || has("distance"),
     duration: kind !== "load" || has("duration"),
   };

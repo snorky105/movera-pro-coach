@@ -50,6 +50,7 @@ export function WorkoutPlanEditor({ athleteId, plan, from, onClose }: {
       queryKey={plansKey("workout_plans", athleteId)}
       initial={plan ?? (from && { ...from, start_date: null, end_date: null, blocks: copyBlocks(from.blocks) })}
       dates
+      withLoad={own}
       save={(values) => saveWorkoutPlan(athleteId, { id: plan?.id ?? null, ...values })}
       onClose={onClose}
     />
@@ -79,11 +80,12 @@ type EditorProps = {
   queryKey: unknown[];
   initial?: Parameters<typeof headerOf>[0] & { sport: string | null; blocks: BlockData[] };
   dates?: boolean;
+  withLoad?: boolean;
   save: (values: Values) => Promise<unknown>;
   onClose: () => void;
 };
 
-function WorkoutEditor({ title, description, queryKey, initial, dates = false, save, onClose }: EditorProps) {
+function WorkoutEditor({ title, description, queryKey, initial, dates = false, withLoad = false, save, onClose }: EditorProps) {
   const [header, setHeader] = useState(() => headerOf(initial));
   const [sport, setSport] = useState(initial?.sport ?? null);
   const [blocks, setBlocks] = useState(() => toForm(initial?.blocks));
@@ -153,6 +155,7 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, s
               exercise={e}
               index={ei}
               count={b.exercises.length}
+              withLoad={withLoad}
               onChange={(patch) => patchExercise(b.key, e.key, patch)}
               onMove={(to) => patchBlock(b.key, (x) => ({ exercises: move(x.exercises, ei, to) }))}
               onRemove={() => patchBlock(b.key, (x) => ({ exercises: x.exercises.filter((y) => y.key !== e.key) }))}
