@@ -485,6 +485,8 @@ export type Database = {
           name: string
           updated_at: string
           user_id: string
+          video_path: string | null
+          video_url: string | null
         }
         ComputedFields: never
         Insert: {
@@ -494,6 +496,8 @@ export type Database = {
           name: string
           updated_at?: string
           user_id: string
+          video_path?: string | null
+          video_url?: string | null
         }
         Update: {
           created_at?: string
@@ -502,6 +506,8 @@ export type Database = {
           name?: string
           updated_at?: string
           user_id?: string
+          video_path?: string | null
+          video_url?: string | null
         }
         Relationships: []
       }
@@ -1593,6 +1599,7 @@ export type Database = {
           techniques: string[]
           tempo: string | null
           updated_at: string
+          video_path: string | null
           video_url: string | null
         }
         ComputedFields: never
@@ -1623,6 +1630,7 @@ export type Database = {
           techniques?: string[]
           tempo?: string | null
           updated_at?: string
+          video_path?: string | null
           video_url?: string | null
         }
         Update: {
@@ -1652,6 +1660,7 @@ export type Database = {
           techniques?: string[]
           tempo?: string | null
           updated_at?: string
+          video_path?: string | null
           video_url?: string | null
         }
         Relationships: [
@@ -1867,6 +1876,7 @@ export type Database = {
       studio_accept: { Args: { _id: string }; Returns: undefined }
       studio_remove_member: { Args: { _id: string }; Returns: undefined }
       grant_health_consent: { Args: { _version: string }; Returns: undefined }
+      unused_exercise_videos: { Args: never; Returns: string[] }
       withdraw_health_consent: { Args: never; Returns: undefined }
       my_athletes_without_consent: { Args: never; Returns: string[] }
       choose_initial_role: {

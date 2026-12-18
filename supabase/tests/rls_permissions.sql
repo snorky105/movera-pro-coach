@@ -1054,6 +1054,25 @@ select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003"
               and pg_temp.chk($q$select array_agg(continues order by position) = '{f,t}' from workout_exercises where athlete_id = 'a0000000-0000-0000-0000-0000000029a1'$q$), 'serie divise: due gruppi, ognuno con le proprie serie registrate');
 select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003","exercise_name":"Squat","sets":2},{"id":"29000000-0000-0000-0000-000000000004","exercise_name":"Squat","sets":3}$q$) like 'OK:%'
               and pg_temp.chk($q$select continues from workout_exercises where id = '29000000-0000-0000-0000-000000000004'$q$), 'un''app non aggiornata non le separa');
+select pg_temp.as_backend();
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ('a0000000-0000-0000-0000-0000000029a2', 'schedab@x', now(), '{"role":"atleta"}');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000029a1', $q$insert into storage.objects(bucket_id,name) values ('exercise-videos','c0000000-0000-0000-0000-0000000029a1/29000000-0000-0000-0000-0000000000f1.mp4')$q$) = 1
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000029a2', $q$insert into storage.objects(bucket_id,name) values ('exercise-videos','c0000000-0000-0000-0000-0000000029a1/29000000-0000-0000-0000-0000000000f2.mp4')$q$)
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000029a1', $q$insert into storage.objects(bucket_id,name) values ('exercise-videos','a0000000-0000-0000-0000-0000000029a1/29000000-0000-0000-0000-0000000000f2.mp4')$q$), 'video: il coach carica solo nella propria cartella, l''atleta no');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$select 1 from storage.objects where bucket_id='exercise-videos'$q$) = 0, 'un video non ancora assegnato non lo vede nessun altro');
+select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003","exercise_name":"Squat","video_url":"https://youtu.be/aaaaaaaaaaa","video_path":"c0000000-0000-0000-0000-0000000029a1/29000000-0000-0000-0000-0000000000f1.mp4"}$q$) like 'OK:%'
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$select 1 from storage.objects where bucket_id='exercise-videos'$q$) = 1 and pg_temp.rows('a0000000-0000-0000-0000-0000000029a2', $q$select 1 from storage.objects where bucket_id='exercise-videos'$q$) = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000029a2', $q$select 1 from storage.objects where bucket_id='exercise-videos'$q$) = 0, 'assegnato, lo vede l''atleta della scheda e nessun altro');
+select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003","exercise_name":"Squat","sets":3}$q$) like 'OK:%'
+              and pg_temp.chk($q$select video_url is not null and video_path is not null from workout_exercises where id = '29000000-0000-0000-0000-000000000003'$q$), 'un''app non aggiornata non cancella i video');
+select pg_temp.ok(pg_temp.save29($q${"exercise_name":"Squat","video_url":"javascript:alert(1)"}$q$) like 'ERR:%'
+              and pg_temp.save29($q${"exercise_name":"Squat","video_url":null,"video_path":"../x.mp4"}$q$) like 'ERR:%', 'link e percorsi non validi respinti');
+select pg_temp.as_backend();
+insert into storage.objects(bucket_id,name) values ('exercise-videos','c0000000-0000-0000-0000-0000000029a1/29000000-0000-0000-0000-0000000000f3.mp4'), ('exercise-videos','c0000000-0000-0000-0000-0000000029a1/29000000-0000-0000-0000-0000000000f4.mp4');
+update storage.objects set created_at = now() - interval '2 days' where name in ('c0000000-0000-0000-0000-0000000029a1/29000000-0000-0000-0000-0000000000f1.mp4', 'c0000000-0000-0000-0000-0000000029a1/29000000-0000-0000-0000-0000000000f3.mp4');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000029a1', $q$select 1 where unused_exercise_videos() = array['c0000000-0000-0000-0000-0000000029a1/29000000-0000-0000-0000-0000000000f3.mp4']$q$) = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000029a2', $q$select 1 where unused_exercise_videos() = '{}'$q$) = 1, 'si ripuliscono solo i propri video non usati e non recenti');
+select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000029a1', 'select delete_my_account()') like 'ERR:%file%', 'non si cancella l''account lasciando video orfani');
 
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='

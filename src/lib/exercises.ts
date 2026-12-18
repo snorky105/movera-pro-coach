@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { videoPayload, type VideoForm, type VideoRow } from "@/lib/exerciseVideo";
 import { guessMuscles, MUSCLES } from "@/lib/muscles";
 import type { Preset } from "@/lib/sports";
 
@@ -10,7 +11,7 @@ export type LibraryExercise = {
   /** Serie, distanze e recuperi già compilati, per gli esercizi di uno sport. */
   preset?: Preset;
   custom?: boolean;
-};
+} & VideoRow;
 
 export const MUSCLE_GROUPS = [...MUSCLES, "Cardio"] as const;
 export const LIBRARY_GROUPS = [...MUSCLE_GROUPS, "Gambe"] as const;
@@ -107,44 +108,43 @@ function writeCache(data: LibraryExercise[]) {
 }
 
 /* ---------- API ---------- */
+const COLUMNS = "id, name, muscle_group, video_url, video_path";
+type Row = { id: string; name: string; muscle_group: string } & VideoRow;
+const toExercise = (r: Row): LibraryExercise => ({
+  id: r.id,
+  name: r.name,
+  group: groupOf(r.muscle_group, r.name),
+  video_url: r.video_url,
+  video_path: r.video_path,
+  custom: true,
+});
+
 export async function fetchCustomExercises(): Promise<LibraryExercise[]> {
   const cached = readCache();
   if (cached) return cached;
 
   const { data, error } = await supabase
     .from("custom_exercises")
-    .select("id, name, muscle_group")
+    .select(COLUMNS)
     .order("created_at", { ascending: true });
   if (error) throw error;
 
-  const mapped = (data ?? []).map((r) => ({
-    id: r.id,
-    name: r.name,
-    group: groupOf(r.muscle_group, r.name),
-    custom: true as const,
-  }));
-
+  const mapped = (data ?? []).map(toExercise);
   writeCache(mapped);
   return mapped;
 }
 
-export async function addCustomExercise(
-  userId: string,
-  name: string,
-  group: MuscleGroup
-): Promise<LibraryExercise> {
+type Values = { name: string; group: MuscleGroup; video: VideoForm };
+const toRow = ({ name, group, video }: Values) => ({ name, muscle_group: group, ...videoPayload(video) });
+
+export async function addCustomExercise(userId: string, values: Values): Promise<LibraryExercise> {
   const { data, error } = await supabase
     .from("custom_exercises")
-    .insert({ user_id: userId, name, muscle_group: group })
-    .select("id, name, muscle_group")
+    .insert({ user_id: userId, ...toRow(values) })
+    .select(COLUMNS)
     .single();
   if (error) throw error;
-  const item: LibraryExercise = {
-    id: data.id,
-    name: data.name,
-    group: isMuscleGroup(data.muscle_group) ? data.muscle_group : group,
-    custom: true,
-  };
+  const item = toExercise(data);
   // Aggiorna cache inline per evitare ricarica
   if (cache) {
     cache = { ...cache, data: [...cache.data, item] };
@@ -152,18 +152,17 @@ export async function addCustomExercise(
   return item;
 }
 
-export async function updateCustomExercise(
-  id: string,
-  name: string,
-  group: MuscleGroup
-): Promise<void> {
-  const { error } = await supabase
+export async function updateCustomExercise(id: string, values: Values): Promise<LibraryExercise> {
+  const { data, error } = await supabase
     .from("custom_exercises")
-    .update({ name, muscle_group: group })
-    .eq("id", id);
+    .update(toRow(values))
+    .eq("id", id)
+    .select(COLUMNS)
+    .single();
   if (error) throw error;
   // Invalida cache perché potrebbe esserci stale data
   invalidateCustomExerciseCache();
+  return toExercise(data);
 }
 
 export async function deleteCustomExercise(id: string): Promise<void> {

@@ -51,7 +51,7 @@ async function emptyFolder(bucket: string, folder: string) {
     if (!files.length) return;
     const removed = unwrap(await supabase.storage.from(bucket).remove(files.map((f) => `${folder}/${f.name}`)));
     // Senza questo controllo un file non eliminabile farebbe girare il ciclo all'infinito.
-    if (!removed?.length) throw new Error("Alcune foto non sono state eliminate. Riprova.");
+    if (!removed?.length) throw new Error("Alcuni file non sono stati eliminati. Riprova.");
   }
 }
 
@@ -61,5 +61,6 @@ export async function deleteAccount(userId: string) {
   if ((await fetchBilling()).subscription) await callBilling("cancel");
   await emptyFolder("progress-photos", userId);
   await emptyFolder(AVATARS, userId);
+  await emptyFolder("exercise-videos", userId);
   unwrap(await supabase.rpc("delete_my_account"));
 }

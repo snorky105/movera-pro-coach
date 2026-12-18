@@ -14,20 +14,16 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, BookOpen, Pencil, Check, X } from "lucide-react";
+import { Trash2, BookOpen, Pencil } from "lucide-react";
+import { CustomExerciseForm } from "@/components/CustomExerciseForm";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import {
-  addCustomExercise,
   defaultExerciseLibrary,
   deleteCustomExercise,
   fetchCustomExercises,
   LIBRARY_GROUPS,
-  MUSCLE_GROUPS,
-  updateCustomExercise,
   type LibraryExercise,
-  type MuscleGroup,
 } from "@/lib/exercises";
 
 interface Props {
@@ -40,11 +36,7 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState<LibraryExercise[]>([]);
   const [query, setQuery] = useState("");
-  const [newName, setNewName] = useState("");
-  const [newGroup, setNewGroup] = useState<MuscleGroup>("Petto");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState("");
-  const [editGroup, setEditGroup] = useState<MuscleGroup>("Petto");
 
   useEffect(() => {
     if (!open) return;
@@ -57,26 +49,6 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
       .catch((e) => toast({ title: "Errore caricamento libreria", description: (e as Error).message, variant: "destructive" }));
   }, [open, userId]);
 
-  const handleAdd = async () => {
-    const name = newName.trim();
-    if (!name) {
-      toast({ title: "Nome richiesto", variant: "destructive" });
-      return;
-    }
-    if (!userId) {
-      toast({ title: "Devi essere autenticato", variant: "destructive" });
-      return;
-    }
-    try {
-      const created = await addCustomExercise(userId, name, newGroup);
-      setCustom((prev) => [...prev, created]);
-      setNewName("");
-      toast({ title: "Esercizio aggiunto", description: `${name} · ${newGroup}` });
-    } catch (e) {
-      toast({ title: "Errore", description: (e as Error).message, variant: "destructive" });
-    }
-  };
-
   const handleRemove = async (id: string) => {
     try {
       await deleteCustomExercise(id);
@@ -84,30 +56,6 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
       if (editingId === id) setEditingId(null);
     } catch (e) {
       toast({ title: "Errore eliminazione", description: (e as Error).message, variant: "destructive" });
-    }
-  };
-
-  const startEdit = (ex: LibraryExercise) => {
-    setEditingId(ex.id);
-    setEditName(ex.name);
-    setEditGroup(ex.group === "Gambe" || ex.group === "Sport" ? "Quadricipiti" : ex.group);
-  };
-
-  const cancelEdit = () => setEditingId(null);
-
-  const saveEdit = async (id: string) => {
-    const name = editName.trim();
-    if (!name) {
-      toast({ title: "Nome richiesto", variant: "destructive" });
-      return;
-    }
-    try {
-      await updateCustomExercise(id, name, editGroup);
-      setCustom((prev) => prev.map((e) => (e.id === id ? { ...e, name, group: editGroup } : e)));
-      setEditingId(null);
-      toast({ title: "Esercizio aggiornato" });
-    } catch (e) {
-      toast({ title: "Errore aggiornamento", description: (e as Error).message, variant: "destructive" });
     }
   };
 
@@ -139,31 +87,7 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
           {/* Add custom */}
           <Card className="p-4 border-border/60 bg-muted/30">
             <Label className="text-sm font-semibold mb-3 block">Aggiungi esercizio personalizzato</Label>
-            <div className="grid grid-cols-1 md:grid-cols-[1fr,180px,auto] gap-2">
-              <Input
-                placeholder="Es. Pull over manubrio"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                maxLength={80}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleAdd();
-                }}
-              />
-              <Select value={newGroup} onValueChange={(v) => setNewGroup(v as MuscleGroup)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {MUSCLE_GROUPS.map((g) => (
-                    <SelectItem key={g} value={g}>{g}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button onClick={handleAdd} className="bg-primary hover:bg-primary/90">
-                <Plus className="h-4 w-4" />
-                Aggiungi
-              </Button>
-            </div>
+            <CustomExerciseForm submitLabel="Aggiungi" onSaved={(created) => setCustom((prev) => [...prev, created])} />
           </Card>
 
           {/* Search */}
@@ -193,56 +117,24 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
                           className="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-card border border-border/60"
                         >
                           {isEditing ? (
-                            <>
-                              <div className="flex-1 grid grid-cols-1 md:grid-cols-[1fr,160px] gap-2">
-                                <Input
-                                  value={editName}
-                                  onChange={(e) => setEditName(e.target.value)}
-                                  maxLength={80}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") saveEdit(ex.id);
-                                    if (e.key === "Escape") cancelEdit();
-                                  }}
-                                  autoFocus
-                                />
-                                <Select value={editGroup} onValueChange={(v) => setEditGroup(v as MuscleGroup)}>
-                                  <SelectTrigger className="h-9">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {MUSCLE_GROUPS.map((g) => (
-                                      <SelectItem key={g} value={g}>{g}</SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                              <div className="flex items-center gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 text-primary"
-                                  onClick={() => saveEdit(ex.id)}
-                                  aria-label="Salva"
-                                >
-                                  <Check className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 text-muted-foreground"
-                                  onClick={cancelEdit}
-                                  aria-label="Annulla"
-                                >
-                                  <X className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </>
+                            <CustomExerciseForm
+                              exercise={ex}
+                              submitLabel="Salva"
+                              onCancel={() => setEditingId(null)}
+                              onSaved={(saved) => {
+                                setCustom((prev) => prev.map((e) => (e.id === saved.id ? saved : e)));
+                                setEditingId(null);
+                              }}
+                            />
                           ) : (
                             <>
                               <div className="flex items-center gap-2 min-w-0">
                                 <span className="text-sm text-foreground truncate">{ex.name}</span>
                                 {ex.custom && (
                                   <Badge variant="outline" className="text-[10px] h-5">Custom</Badge>
+                                )}
+                                {(ex.video_url || ex.video_path) && (
+                                  <Badge variant="outline" className="text-[10px] h-5">Video</Badge>
                                 )}
                               </div>
                               {ex.custom && (
@@ -251,7 +143,7 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
                                     variant="ghost"
                                     size="icon"
                                     className="h-7 w-7 text-muted-foreground hover:text-primary"
-                                    onClick={() => startEdit(ex)}
+                                    onClick={() => setEditingId(ex.id)}
                                     aria-label="Modifica esercizio"
                                   >
                                     <Pencil className="h-4 w-4" />

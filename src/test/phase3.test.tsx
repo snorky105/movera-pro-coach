@@ -187,7 +187,7 @@ describe("abbonamento", () => {
     expect(db.calls.some((c) => c.table === "my_billing")).toBe(false);
   });
   it("eliminando l'account l'abbonamento si chiude prima di tutto", async () => {
-    db.files = { "progress-photos": [], avatars: [] };
+    db.files = { "progress-photos": [], avatars: [], "exercise-videos": [] };
     show({ subscription: { plan: "pro", seats: 1, status: "active", current_period_end: null, cancel_at_period_end: false } }, "/app/account");
     fireEvent.click(await screen.findByRole("button", { name: "Elimina il mio account" }));
     type("Scrivi ELIMINA", "ELIMINA");
@@ -470,6 +470,36 @@ describe("scheda atleta", () => {
     fireEvent.click(within(screen.getByRole("form", { name: "Serie di Squat, gruppo 2" })).getByRole("button", { name: "Salva serie" }));
     await waitFor(() => expect(writes("upsert", "workout_set_logs")).toHaveLength(1));
     expect(writes("upsert")[0].args[0]).toMatchObject([{ workout_exercise_id: "e2", set_number: 1, reps: 12 }]);
+  });
+
+  it("coach: link e file per ogni esercizio; l'atleta li apre dalla scheda", async () => {
+    open("/app/coach/atleti/ath", ["coach"], { workout_plans: [workout("active")], athlete_assignments: [linked("coaching")] });
+    await openTab(/^Allenamento$/);
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    type("Link al video", "youtu.be/aaaaaaaaaaa");
+    const input = screen.getByLabelText("Carica video");
+    fireEvent.change(input, { target: { files: [new File(["x"], "a.avi", { type: "video/x-msvideo" })] } });
+    await screen.findByText(/Formato non supportato/);
+    expect(writes("upload")).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("Carica video"), { target: { files: [new File(["x"], "a.mp4", { type: "video/mp4" })] } });
+    await screen.findByText("Sostituisci video");
+    const path = writes("upload", "exercise-videos")[0].args[0];
+    expect(path).toMatch(/^me\/[0-9a-f-]{36}\.mp4$/);
+    click("Salva");
+    await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
+    const video = { video_url: "https://youtu.be/aaaaaaaaaaa", video_path: path };
+    expect(writes("rpc", "save_workout_plan")[0].args).toMatchObject([{ _plan: { blocks: [{ exercises: [video] }] } }]);
+    cleanup();
+
+    const plan = workout("active");
+    open("/app/atleta/schede", ["atleta"], { workout_plans: [{ ...plan, athlete_id: "me", blocks: [{ ...plan.blocks[0], exercises: [{ ...plan.blocks[0].exercises[0], ...video }] }] }] });
+    const watch = await screen.findByRole("button", { name: "Guarda su YouTube, Squat" });
+    expect(document.querySelector("iframe, video")).toBeNull();
+    fireEvent.click(watch);
+    expect(screen.getByTitle("Esecuzione: Squat")).toHaveAttribute("src", expect.stringContaining("youtube-nocookie.com/embed/aaaaaaaaaaa"));
+    click("Guarda l'esecuzione, Squat");
+    expect(await screen.findByLabelText("Esecuzione: Squat")).toHaveAttribute("src", "https://signed.example/a.jpg");
+    expect(db.signed[0]).toEqual(["exercise-videos", path, 3600]);
   });
 
   it("coach: un carico salvato in passato si può togliere", async () => {
@@ -905,8 +935,8 @@ describe("fase 6: account, ricerca, elenco atleti", () => {
     });
   });
 
-  it("account: si elimina solo scrivendo la parola, e prima spariscono le foto", async () => {
-    db.files = { "progress-photos": [{ id: "f", name: "a.jpg", created_at: "" }], avatars: [] };
+  it("account: si elimina solo scrivendo la parola, e prima spariscono i file", async () => {
+    db.files = { "progress-photos": [{ id: "f", name: "a.jpg", created_at: "" }], avatars: [], "exercise-videos": [{ id: "v", name: "b.mp4", created_at: "" }] };
     vi.spyOn(console, "error").mockImplementation(() => {}); // jsdom non naviga
     open("/app/account", ["atleta"]);
     fireEvent.click(await screen.findByRole("button", { name: "Elimina il mio account" }));
@@ -918,7 +948,7 @@ describe("fase 6: account, ricerca, elenco atleti", () => {
     fireEvent.click(confirm);
     await waitFor(() => expect(writes("rpc", "delete_my_account")).toHaveLength(1));
     const order = db.calls.filter((c) => c.op === "remove" || c.table === "delete_my_account").map((c) => c.table);
-    expect(order).toEqual(["progress-photos", "delete_my_account"]);
+    expect(order).toEqual(["progress-photos", "exercise-videos", "delete_my_account"]);
     expect(writes("remove")[0].args).toEqual([["me/a.jpg"]]);
     vi.mocked(console.error).mockRestore();
   });

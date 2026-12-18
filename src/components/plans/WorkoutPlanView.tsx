@@ -1,4 +1,5 @@
 import { VolumeSummary } from "@/components/plans/VolumeSummary";
+import { ExerciseVideo } from "@/components/ExerciseVideo";
 import { Badge } from "@/components/ui/badge";
 import { formatDistance, formatDuration } from "@/lib/effort";
 import { groupExercises } from "@/lib/exerciseGroups";
@@ -57,6 +58,7 @@ function ExerciseItem({ group, render }: { group: Exercise[]; render?: RenderExe
         </span>
       </div>
       {group.map((e, i) => e.notes && <p key={i} className="text-xs text-muted-foreground mt-1">{e.notes}</p>)}
+      {group.map((e, i) => <ExerciseVideo key={i} name={first.exercise_name} video_url={e.video_url} video_path={e.video_path} />)}
       {split ? (
         <ol aria-label={`Gruppi di serie di ${first.exercise_name}`} className="mt-2 space-y-3 border-l-2 border-border pl-4">
           {group.map((e, i) => (

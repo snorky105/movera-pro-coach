@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { MuscleFields } from "@/components/plans/MuscleFields";
 import { Field } from "@/components/plans/PlanFields";
 import { SetsFields } from "@/components/plans/SetsFields";
+import { VideoFields } from "@/components/plans/VideoFields";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { KINDS, type ExerciseKind } from "@/lib/effort";
@@ -78,6 +79,7 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, onChange, 
       <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => onChange({ groups: splitSets(e) })}>
         <Plus className="h-4 w-4" /> Serie con parametri diversi
       </Button>
+      <VideoFields name={e.exercise_name.trim()} value={e} onChange={onChange} />
       <MuscleFields exercise={e} index={index} onChange={onChange} />
       <Field label="Note" value={e.notes} onChange={(notes) => onChange({ notes })} />
     </div>

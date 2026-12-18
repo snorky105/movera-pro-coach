@@ -7,6 +7,7 @@ import {
   type ExerciseKind,
 } from "@/lib/effort";
 import { groupExercises } from "@/lib/exerciseGroups";
+import { NO_VIDEO, videoError, videoForm, videoPayload, type VideoForm, type VideoRow } from "@/lib/exerciseVideo";
 import { isMuscle, type Muscle } from "@/lib/muscles";
 import { parseNumber, rangeError, toInput } from "@/lib/numbers";
 import { restError, restLabel, restSeconds, tidyRest } from "@/lib/restText";
@@ -25,7 +26,7 @@ type Prescription = Pick<
   | "notes"
 >;
 /** Campi arrivati dopo: mancano nei modelli salvati prima che esistessero. */
-type Later = Pick<Tables<"workout_exercises">, "muscle" | "secondary_muscles" | "rest" | "techniques" | "technique_note" | "continues">;
+type Later = Pick<Tables<"workout_exercises">, "muscle" | "secondary_muscles" | "rest" | "techniques" | "technique_note" | "continues" | "video_url" | "video_path">;
 /** Blocco di una scheda, con gli id, o di un modello, senza. */
 export type BlockData = {
   id?: string;
@@ -59,7 +60,7 @@ export type ExerciseForm = {
   secondary: Muscle[] | null;
   /** Almeno uno; di più quando le serie hanno parametri diversi. */
   groups: SetsForm[];
-};
+} & VideoForm;
 export type BlockForm = { key: string; id?: string; title: string; notes: string; exercises: ExerciseForm[] };
 
 export type EffortField = "reps" | "load" | "distance" | "duration";
@@ -83,14 +84,15 @@ const newSets = (kind: ExerciseKind, values: Partial<SetsForm> = {}): SetsForm =
   key: crypto.randomUUID(),
 });
 
-type NewExercise = { muscle?: Muscle | null; sets?: Partial<SetsForm> };
-export const newExercise = (kind: ExerciseKind, exercise_name = "", { muscle = null, sets }: NewExercise = {}): ExerciseForm => ({
+type NewExercise = { muscle?: Muscle | null; sets?: Partial<SetsForm>; video?: VideoRow };
+export const newExercise = (kind: ExerciseKind, exercise_name = "", { muscle = null, sets, video = {} }: NewExercise = {}): ExerciseForm => ({
   key: crypto.randomUUID(),
   kind,
   exercise_name,
   notes: "",
   muscle,
   secondary: muscle && [],
+  ...videoForm(video),
   groups: [newSets(kind, sets)],
 });
 
@@ -122,6 +124,7 @@ export const toForm = (blocks?: BlockData[]): BlockForm[] =>
         notes: rows.map((e) => e.notes).filter(Boolean).join(". "),
         muscle: isMuscle(first.muscle) ? first.muscle : null,
         secondary: first.secondary_muscles?.filter(isMuscle) ?? null,
+        ...videoForm(rows.find((e) => e.video_url || e.video_path) ?? {}),
         groups: rows.map((e) => ({
           key: e.id ?? crypto.randomUUID(),
           id: e.id,
@@ -161,6 +164,8 @@ export const copyBlocks = (blocks: BlockData[]): BlockData[] =>
       muscle: e.muscle ?? null,
       secondary_muscles: e.secondary_muscles ?? null,
       continues: e.continues ?? false,
+      video_url: e.video_url ?? null,
+      video_path: e.video_path ?? null,
     })),
   }));
 
@@ -220,6 +225,8 @@ export function buildBlocks(blocks: BlockForm[]): { error?: string; blocks?: Jso
     for (const e of b.exercises) {
       const name = e.exercise_name.trim();
       if (!name) return { error: `${b.title}: c'è un esercizio senza nome.` };
+      const problem = videoError(name, e);
+      if (problem) return { error: problem };
       for (const [i, g] of e.groups.entries()) {
         const label = e.groups.length > 1 ? `${name}, gruppo ${i + 1}` : name;
         const n = numbersOf(e.kind, g);
@@ -230,8 +237,9 @@ export function buildBlocks(blocks: BlockForm[]): { error?: string; blocks?: Jso
             [n.rpe, { label: `${label}, RPE`, min: 1, max: 10 }],
           ]) ?? restError(label, g.rest) ?? effortError(label, n.distance_m, n.duration_s);
         if (invalid) return { error: invalid };
-        // Le note sono dell'esercizio: stanno sulla prima riga.
-        exercises.push({ id: g.id ?? null, ...contentOf(e, g), ...n, notes: (i === 0 && e.notes.trim()) || null });
+        // Note e video sono dell'esercizio: stanno sulla prima riga.
+        const video = videoPayload(i === 0 ? e : NO_VIDEO);
+        exercises.push({ id: g.id ?? null, ...contentOf(e, g), ...n, notes: (i === 0 && e.notes.trim()) || null, ...video });
       }
     }
     out.push({ id: b.id ?? null, title: b.title.trim(), notes: b.notes.trim() || null, exercises });

@@ -5,7 +5,7 @@ export default function Cookie() {
         <h1 className="font-display text-4xl md:text-5xl font-bold tracking-tight">
           Cookie Policy
         </h1>
-        <p className="text-sm text-muted-foreground">Ultimo aggiornamento: 17 dicembre 2026</p>
+        <p className="text-sm text-muted-foreground">Ultimo aggiornamento: 18 dicembre 2026</p>
       </header>
 
       <section className="space-y-4">
@@ -50,7 +50,9 @@ export default function Cookie() {
         <h2 className="font-display text-2xl font-bold">3. Servizi esterni</h2>
         <p className="text-muted-foreground leading-relaxed">
           Se scegli "Continua con Google" passi dal sito di Google, che può usare i propri cookie secondo le sue regole.
-          Lo stesso vale per Stripe quando paghi o gestisci l'abbonamento. Cloudflare, che distribuisce il sito, può usare cookie tecnici di sicurezza.
+          Lo stesso vale per Stripe quando paghi o gestisci l'abbonamento.
+          Se apri un video di YouTube da una scheda, Google riceve il tuo indirizzo IP e può salvare dati nel browser; prima del clic non viene contattato.
+          Cloudflare, che distribuisce il sito, può usare cookie tecnici di sicurezza.
         </p>
       </section>
 
