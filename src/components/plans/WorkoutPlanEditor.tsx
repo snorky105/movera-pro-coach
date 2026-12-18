@@ -18,6 +18,9 @@ import { plansKey, saveWorkoutPlan, type WorkoutPlan } from "@/lib/plans";
 import { saveTemplate, templatesKey, type WorkoutTemplate } from "@/lib/templates";
 import { formatMinutes, sessionMinutes } from "@/lib/training";
 import {
+  applyToDay,
+  blockErrors,
+  blockTips,
   buildBlocks,
   copyBlocks,
   draftExercises,
@@ -104,6 +107,7 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, w
       sets: preset?.sets,
       video: { video_url, video_path },
     });
+  const issues = [...blockErrors(blocks), ...blockTips(blocks)];
   const drafts = blocks.map((b) => ({ exercises: draftExercises(b) }));
 
   const build = (): { error?: string; value?: Values } => {
@@ -151,6 +155,7 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, w
           </div>
           {minutes !== null && <p className="text-sm text-muted-foreground">Durata stimata: circa {formatMinutes(minutes)}</p>}
           <Field label="Note del blocco" value={b.notes} onChange={(notes) => patchBlock(b.key, () => ({ notes }))} />
+          <ol className="divide-y divide-border/60">
           {b.exercises.map((e, ei) => (
             <ExerciseEditor
               key={e.key}
@@ -158,11 +163,14 @@ function WorkoutEditor({ title, description, queryKey, initial, dates = false, w
               index={ei}
               count={b.exercises.length}
               withLoad={withLoad}
+              issues={issues.filter((i) => i.exercise === e.key)}
+              onApplyToDay={() => patchBlock(b.key, (x) => ({ exercises: applyToDay(x.exercises, e) }))}
               onChange={(patch) => patchExercise(b.key, e.key, patch)}
               onMove={(to) => patchBlock(b.key, (x) => ({ exercises: move(x.exercises, ei, to) }))}
               onRemove={() => patchBlock(b.key, (x) => ({ exercises: x.exercises.filter((y) => y.key !== e.key) }))}
             />
           ))}
+          </ol>
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"

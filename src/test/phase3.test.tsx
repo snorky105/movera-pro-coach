@@ -429,6 +429,7 @@ describe("scheda atleta", () => {
     open("/app/coach/atleti/ath", ["coach"], { workout_plans: [workout("active")], athlete_assignments: [linked("coaching")] });
     await openTab(/^Allenamento$/);
     fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    click("Dettagli");
     fireEvent.click(screen.getByLabelText("Drop set"));
     type("Altra tecnica", "Serie della casa");
     click("Aggiungi tecnica");
@@ -449,6 +450,7 @@ describe("scheda atleta", () => {
     open("/app/coach/atleti/ath", ["coach"], { workout_plans: [workout("active")], athlete_assignments: [linked("coaching")] });
     await openTab(/^Allenamento$/);
     fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    click("Dettagli");
     click("Serie con parametri diversi");
     const second = within(screen.getByRole("group", { name: "Gruppo di serie 2" }));
     fireEvent.change(second.getByLabelText("Serie"), { target: { value: "3" } });
@@ -477,6 +479,7 @@ describe("scheda atleta", () => {
     open("/app/coach/atleti/ath", ["coach"], { workout_plans: [workout("active")], athlete_assignments: [linked("coaching")] });
     await openTab(/^Allenamento$/);
     fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    click("Dettagli");
     type("Link al video", "youtu.be/aaaaaaaaaaa");
     const input = screen.getByLabelText("Carica video");
     fireEvent.change(input, { target: { files: [new File(["x"], "a.avi", { type: "video/x-msvideo" })] } });
@@ -1063,6 +1066,7 @@ describe("fase 7: modelli e allenamenti per sport", () => {
     type("Distanza", "10km");
     fireEvent.blur(screen.getByLabelText("Distanza"));
     expect(screen.getByLabelText("Distanza")).toHaveValue("10 km");
+    click("Dettagli");
     fireEvent.keyDown(screen.getByLabelText("Tipo dell'esercizio 1"), { key: "Enter" });
     expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Forza", "A tempo o distanza"]);
     fireEvent.click(screen.getByRole("option", { name: "A tempo o distanza" }));
@@ -1337,6 +1341,7 @@ describe("volume, progressi e recupero", () => {
     type("Serie", "10");
     expect(volume()).toHaveTextContent("Quadricipiti 10Glutei 5");
     dialog.getByText("Durata stimata: circa 20 min");
+    click("Dettagli");
     type("Muscolo principale dell'esercizio 1", "Glutei");
     expect(volume()).toHaveTextContent("Glutei 10");
     expect(volume()).not.toHaveTextContent("Quadricipiti");

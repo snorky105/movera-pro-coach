@@ -8,7 +8,7 @@ import {
 } from "@/lib/effort";
 import { groupExercises } from "@/lib/exerciseGroups";
 import { NO_VIDEO, videoError, videoForm, videoPayload, type VideoForm, type VideoRow } from "@/lib/exerciseVideo";
-import { isMuscle, type Muscle } from "@/lib/muscles";
+import { isMuscle, normalizeName, type Muscle } from "@/lib/muscles";
 import { parseNumber, rangeError, toInput } from "@/lib/numbers";
 import { restError, restLabel, restSeconds, tidyRest } from "@/lib/restText";
 
@@ -216,33 +216,112 @@ export const draftExercises = (b: BlockForm) =>
     }),
   );
 
-/** Valida i blocchi e li converte nel formato di save_workout_plan. */
-export function buildBlocks(blocks: BlockForm[]): { error?: string; blocks?: Json } {
-  const out = [];
+export type IssueField = "title" | "name" | "video" | "sets" | "reps" | "load" | "rpe" | "rest" | EffortField;
+/** Un errore impedisce di salvare; un suggerimento no. */
+export type Issue = {
+  level: "error" | "tip";
+  /** Frase completa, che dice anche di quale esercizio si parla. */
+  message: string;
+  /** Solo il problema, da mostrare accanto al campo. */
+  text: string;
+  /** Chiavi del giorno, dell'esercizio e del gruppo di serie. */
+  block: string;
+  exercise?: string;
+  group?: string;
+  field?: IssueField;
+};
+
+const shortText = (message: string, label: string) => {
+  const text = message.startsWith(label) ? message.slice(label.length).replace(/^[,:]\s*/, "") : message;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+/** Tutti gli errori della scheda, nell'ordine in cui si leggono. */
+export function blockErrors(blocks: BlockForm[]): Issue[] {
+  const out: Issue[] = [];
   for (const b of blocks) {
-    if (!b.title.trim()) return { error: "Ogni blocco deve avere un titolo." };
-    const exercises = [];
+    const add = (message: string | null, field: IssueField, label = "", at: Pick<Issue, "exercise" | "group"> = {}) => {
+      if (message) out.push({ level: "error", message, text: shortText(message, label), block: b.key, field, ...at });
+    };
+    if (!b.title.trim()) add("Ogni giorno deve avere un nome.", "title");
     for (const e of b.exercises) {
       const name = e.exercise_name.trim();
-      if (!name) return { error: `${b.title}: c'è un esercizio senza nome.` };
-      const problem = videoError(name, e);
-      if (problem) return { error: problem };
+      const exercise = e.key;
+      if (!name) add(`${b.title}: c'è un esercizio senza nome.`, "name", b.title, { exercise });
+      add(videoError(name, e), "video", name, { exercise });
       for (const [i, g] of e.groups.entries()) {
         const label = e.groups.length > 1 ? `${name}, gruppo ${i + 1}` : name;
         const n = numbersOf(e.kind, g);
-        const invalid =
-          rangeError([
-            [n.sets, { label: `${label}, ${e.kind === "load" ? "serie" : "ripetute"}`, min: 1, max: 50, integer: true }],
-            [n.load_kg, { label: `${label}, carico`, min: 0, max: 9999 }],
-            [n.rpe, { label: `${label}, RPE`, min: 1, max: 10 }],
-          ]) ?? restError(label, g.rest) ?? effortError(label, n.distance_m, n.duration_s);
-        if (invalid) return { error: invalid };
-        // Note e video sono dell'esercizio: stanno sulla prima riga.
-        const video = videoPayload(i === 0 ? e : NO_VIDEO);
-        exercises.push({ id: g.id ?? null, ...contentOf(e, g), ...n, notes: (i === 0 && e.notes.trim()) || null, ...video });
+        const check = (message: string | null, field: IssueField) => add(message, field, label, { exercise, group: g.key });
+        check(rangeError([[n.sets, { label: `${label}, ${e.kind === "load" ? "serie" : "ripetute"}`, min: 1, max: 50, integer: true }]]), "sets");
+        check(rangeError([[n.load_kg, { label: `${label}, carico`, min: 0, max: 9999 }]]), "load");
+        check(rangeError([[n.rpe, { label: `${label}, RPE`, min: 1, max: 10 }]]), "rpe");
+        check(restError(label, g.rest), "rest");
+        check(effortError(label, n.distance_m, null), "distance");
+        check(effortError(label, null, n.duration_s), "duration");
       }
     }
-    out.push({ id: b.id ?? null, title: b.title.trim(), notes: b.notes.trim() || null, exercises });
   }
-  return { blocks: out };
+  return out;
 }
+
+/** Dimenticanze probabili: si segnalano, ma la scheda si salva lo stesso. */
+export function blockTips(blocks: BlockForm[]): Issue[] {
+  const out: Issue[] = [];
+  for (const b of blocks) {
+    const day = b.title.trim() || "Giorno senza nome";
+    const add = (text: string, message: string, at: Partial<Issue> = {}) => out.push({ level: "tip", text, message, block: b.key, ...at });
+    if (!b.exercises.length) add("Nessun esercizio.", `${day}: nessun esercizio.`);
+    const seen = new Set<string>();
+    for (const e of b.exercises) {
+      const name = e.exercise_name.trim();
+      if (!name) continue;
+      const id = normalizeName(name);
+      if (seen.has(id)) add("C'è già in questo giorno.", `${day}: ${name} compare più volte.`, { exercise: e.key });
+      seen.add(id);
+      const empty = e.groups.find((g) => (e.kind === "load" ? !g.reps.trim() : !g.distance.trim() && !g.duration.trim()));
+      if (empty) {
+        const missing = e.kind === "load" ? "mancano le ripetizioni" : "mancano distanza e durata";
+        add(`${missing.charAt(0).toUpperCase()}${missing.slice(1)}.`, `${day}, ${name}: ${missing}.`, { exercise: e.key, group: empty.key });
+      }
+    }
+  }
+  return out;
+}
+
+/** Valida i giorni e li converte nel formato di save_workout_plan. */
+export function buildBlocks(blocks: BlockForm[]): { error?: string; blocks?: Json } {
+  const [problem] = blockErrors(blocks);
+  if (problem) return { error: problem.message };
+  return {
+    blocks: blocks.map((b) => ({
+      id: b.id ?? null,
+      title: b.title.trim(),
+      notes: b.notes.trim() || null,
+      exercises: b.exercises.flatMap((e) =>
+        e.groups.map((g, i) => ({
+          id: g.id ?? null,
+          ...contentOf(e, g),
+          ...numbersOf(e.kind, g),
+          // Note e video sono dell'esercizio: stanno sulla prima riga.
+          notes: (i === 0 && e.notes.trim()) || null,
+          ...videoPayload(i === 0 ? e : NO_VIDEO),
+        })),
+      ),
+    })),
+  };
+}
+
+/** Il recupero, lo sforzo e le ripetizioni di un gruppo valgono per tutte le serie dell'esercizio. */
+export const applyToSets = (e: ExerciseForm, from: SetsForm): ExerciseForm["groups"] =>
+  e.groups.map((g) => ({ ...from, key: g.key, id: g.id, sets: g.sets }));
+
+/** Serie, ripetizioni, recupero e RPE di un esercizio per gli altri del giorno dello stesso tipo e con serie tutte uguali. */
+export const applyToDay = (exercises: ExerciseForm[], from: ExerciseForm): ExerciseForm[] => {
+  const [{ sets, reps, rest, rpe }] = from.groups;
+  return exercises.map((e) =>
+    e.key === from.key || e.kind !== from.kind || e.groups.length > 1
+      ? e
+      : { ...e, groups: [{ ...e.groups[0], sets, rest, rpe, ...(e.kind === "load" && { reps }) }] },
+  );
+};

@@ -1,18 +1,31 @@
+import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { PlanHeader } from "@/lib/planForm";
 
-export function Field({ label, value, onChange, className, ...input }: {
+export function Field({ label, value, onChange, className, error, ...input }: {
   label: string;
+  /** Problema da mostrare sotto il campo. */
+  error?: string;
   value: string;
   onChange: (value: string) => void;
 } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange">) {
+  const errorId = useId();
   return (
-    <label className={`block space-y-1.5 ${className ?? ""}`}>
-      <span className="text-xs font-medium">{label}</span>
-      <Input {...input} value={value} onChange={(e) => onChange(e.target.value)} />
-    </label>
+    <div className={className}>
+      <label className="block space-y-1.5">
+        <span className="text-xs font-medium">{label}</span>
+        <Input
+          {...input}
+          value={value}
+          aria-invalid={!!error || undefined}
+          aria-describedby={error ? errorId : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </label>
+      {error && <p id={errorId} className="mt-1 text-xs text-destructive">{error}</p>}
+    </div>
   );
 }
 
