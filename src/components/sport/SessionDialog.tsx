@@ -30,7 +30,7 @@ export function SessionDialog({ athleteId, sport: initial, session, onClose }: {
   const [minutes, setMinutes] = useState(toInput(session?.duration_min));
   const [rpe, setRpe] = useState(toInput(session?.rpe));
   const discipline = DISCIPLINES[sport];
-  const [distance, setDistance] = useState(session?.distance_m ? formatDistance(session.distance_m, discipline ?? "run") : "");
+  const [distance, setDistance] = useState(session?.distance_m ? formatDistance(session.distance_m, discipline === "swim") : "");
   const [notes, setNotes] = useState(session?.notes ?? "");
 
   const save = useMutation({
@@ -47,7 +47,7 @@ export function SessionDialog({ athleteId, sport: initial, session, onClose }: {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const duration = parseNumber(minutes);
-    const meters = discipline ? parseDistance(distance, discipline) : null;
+    const meters = discipline ? parseDistance(distance, discipline === "swim" ? "m" : "km") : null;
     const problem =
       !date || date > today
         ? "Scegli una data non futura."

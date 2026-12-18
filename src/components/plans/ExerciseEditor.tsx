@@ -7,10 +7,8 @@ import {
   formatDistance,
   formatDuration,
   KINDS,
-  paceToInput,
   parseDistance,
   parseDuration,
-  parsePace,
   tidy,
   type ExerciseKind,
 } from "@/lib/effort";
@@ -37,11 +35,11 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, onChange, 
     distance: (
       <Field
         key="distance"
-        label={KINDS[kind].distance}
-        placeholder={kind === "run" || kind === "bike" ? "10 km o 400 m" : "100 m"}
+        label="Distanza"
+        placeholder="400 m o 10 km"
         value={e.distance}
         onChange={(distance) => onChange({ distance })}
-        onBlur={() => onChange({ distance: tidy(e.distance, parseDistance(e.distance, kind), (m) => formatDistance(m, kind)) })}
+        onBlur={() => onChange({ distance: tidy(e.distance, parseDistance(e.distance), formatDistance) })}
       />
     ),
     duration: (
@@ -52,16 +50,6 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, onChange, 
         value={e.duration}
         onChange={(duration) => onChange({ duration })}
         onBlur={() => onChange({ duration: tidy(e.duration, parseDuration(e.duration), formatDuration) })}
-      />
-    ),
-    pace: (
-      <Field
-        key="pace"
-        label={KINDS[kind].pace ?? "Ritmo"}
-        placeholder={kind === "bike" ? "30" : kind === "swim" ? "1:45" : "5:00"}
-        value={e.pace}
-        onChange={(pace) => onChange({ pace })}
-        onBlur={() => onChange({ pace: tidy(e.pace, parsePace(e.pace, kind), (p) => paceToInput(p, kind)) })}
       />
     ),
   };
@@ -91,12 +79,11 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, onChange, 
           <span className="text-xs font-medium">Tipo</span>
           <Select
             value={kind}
-            // Il ritmo cambia unità con il tipo: non si può tenere il testo scritto.
-            onValueChange={(v) => onChange({ kind: v as ExerciseKind, pace: "" })}
+            onValueChange={(v) => onChange({ kind: v as ExerciseKind })}
           >
             <SelectTrigger aria-label={`Tipo dell'esercizio ${index + 1}`}><SelectValue /></SelectTrigger>
             <SelectContent>
-              {Object.entries(KINDS).map(([k, { label }]) => <SelectItem key={k} value={k}>{label}</SelectItem>)}
+              {Object.entries(KINDS).map(([k, label]) => <SelectItem key={k} value={k}>{label}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
@@ -116,7 +103,7 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, onChange, 
           <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => onChange({ load: "" })}>Togli</Button>
         </p>
       )}
-      {(kind === "load" || kind === "time") && <MuscleFields exercise={e} index={index} onChange={onChange} />}
+      <MuscleFields exercise={e} index={index} onChange={onChange} />
       <Field label="Note" value={e.notes} onChange={(notes) => onChange({ notes })} />
     </div>
   );

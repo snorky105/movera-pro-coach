@@ -67,7 +67,7 @@ export function SportSessions({ athleteId, own, sport, sessions }: {
         <Figure label="Tempo, questa settimana" value={week.minutes ? formatMinutes(week.minutes) : "0 min"} />
         <Figure label="Carico, questa settimana" value={formatNumber(week.load, 0)} />
         <Figure label="Carico medio, 4 settimane prima" value={formatNumber(usual, 0)} />
-        {done.map((k) => <Figure key={k} label={`${NAMES[k]}, questa settimana`} value={formatDistance(Math.round(meters[k]), k)} />)}
+        {done.map((k) => <Figure key={k} label={`${NAMES[k]}, questa settimana`} value={formatDistance(Math.round(meters[k]), k === "swim")} />)}
       </dl>
       {distances.error && <p className="text-sm text-destructive mb-3">Distanze delle schede non disponibili: {distances.error.message}</p>}
       {sessions.length === 0 ? (
@@ -114,7 +114,7 @@ export function SportSessions({ athleteId, own, sport, sessions }: {
                   <p className="text-muted-foreground tabular-nums">
                     {[
                       formatDate(s.session_date), formatMinutes(s.duration_min),
-                      s.distance_m && formatDistance(s.distance_m, DISCIPLINES[s.sport] ?? "run"),
+                      s.distance_m && formatDistance(s.distance_m, DISCIPLINES[s.sport] === "swim"),
                       `fatica ${s.rpe}`, `carico ${sessionLoad(s)}`,
                     ].filter(Boolean).join(", ")}
                   </p>

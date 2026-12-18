@@ -249,7 +249,7 @@ const workout = (status: string) => ({
     id: "b1", position: 0, title: "Giorno A", notes: null,
     exercises: [{
       id: "e1", position: 0, exercise_name: "Squat", kind: "load", sets: 2, reps: "5", load_kg: 100,
-      distance_m: null, duration_s: null, pace_s_km: null,
+      distance_m: null, duration_s: null,
       rest_seconds: 120, rpe: 8, notes: null,
     }],
   }],
@@ -895,15 +895,15 @@ describe("fase 6: account, ricerca, elenco atleti", () => {
 });
 
 describe("fase 7: modelli e allenamenti per sport", () => {
-  const sports = [{ id: "running", name: "Running", default_kind: "run" }];
+  const sports = [{ id: "running", name: "Running", default_kind: "time" }];
   const plain = { sets: null, reps: null, load_kg: null, duration_s: null, rest_seconds: null, rpe: null, notes: null };
-  const repeats = { ...plain, exercise_name: "Ripetute", kind: "run", sets: 2, distance_m: 400, pace_s_km: 270 };
+  const repeats = { ...plain, exercise_name: "Ripetute", kind: "time", sets: 2, distance_m: 400 };
   const template = {
     id: "t1", title: "Base 10 km", description: null, sport: "running",
     blocks: [{ title: "Martedì", notes: null, exercises: [repeats] }],
   };
 
-  it("crea un modello di corsa: lo sport propone distanza e ritmo", async () => {
+  it("crea un modello di corsa: lo sport propone distanza e durata", async () => {
     open("/app/coach/modelli", ["coach"], { sports });
     fireEvent.click(await screen.findByRole("button", { name: "Nuovo modello" }));
     expect(screen.queryByLabelText("Inizio")).toBeNull();
@@ -913,16 +913,18 @@ describe("fase 7: modelli e allenamenti per sport", () => {
     click("Esercizio");
     type("Esercizio 1", "Lento");
     expect(screen.queryByLabelText("Carico (kg)")).toBeNull();
-    type("Distanza (km)", "10");
-    fireEvent.blur(screen.getByLabelText("Distanza (km)"));
-    expect(screen.getByLabelText("Distanza (km)")).toHaveValue("10 km");
-    type("Ritmo (min/km)", "5:30");
+    type("Distanza", "10km");
+    fireEvent.blur(screen.getByLabelText("Distanza"));
+    expect(screen.getByLabelText("Distanza")).toHaveValue("10 km");
+    fireEvent.keyDown(screen.getByLabelText("Tipo dell'esercizio 1"), { key: "Enter" });
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Forza", "A tempo o distanza"]);
+    fireEvent.click(screen.getByRole("option", { name: "A tempo o distanza" }));
     click("Salva");
     await waitFor(() => expect(writes("insert", "workout_templates")).toHaveLength(1));
     const saved = writes("insert")[0].args[0] as { blocks: { id?: string; exercises: object[] }[] };
     expect(saved).toMatchObject({
       title: "10 km", sport: "running",
-      blocks: [{ exercises: [{ exercise_name: "Lento", kind: "run", sets: 1, distance_m: 10000, pace_s_km: 330 }] }],
+      blocks: [{ exercises: [{ exercise_name: "Lento", kind: "time", sets: 1, distance_m: 10000 }] }],
     });
     expect(JSON.stringify(saved)).not.toMatch(/"id"|start_date/);
   });
@@ -965,20 +967,19 @@ describe("fase 7: modelli e allenamenti per sport", () => {
     click("Salva");
     await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
     expect(writes("rpc")[0].args[0]).toMatchObject({
-      _athlete_id: "ath", _plan: { id: null, title: "Base 10 km", blocks: [{ id: null, exercises: [{ id: null, pace_s_km: 270 }] }] },
+      _athlete_id: "ath", _plan: { id: null, title: "Base 10 km", blocks: [{ id: null, exercises: [{ id: null, distance_m: 400 }] }] },
     });
   });
 
-  it("l'atleta registra distanza e tempo e vede il ritmo; non ha i modelli", async () => {
+  it("l'atleta registra distanza e tempo; non ha i modelli", async () => {
     const run = workout("active");
     open("/app/atleta/schede", ["atleta"], {
       workout_plans: [{ ...run, athlete_id: "me", blocks: [{ ...run.blocks[0], exercises: [{ ...repeats, id: "e1", position: 0 }] }] }],
     });
-    await screen.findByText("2 x 400 m, ritmo 4:30/km");
+    await screen.findByText("2 x 400 m");
     expect(screen.queryByLabelText("Serie 1, ripetizioni")).toBeNull();
     expect(screen.queryByRole("button", { name: /modello/i })).toBeNull();
     type("Serie 1, tempo in minuti e secondi", "1:44"); // la distanza è quella prevista
-    screen.getByText("4:20/km");
     type("Serie 2, distanza", "300");
     fireEvent.blur(screen.getByLabelText("Serie 2, distanza"));
     expect(screen.getByLabelText("Serie 2, distanza")).toHaveValue("300 m");
@@ -1234,7 +1235,7 @@ describe("volume, progressi e recupero", () => {
 });
 
 describe("il mio sport", () => {
-  const sports = [{ id: "running", name: "Running", default_kind: "run" }, { id: "tennis", name: "Tennis", default_kind: "load" }];
+  const sports = [{ id: "running", name: "Running", default_kind: "time" }, { id: "tennis", name: "Tennis", default_kind: "load" }];
   const run5k = (id: string, value: number, created_by = "me") => ({ id, athlete_id: created_by === "me" ? "me" : "ath", test: "run-5k", test_date: "2026-01-10", value, created_by });
   const session = { id: "s1", athlete_id: "me", sport: "tennis", session_date: today, is_match: true, duration_min: 90, rpe: 7, distance_m: null, notes: "6-4 6-3" };
 
@@ -1310,7 +1311,7 @@ describe("il mio sport", () => {
     click("Salva");
     await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
     const { _plan } = writes("rpc", "save_workout_plan")[0].args[0] as { _plan: { blocks: { exercises: object[] }[] } };
-    expect(_plan.blocks[0].exercises.at(-1)).toMatchObject({ exercise_name: "Ripetute 400 m", kind: "run", sets: 10, distance_m: 400, rest_seconds: 75 });
+    expect(_plan.blocks[0].exercises.at(-1)).toMatchObject({ exercise_name: "Ripetute 400 m", kind: "time", sets: 10, distance_m: 400, rest_seconds: 75 });
   });
 });
 

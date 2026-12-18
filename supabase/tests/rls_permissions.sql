@@ -679,16 +679,16 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('c0000000-0000-0000-0000-0000000000dd', 'pia@x', '{"role":"coach","full_name":"Pia"}');
 insert into athlete_assignments(athlete_id,professional_id,assignment_type,status) values
   ('a0000000-0000-0000-0000-0000000000cc','c0000000-0000-0000-0000-0000000000cc','coaching','active');
-select pg_temp.ok(pg_temp.chk($q$select default_kind = 'run' from sports where id='running'$q$)
+select pg_temp.ok(pg_temp.chk($q$select default_kind = 'time' from sports where id='running'$q$)
               and pg_temp.chk($q$select default_kind = 'load' from sports where id='powerlifting'$q$), 'ogni sport propone il suo tipo di esercizio');
 select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000000cc', $q$select save_workout_plan('a0000000-0000-0000-0000-0000000000cc',
   '{"title":"Ripetute","blocks":[{"title":"A","exercises":[{"exercise_name":"400","kind":"run","sets":6,"distance_m":400,"pace_s_km":270},{"exercise_name":"Squat","sets":3,"load_kg":80}]}]}')$q$) like 'OK:%'
-              and pg_temp.chk($q$select kind='run' and distance_m=400 and pace_s_km=270 from workout_exercises where exercise_name='400'$q$)
-              and pg_temp.chk($q$select kind='load' and distance_m is null from workout_exercises where exercise_name='Squat' and athlete_id='a0000000-0000-0000-0000-0000000000cc'$q$), 'scheda con distanza e ritmo');
+              and pg_temp.chk($q$select kind='time' and distance_m=400 and pace_s_km=270 from workout_exercises where exercise_name='400'$q$)
+              and pg_temp.chk($q$select kind='load' and distance_m is null from workout_exercises where exercise_name='Squat' and athlete_id='a0000000-0000-0000-0000-0000000000cc'$q$), 'i tipi tolti, mandati da un''app non aggiornata, diventano a tempo o distanza');
 select pg_temp.ok(pg_temp.try('c0000000-0000-0000-0000-0000000000cc', $q$select save_workout_plan(p.athlete_id, jsonb_build_object('id',p.id,'title',p.title,'blocks',
     jsonb_build_array(jsonb_build_object('id',b.id,'title','A','exercises',jsonb_build_array(jsonb_build_object('id',e.id,'exercise_name','400','sets',5))))))
   from workout_plans p join workout_blocks b on b.plan_id=p.id join workout_exercises e on e.block_id=b.id where e.exercise_name='400'$q$) like 'OK:%'
-              and pg_temp.chk($q$select sets=5 and kind='run' and distance_m=400 and pace_s_km=270 from workout_exercises where exercise_name='400'$q$), 'un''app non aggiornata non azzera distanza e ritmo');
+              and pg_temp.chk($q$select sets=5 and kind='time' and distance_m=400 and pace_s_km=270 from workout_exercises where exercise_name='400'$q$), 'un''app non aggiornata non azzera distanza e ritmo');
 select pg_temp.as_backend();
 update workout_plans set status='active' where title='Ripetute';
 select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000000cc', $q$insert into workout_set_logs(athlete_id,workout_exercise_id,exercise_name,set_number,distance_m,duration_s) select athlete_id,id,exercise_name,1,400,108 from workout_exercises where exercise_name='400'$q$) = 1

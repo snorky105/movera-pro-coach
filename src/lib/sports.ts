@@ -21,13 +21,9 @@ const TABATA = interval("Tabata 8 x 20/10", 20, 10, 8);
 const lift = (name: string, sets: number, reps: string, rest: number): Drill => [name, { kind: "load", sets: String(sets), reps, rest: String(rest) }];
 const timed = (name: string, sets: number, duration: string, rest: number): Drill => [name, { kind: "time", sets: String(sets), duration, rest: String(rest) }];
 const meters = (name: string, sets: number, distance: string, rest: number): Drill => [name, { kind: "time", sets: String(sets), distance, rest: String(rest) }];
-const run = (name: string, sets: number, effort: string, rest = 0): Drill => endurance("run", name, sets, effort, rest);
-const bike = (name: string, sets: number, effort: string, rest = 0): Drill => endurance("bike", name, sets, effort, rest);
-const swim = (name: string, sets: number, effort: string, rest = 0): Drill => endurance("swim", name, sets, effort, rest);
 /** `effort` è una distanza ("400 m") o una durata ("20:00"). */
-function endurance(kind: "run" | "bike" | "swim", name: string, sets: number, effort: string, rest: number): Drill {
-  return [name, { kind, sets: String(sets), [effort.includes(":") ? "duration" : "distance"]: effort, rest: rest ? String(rest) : "" }];
-}
+const endurance = (name: string, sets: number, effort: string, rest = 0): Drill =>
+  [name, { kind: "time", sets: String(sets), [effort.includes(":") ? "duration" : "distance"]: effort, rest: rest ? String(rest) : "" }];
 
 const GENERIC: SportConfig = { tests: ["hr-max", "hr-rest", "cooper", "push-ups", "plank"], tools: ["hr", "vo2"], timers: [TABATA], drills: [] };
 
@@ -76,7 +72,7 @@ const CONFIG: Record<string, SportConfig> = {
     tools: ["run", "race", "hr"],
     timers: [interval("Stazioni 8 x 4:00/1:00", 240, 60, 8), interval("EMOM 20", 60, 0, 20)],
     drills: [
-      run("Corsa tra le stazioni", 8, "1 km", 60), meters("SkiErg", 4, "1000 m", 90), meters("Spinta della slitta", 4, "50 m", 90),
+      endurance("Corsa tra le stazioni", 8, "1 km", 60), meters("SkiErg", 4, "1000 m", 90), meters("Spinta della slitta", 4, "50 m", 90),
       meters("Trazione della slitta", 4, "50 m", 90), meters("Burpee broad jump", 3, "80 m", 120), meters("Vogatore", 4, "1000 m", 90),
       meters("Farmer's carry", 4, "200 m", 90), meters("Affondi con sacco", 3, "100 m", 120), lift("Wall ball", 4, "25", 60),
     ],
@@ -105,8 +101,8 @@ const CONFIG: Record<string, SportConfig> = {
     tools: ["run", "race", "hr", "vo2"],
     timers: [interval("30/30 x 12", 30, 30, 12), interval("1:00/1:00 x 10", 60, 60, 10), interval("3:00/2:00 x 5", 180, 120, 5)],
     drills: [
-      run("Corsa lenta", 1, "10 km"), run("Lungo", 1, "18 km"), run("Corsa media", 1, "8 km"), run("Ritmo soglia", 3, "10:00", 120),
-      run("Ripetute 400 m", 10, "400 m", 75), run("Ripetute 1000 m", 6, "1 km", 120), run("Allunghi", 6, "100 m", 60), run("Salite brevi", 8, "0:15", 90),
+      endurance("Corsa lenta", 1, "10 km"), endurance("Lungo", 1, "18 km"), endurance("Corsa media", 1, "8 km"), endurance("Ritmo soglia", 3, "10:00", 120),
+      endurance("Ripetute 400 m", 10, "400 m", 75), endurance("Ripetute 1000 m", 6, "1 km", 120), endurance("Allunghi", 6, "100 m", 60), endurance("Salite brevi", 8, "0:15", 90),
       timed("Skip e andature", 4, "0:30", 30), lift("Calf su una gamba", 3, "12", 60),
     ],
   },
@@ -115,7 +111,7 @@ const CONFIG: Record<string, SportConfig> = {
     tools: ["climb", "run", "hr"],
     timers: [interval("Salite 2:00/2:00 x 8", 120, 120, 8), interval("30/30 x 12", 30, 30, 12)],
     drills: [
-      run("Uscita lunga su sentiero", 1, "20 km"), run("Ripetute in salita", 6, "3:00", 180), run("Discesa tecnica", 5, "2:00", 120),
+      endurance("Uscita lunga su sentiero", 1, "20 km"), endurance("Ripetute in salita", 6, "3:00", 180), endurance("Discesa tecnica", 5, "2:00", 120),
       timed("Camminata veloce in salita", 3, "10:00", 180), timed("Sedia al muro", 4, "1:00", 60), lift("Step up con zaino", 4, "12", 90),
       lift("Squat eccentrico lento", 4, "8", 120), lift("Calf su gradino", 4, "15", 60),
     ],
@@ -125,8 +121,8 @@ const CONFIG: Record<string, SportConfig> = {
     tools: ["jump", "percent", "race"],
     timers: [interval("Tecnica 8 x 30/90", 30, 90, 8)],
     drills: [
-      run("Sprint dai blocchi", 6, "30 m", 180), run("Sprint lanciato", 4, "30 m", 240), run("Resistenza alla velocità", 4, "150 m", 360),
-      run("Ripetute 200 m", 6, "200 m", 180), timed("Skip e andature", 4, "0:20", 60), lift("Balzi alternati", 4, "10", 120),
+      endurance("Sprint dai blocchi", 6, "30 m", 180), endurance("Sprint lanciato", 4, "30 m", 240), endurance("Resistenza alla velocità", 4, "150 m", 360),
+      endurance("Ripetute 200 m", 6, "200 m", 180), timed("Skip e andature", 4, "0:20", 60), lift("Balzi alternati", 4, "10", 120),
       lift("Salto su box", 4, "5", 120), lift("Girata al petto", 4, "3", 150), lift("Lanci dorsali con palla medica", 4, "6", 90),
     ],
   },
@@ -135,8 +131,8 @@ const CONFIG: Record<string, SportConfig> = {
     tools: ["power", "hr"],
     timers: [interval("40/20 x 10", 40, 20, 10), interval("5:00/5:00 x 5", 300, 300, 5), interval("Soglia 2 x 20:00/5:00", 1200, 300, 2)],
     drills: [
-      bike("Fondo lento", 1, "60 km"), bike("Soglia", 2, "20:00", 300), bike("Sweet spot", 3, "15:00", 300), bike("VO2max", 5, "4:00", 240),
-      bike("Sprint", 6, "0:15", 225), bike("Salita a bassa cadenza", 5, "6:00", 180), bike("Agilità ad alta cadenza", 5, "3:00", 120),
+      endurance("Fondo lento", 1, "60 km"), endurance("Soglia", 2, "20:00", 300), endurance("Sweet spot", 3, "15:00", 300), endurance("VO2max", 5, "4:00", 240),
+      endurance("Sprint", 6, "0:15", 225), endurance("Salita a bassa cadenza", 5, "6:00", 180), endurance("Agilità ad alta cadenza", 5, "3:00", 120),
       lift("Squat bulgaro", 3, "10", 90), timed("Plank", 3, "1:00", 45),
     ],
   },
@@ -145,9 +141,9 @@ const CONFIG: Record<string, SportConfig> = {
     tools: ["swim"],
     timers: [interval("Elastici a secco 40/20 x 8", 40, 20, 8)],
     drills: [
-      swim("Riscaldamento sciolto", 1, "400 m"), swim("Ripetute 100 m stile", 10, "100 m", 20), swim("Ripetute 50 m veloci", 8, "50 m", 45),
-      swim("Serie a ritmo soglia", 5, "200 m", 30), swim("Gambe con tavoletta", 6, "50 m", 20), swim("Braccia con pull buoy", 4, "100 m", 20),
-      swim("Tecnica: pugni chiusi", 6, "50 m", 20), swim("Defaticamento", 1, "200 m"), lift("Extrarotazioni con elastico", 3, "15", 45),
+      endurance("Riscaldamento sciolto", 1, "400 m"), endurance("Ripetute 100 m stile", 10, "100 m", 20), endurance("Ripetute 50 m veloci", 8, "50 m", 45),
+      endurance("Serie a ritmo soglia", 5, "200 m", 30), endurance("Gambe con tavoletta", 6, "50 m", 20), endurance("Braccia con pull buoy", 4, "100 m", 20),
+      endurance("Tecnica: pugni chiusi", 6, "50 m", 20), endurance("Defaticamento", 1, "200 m"), lift("Extrarotazioni con elastico", 3, "15", 45),
     ],
   },
   triathlon: {
@@ -155,8 +151,8 @@ const CONFIG: Record<string, SportConfig> = {
     tools: ["swim", "power", "run", "race", "hr"],
     timers: [interval("40/20 x 10", 40, 20, 10), interval("3:00/2:00 x 5", 180, 120, 5)],
     drills: [
-      swim("Serie a ritmo soglia", 5, "200 m", 30), swim("Nuoto continuo", 1, "1500 m"), bike("Soglia", 2, "20:00", 300), bike("Lungo in bici", 1, "80 km"),
-      bike("Combinato: bici", 1, "40 km"), run("Combinato: corsa dopo la bici", 1, "5 km"), run("Ripetute 1000 m", 5, "1 km", 120), run("Lungo", 1, "15 km"),
+      endurance("Serie a ritmo soglia", 5, "200 m", 30), endurance("Nuoto continuo", 1, "1500 m"), endurance("Soglia", 2, "20:00", 300), endurance("Lungo in bici", 1, "80 km"),
+      endurance("Combinato: bici", 1, "40 km"), endurance("Combinato: corsa dopo la bici", 1, "5 km"), endurance("Ripetute 1000 m", 5, "1 km", 120), endurance("Lungo", 1, "15 km"),
     ],
   },
   football: {
@@ -164,7 +160,7 @@ const CONFIG: Record<string, SportConfig> = {
     tools: ["vo2", "jump", "hr", "percent"],
     timers: [interval("Intermittente 15/15 x 12", 15, 15, 12), interval("Partitelle 4 x 4:00/3:00", 240, 180, 4)],
     drills: [
-      run("Sprint ripetuti", 6, "30 m", 30), run("Sprint con cambio di direzione", 6, "40 m", 45), timed("Intermittente 15/15", 12, "0:15", 15),
+      endurance("Sprint ripetuti", 6, "30 m", 30), endurance("Sprint con cambio di direzione", 6, "40 m", 45), timed("Intermittente 15/15", 12, "0:15", 15),
       timed("Partitella 4 contro 4", 4, "4:00", 180), timed("Possesso palla", 3, "5:00", 120), timed("Copenhagen plank", 3, "0:20", 45),
       lift("Nordic hamstring", 3, "5", 120), lift("Balzi monopodalici", 3, "6", 90),
     ],
@@ -174,7 +170,7 @@ const CONFIG: Record<string, SportConfig> = {
     tools: ["jump", "vo2", "hr", "percent"],
     timers: [interval("Tiro 10 x 60/30", 60, 30, 10), interval("Quarti 4 x 10:00/2:00", 600, 120, 4)],
     drills: [
-      run("Suicidi sul campo", 5, "0:30", 60), timed("Scivolamenti difensivi", 5, "0:30", 30), timed("Serie di tiro in movimento", 6, "1:00", 30),
+      endurance("Suicidi sul campo", 5, "0:30", 60), timed("Scivolamenti difensivi", 5, "0:30", 30), timed("Serie di tiro in movimento", 6, "1:00", 30),
       timed("Contropiede 3 contro 2", 4, "3:00", 90), lift("Salto su box", 4, "5", 90), lift("Drop jump", 4, "5", 120), lift("Trap bar deadlift", 4, "5", 150),
     ],
   },
@@ -192,7 +188,7 @@ const CONFIG: Record<string, SportConfig> = {
     tools: ["jump", "vo2", "percent"],
     timers: [interval("Contatto 6 x 40/80", 40, 80, 6), interval("Intermittente 15/15 x 12", 15, 15, 12)],
     drills: [
-      run("Bronco", 1, "1200 m"), run("Sprint ripetuti", 6, "40 m", 40), meters("Spinta della slitta", 5, "20 m", 90), timed("Placcaggi allo scudo", 5, "0:40", 80),
+      endurance("Bronco", 1, "1200 m"), endurance("Sprint ripetuti", 6, "40 m", 40), meters("Spinta della slitta", 5, "20 m", 90), timed("Placcaggi allo scudo", 5, "0:40", 80),
       timed("Spinta in mischia", 5, "0:10", 90), lift("Girata al petto", 4, "3", 150), meters("Farmer's carry", 4, "40 m", 90), timed("Isometria del collo", 4, "0:15", 45),
     ],
   },
@@ -201,7 +197,7 @@ const CONFIG: Record<string, SportConfig> = {
     tools: ["jump", "vo2", "hr"],
     timers: [interval("Scambi 12 x 15/25", 15, 25, 12), interval("Cesto 8 x 60/60", 60, 60, 8)],
     drills: [
-      timed("Cesto: diritto e rovescio", 8, "1:00", 60), timed("Serie di servizi", 5, "3:00", 60), timed("Spostamenti laterali", 8, "0:20", 25), run("Sprint a rete", 8, "10 m", 25),
+      timed("Cesto: diritto e rovescio", 8, "1:00", 60), timed("Serie di servizi", 5, "3:00", 60), timed("Spostamenti laterali", 8, "0:20", 25), endurance("Sprint a rete", 8, "10 m", 25),
       timed("Split step e reazione", 6, "0:20", 40), lift("Lanci laterali con palla medica", 4, "8", 60), lift("Extrarotazioni con elastico", 3, "15", 45), lift("Affondo laterale", 3, "10", 75),
     ],
   },
@@ -211,7 +207,7 @@ const CONFIG: Record<string, SportConfig> = {
     timers: [interval("Scambi 12 x 20/20", 20, 20, 12), interval("Cesto 8 x 60/60", 60, 60, 8)],
     drills: [
       timed("Uscita di parete", 8, "1:00", 45), timed("Volée a rete", 8, "0:45", 45), timed("Bandeja e víbora", 6, "1:00", 60), timed("Smash", 5, "0:45", 60),
-      run("Salita a rete e recupero", 8, "20 m", 30), lift("Lanci laterali con palla medica", 4, "8", 60), lift("Extrarotazioni con elastico", 3, "15", 45), lift("Affondo laterale", 3, "10", 75),
+      endurance("Salita a rete e recupero", 8, "20 m", 30), lift("Lanci laterali con palla medica", 4, "8", 60), lift("Extrarotazioni con elastico", 3, "15", 45), lift("Affondo laterale", 3, "10", 75),
     ],
   },
   combat: {

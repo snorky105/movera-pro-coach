@@ -40,8 +40,8 @@ describe("muscoli dal nome", () => {
 });
 
 describe("volume", () => {
-  it("una serie al principale, mezza ai secondari; corsa esclusa, sconosciuti segnalati", () => {
-    const v = volumeOf([lift("Panca piana", 4), lift("Curl manubri", 3), lift("Boh", 3), lift("", 5), lift("Squat", null), { ...lift("Corsa", 1), kind: "run" }]);
+  it("una serie al principale, mezza ai secondari; sconosciuti segnalati solo se di forza", () => {
+    const v = volumeOf([lift("Panca piana", 4), lift("Curl manubri", 3), lift("Boh", 3), lift("", 5), lift("Squat", null), { ...lift("Corsa", 1), kind: "time" }]);
     expect(v).toEqual({ sets: { Petto: 4, Tricipiti: 2, Spalle: 2, Bicipiti: 3 }, unknown: ["Boh"] });
   });
   it("le serie fatte usano i muscoli della scheda, ma non se l'esercizio è stato sostituito", () => {
@@ -59,7 +59,7 @@ describe("volume", () => {
 });
 
 describe("durata stimata", () => {
-  const ex = { kind: "load" as const, sets: 4, reps: "8-12", distance_m: null, duration_s: null, pace_s_km: null, rest_seconds: 120 };
+  const ex = { kind: "load" as const, sets: 4, reps: "8-12", distance_m: null, duration_s: null, rest_seconds: 120 };
   it("legge le ripetizioni in ogni forma", () => {
     expect(["10", "8-12", "12/10/8", "6+6", "30 sec", "max", null].map(repsSeconds)).toEqual([30, 30, 30, 36, 30, 30, 30]);
   });
@@ -67,7 +67,11 @@ describe("durata stimata", () => {
     expect(sessionMinutes([])).toBeNull();
     // 4x30 + 3x120 = 480 s a esercizio, più 4 cambi da 120 s: 48 minuti.
     expect(sessionMinutes([ex, ex, ex, ex, ex])).toBe(50);
-    expect(sessionMinutes([{ ...ex, kind: "run", sets: 1, reps: null, distance_m: 10000, pace_s_km: 300, rest_seconds: null }])).toBe(50);
+    // 6x400 m a mezzo secondo al metro più 5x90: 1650 s.
+    expect(sessionMinutes([{ ...ex, kind: "time", sets: 6, reps: null, distance_m: 400, rest_seconds: 90 }])).toBe(30);
+    const long = { ...ex, kind: "time" as const, sets: 1, reps: null, distance_m: 10000, rest_seconds: null };
+    expect(sessionMinutes([ex, long])).toBeNull(); // a piedi o in bici? non si sa
+    expect(sessionMinutes([{ ...long, duration_s: 3000 }])).toBe(50);
     expect([45, 60, 75].map(formatMinutes)).toEqual(["45 min", "1 h", "1 h 15 min"]);
   });
 });

@@ -2,11 +2,8 @@ import type { Json, Tables } from "@/integrations/supabase/types";
 import {
   formatDistance,
   formatDuration,
-  KINDS,
-  paceToInput,
   parseDistance,
   parseDuration,
-  parsePace,
   type ExerciseKind,
 } from "@/lib/effort";
 import { isMuscle, type Muscle } from "@/lib/muscles";
@@ -21,7 +18,6 @@ type Prescription = Pick<
   | "load_kg"
   | "distance_m"
   | "duration_s"
-  | "pace_s_km"
   | "rest_seconds"
   | "rpe"
   | "notes"
@@ -46,7 +42,6 @@ export type ExerciseForm = {
   load: string;
   distance: string;
   duration: string;
-  pace: string;
   rest: string;
   rpe: string;
   notes: string;
@@ -56,13 +51,10 @@ export type ExerciseForm = {
 };
 export type BlockForm = { key: string; id?: string; title: string; notes: string; exercises: ExerciseForm[] };
 
-export type EffortField = "reps" | "load" | "distance" | "duration" | "pace";
+export type EffortField = "reps" | "load" | "distance" | "duration";
 /** Campi che hanno senso per ogni tipo; gli altri non si mostrano e non si salvano. */
 export const KIND_FIELDS: Record<ExerciseKind, EffortField[]> = {
   load: ["reps", "load"],
-  run: ["distance", "duration", "pace"],
-  swim: ["distance", "duration", "pace"],
-  bike: ["distance", "duration", "pace"],
   time: ["duration", "distance", "load"],
 };
 
@@ -75,7 +67,6 @@ export const newExercise = (kind: ExerciseKind, exercise_name = "", muscle: Musc
   load: "",
   distance: "",
   duration: "",
-  pace: "",
   rest: "",
   rpe: "",
   notes: "",
@@ -104,9 +95,8 @@ export const toForm = (blocks?: BlockData[]): BlockForm[] =>
       sets: toInput(e.sets),
       reps: e.reps ?? "",
       load: toInput(e.load_kg),
-      distance: e.distance_m === null ? "" : formatDistance(e.distance_m, e.kind),
+      distance: e.distance_m === null ? "" : formatDistance(e.distance_m),
       duration: e.duration_s === null ? "" : formatDuration(e.duration_s),
-      pace: paceToInput(e.pace_s_km, e.kind),
       rest: toInput(e.rest_seconds),
       rpe: toInput(e.rpe),
       notes: e.notes ?? "",
@@ -128,7 +118,6 @@ export const copyBlocks = (blocks: BlockData[]): BlockData[] =>
       load_kg: e.load_kg,
       distance_m: e.distance_m,
       duration_s: e.duration_s,
-      pace_s_km: e.pace_s_km,
       rest_seconds: e.rest_seconds,
       rpe: e.rpe,
       notes: e.notes,
@@ -154,9 +143,8 @@ const numbersOf = (e: ExerciseForm) => {
   return {
     sets: parseNumber(e.sets),
     load_kg: uses("load") ? parseNumber(e.load) : null,
-    distance_m: uses("distance") ? parseDistance(e.distance, e.kind) : null,
+    distance_m: uses("distance") ? parseDistance(e.distance) : null,
     duration_s: uses("duration") ? parseDuration(e.duration) : null,
-    pace_s_km: uses("pace") ? parsePace(e.pace, e.kind) : null,
     rest_seconds: parseNumber(e.rest),
     rpe: parseNumber(e.rpe),
   };
@@ -197,8 +185,6 @@ export function buildBlocks(blocks: BlockForm[]): { error?: string; blocks?: Jso
           [n.rpe, { label: `${name}, RPE`, min: 1, max: 10 }],
         ]) ?? effortError(name, n.distance_m, n.duration_s);
       if (invalid) return { error: invalid };
-      if (outside(n.pace_s_km, { min: 20, max: 10_000 }))
-        return { error: `${name}: controlla il valore di "${KINDS[e.kind].pace}".` };
       exercises.push({
         id: e.id ?? null,
         ...contentOf(e),

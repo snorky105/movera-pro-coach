@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/dates";
-import { describePace, formatDistance, formatDuration, KINDS, parseDistance, parseDuration, tidy } from "@/lib/effort";
+import { formatDistance, formatDuration, parseDistance, parseDuration, tidy } from "@/lib/effort";
 import { parseNumber, rangeError, toInput } from "@/lib/numbers";
 import type { WorkoutExercise } from "@/lib/plans";
 import { unwrap } from "@/lib/query";
@@ -35,7 +35,7 @@ export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
       return {
         reps: toInput(log.reps),
         load: toInput(log.load_kg),
-        distance: log.distance_m === null ? "" : formatDistance(log.distance_m, kind),
+        distance: log.distance_m === null ? "" : formatDistance(log.distance_m),
         duration: log.duration_s === null ? "" : formatDuration(log.duration_s),
       };
     });
@@ -48,13 +48,13 @@ export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
   const show = {
     reps: kind === "load" || has("reps"),
     load: kind === "load" || kind === "time" || has("load"),
-    distance: !!KINDS[kind].pace || (kind === "time" && exercise.distance_m !== null) || has("distance"),
+    distance: (kind === "time" && exercise.distance_m !== null) || has("distance"),
     duration: kind !== "load" || has("duration"),
   };
 
-  // Nelle ripetute brevi "400" sono metri, anche per chi corre.
+  // Chi deve fare 10 km e scrive "9" intende chilometri.
   const prescribed = exercise.distance_m;
-  const readDistance = (text: string) => parseDistance(text, prescribed !== null && prescribed < 1000 ? "time" : kind);
+  const readDistance = (text: string) => parseDistance(text, prescribed !== null && prescribed >= 1000 ? "km" : "m");
   /** Chi scrive solo il tempo ha percorso la distanza prevista, mostrata nel campo vuoto. */
   const effort = (s: SetForm) => {
     const duration_s = parseDuration(s.duration);
@@ -130,7 +130,7 @@ export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
     <form onSubmit={submit} noValidate className="mt-3 space-y-3" aria-label={`Serie di ${exercise.exercise_name}`}>
       {previous.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          Ultima volta ({formatDate(previous[0].log_date)}): {describeSets(previous, kind)}
+          Ultima volta ({formatDate(previous[0].log_date)}): {describeSets(previous)}
         </p>
       )}
       <div className="flex flex-wrap gap-3">
@@ -146,21 +146,18 @@ export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
                 onChange={(e) => patch(i, { [field]: e.target.value })}
                 onBlur={() => {
                   if (field === "distance")
-                    patch(i, { distance: tidy(s.distance, readDistance(s.distance), (m) => formatDistance(m, kind)) });
+                    patch(i, { distance: tidy(s.distance, readDistance(s.distance), formatDistance) });
                   if (field === "duration") patch(i, { duration: tidy(s.duration, parseDuration(s.duration), formatDuration) });
                 }}
               />
             );
-          const { distance_m, duration_s } = effort(s);
-          const pace = describePace(distance_m, duration_s, kind);
           return (
             <div key={i} className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-muted-foreground w-4 text-right">{i + 1}</span>
               {input("reps", "ripetizioni", "rip.", "w-16", "numeric")}
-              {input("distance", "distanza", prescribed !== null ? formatDistance(prescribed, kind) : KINDS[kind].distance.includes("km") ? "km" : "metri", "w-[5.25rem]")}
+              {input("distance", "distanza", prescribed !== null ? formatDistance(prescribed) : "metri", "w-[5.25rem]")}
               {input("duration", "tempo in minuti e secondi", "min:sec", "w-[5.25rem]")}
               {input("load", "carico in kg", "kg", "w-16", "decimal")}
-              {pace && <span className="text-xs text-muted-foreground tabular-nums">{pace}</span>}
             </div>
           );
         })}

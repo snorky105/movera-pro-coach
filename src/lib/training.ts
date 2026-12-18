@@ -20,7 +20,7 @@ type CountedExercise = {
 };
 export type Volume = { sets: Partial<Record<Muscle, number>>; unknown: string[] };
 
-/** Serie per muscolo. Corsa, nuoto e bici restano fuori; `unknown` sono gli esercizi di forza senza muscolo. */
+/** Serie per muscolo; `unknown` sono gli esercizi di forza senza muscolo. */
 export function volumeOf(exercises: CountedExercise[]): Volume {
   const sets: Volume["sets"] = {};
   const unknown = new Set<string>();
@@ -28,7 +28,7 @@ export function volumeOf(exercises: CountedExercise[]): Volume {
   for (const e of exercises) {
     const name = e.exercise_name.trim();
     const count = e.sets;
-    if (!name || !count || (e.kind !== "load" && e.kind !== "time")) continue;
+    if (!name || !count) continue;
     const worked = musclesOf(e);
     if (worked) {
       add(worked.primary, count);
@@ -47,8 +47,9 @@ const DEFAULT_REPS = 10;
 export const DEFAULT_REST = 90;
 /** Tra un esercizio e l'altro: spostarsi, preparare i pesi, serie di avvicinamento. */
 const CHANGE_SECONDS = 120;
-/** Secondi al km quando la scheda non indica il ritmo. */
-const DEFAULT_PACE: Record<ExerciseKind, number> = { load: 500, time: 500, run: 360, swim: 1200, bike: 120 };
+/** Sulle distanze brevi (slitte, trasporti, scatti) l'errore è piccolo: mezzo secondo al metro. */
+const SECONDS_PER_METER = 0.5;
+const SHORT_METERS = 1000;
 
 const average = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 
@@ -72,16 +73,19 @@ type TimedExercise = {
   reps: string | null;
   distance_m: number | null;
   duration_s: number | null;
-  pace_s_km: number | null;
   rest_seconds: number | null;
 };
 
-/** Minuti stimati di un allenamento, arrotondati a 5. null se non ci sono esercizi. */
+/**
+ * Minuti stimati di un allenamento, arrotondati a 5. null se non ci sono esercizi o se c'è una
+ * distanza lunga senza durata: a piedi, in bici o in acqua i tempi sono troppo diversi.
+ */
 export function sessionMinutes(exercises: TimedExercise[]): number | null {
-  if (!exercises.length) return null;
+  const unknown = (e: TimedExercise) => !e.duration_s && (e.distance_m ?? 0) >= SHORT_METERS;
+  if (!exercises.length || exercises.some(unknown)) return null;
   const seconds = exercises.reduce((total, e) => {
     const sets = e.sets || 1;
-    const byDistance = e.distance_m && (e.distance_m * (e.pace_s_km || DEFAULT_PACE[e.kind])) / 1000;
+    const byDistance = e.distance_m && e.distance_m * SECONDS_PER_METER;
     const work = e.duration_s || byDistance || (e.kind === "load" ? repsSeconds(e.reps) : 60);
     const rest = e.rest_seconds ?? (e.kind === "load" ? DEFAULT_REST : 0);
     return total + sets * work + (sets - 1) * rest;

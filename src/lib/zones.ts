@@ -23,7 +23,7 @@ export type ToolResult = {
 
 const kg = (n: number) => `${formatNumber(n)} kg`;
 const plate = (n: number) => Math.round(n / 2.5) * 2.5;
-const runPace = (secondsPerKm: number) => formatPace(secondsPerKm, "run");
+const runPace = (secondsPerKm: number) => formatPace(secondsPerKm, "km");
 
 /** Tempo previsto su un'altra distanza (Riegel). */
 export const riegel = (seconds: number, from: number, to: number) => seconds * (to / from) ** 1.06;
@@ -180,7 +180,7 @@ const TOOLS: Record<ToolId, (c: Context) => ToolResult> = {
     if (!t200 || !t400) return { title, missing: "Servono i tempi sui 200 m e sui 400 m, meglio se fatti lo stesso giorno." };
     const css = (t400 - t200) / 2; // secondi ogni 100 m
     if (css < t200 / 2) return { title, missing: "I tempi sui 200 m e sui 400 m non sono coerenti: ripeti i due test vicini tra loro." };
-    const pace = (s: number) => formatPace(s * 10, "swim");
+    const pace = (s: number) => formatPace(s, "100 m");
     return {
       title,
       head: ["Zona", "Ritmo"],

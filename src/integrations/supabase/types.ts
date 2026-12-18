@@ -1576,6 +1576,7 @@ export type Database = {
           exercise_name: string
           id: string
           kind: Database["public"]["Enums"]["exercise_kind"]
+          legacy_kind: string | null
           load_kg: number | null
           muscle: string | null
           notes: string | null
@@ -1601,6 +1602,7 @@ export type Database = {
           exercise_name: string
           id?: string
           kind?: Database["public"]["Enums"]["exercise_kind"]
+          legacy_kind?: string | null
           load_kg?: number | null
           muscle?: string | null
           notes?: string | null
@@ -1625,6 +1627,7 @@ export type Database = {
           exercise_name?: string
           id?: string
           kind?: Database["public"]["Enums"]["exercise_kind"]
+          legacy_kind?: string | null
           load_kg?: number | null
           muscle?: string | null
           notes?: string | null
@@ -2047,12 +2050,7 @@ export type Database = {
         | "whoop"
         | "oura"
         | "other"
-      exercise_kind:
-        | "load"
-        | "run"
-        | "swim"
-        | "bike"
-        | "time"
+      exercise_kind: "load" | "time"
       meal_type:
         | "breakfast"
         | "snack_am"
@@ -2242,13 +2240,7 @@ export const Constants = {
         "oura",
         "other",
       ],
-      exercise_kind: [
-        "load",
-        "run",
-        "swim",
-        "bike",
-        "time",
-      ],
+      exercise_kind: ["load", "time"],
       meal_type: [
         "breakfast",
         "snack_am",

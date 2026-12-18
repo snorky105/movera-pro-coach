@@ -95,7 +95,7 @@ export function WorkoutPlans({ athleteId, editable = false }: { athleteId: strin
               return (
                 sets.length > 0 && (
                   <p className="text-xs text-primary mt-1">
-                    Eseguito il {formatDate(sets[0].log_date)}: {describeSets(sets, e.kind)}
+                    Eseguito il {formatDate(sets[0].log_date)}: {describeSets(sets)}
                   </p>
                 )
               );

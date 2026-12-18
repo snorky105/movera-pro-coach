@@ -1,21 +1,20 @@
 import { VolumeSummary } from "@/components/plans/VolumeSummary";
-import { formatDistance, formatDuration, formatPace } from "@/lib/effort";
+import { formatDistance, formatDuration } from "@/lib/effort";
 import { formatNumber } from "@/lib/numbers";
 import type { WorkoutExercise } from "@/lib/plans";
 import { formatMinutes, sessionMinutes } from "@/lib/training";
 import type { BlockData } from "@/lib/workoutForm";
 
-/** Es. "3 x 8-10, 80 kg", "6 x 400 m, ritmo 4:30/km", "5 km in 25:00". */
+/** Es. "3 x 8-10, 80 kg", "6 x 400 m", "5 km in 25:00". */
 function prescription(e: BlockData["exercises"][number]) {
   const effort =
-    [e.distance_m && formatDistance(e.distance_m, e.kind), e.duration_s && formatDuration(e.duration_s)]
+    [e.distance_m && formatDistance(e.distance_m), e.duration_s && formatDuration(e.duration_s)]
       .filter(Boolean)
       .join(" in ") || e.reps;
   // "1 x 10 km" non aggiunge nulla.
   const single = e.sets === 1 && e.kind !== "load";
   return [
     effort ? (e.sets === null || single ? effort : `${e.sets} x ${effort}`) : e.sets !== null && `${e.sets} serie`,
-    e.pace_s_km && `${e.kind === "bike" ? "" : "ritmo "}${formatPace(e.pace_s_km, e.kind)}`,
     e.load_kg !== null && `${formatNumber(e.load_kg, 2)} kg`,
     e.rpe !== null && `RPE ${formatNumber(e.rpe)}`,
     e.rest_seconds !== null && `recupero ${e.rest_seconds}"`,

@@ -108,8 +108,8 @@ describe("sedute", () => {
   });
   it("la stessa corsa nella scheda e nelle sedute si conta una volta", () => {
     const sessions = [s({ sport: "running", distance_m: 10000 }), s({ sport: "trail-running", distance_m: 5000, session_date: "2026-12-16" }), s({ sport: "triathlon", distance_m: 51500 })];
-    const log = (log_date: string, distance_m: number, kind: string) => ({ log_date, distance_m, exercise: { kind } });
-    const logs = [log("2026-12-15", 9000, "run"), log("2026-12-17", 400, "run"), log("2026-12-17", 400, "run"), log("2026-12-17", 1500, "swim"), log("2026-12-10", 9000, "run"), log("2026-12-17", 50, "time")];
+    const log = (log_date: string, distance_m: number, sport: string | null) => ({ log_date, distance_m, exercise: { block: { plan: { sport } } } });
+    const logs = [log("2026-12-15", 9000, "running"), log("2026-12-17", 400, "running"), log("2026-12-17", 400, "running"), log("2026-12-17", 1500, "swimming"), log("2026-12-10", 9000, "running"), log("2026-12-17", 50, null)];
     expect(weeklyDistance(sessions, logs, "2026-12-14")).toEqual({ run: 15800, bike: 0, swim: 1500 });
   });
 });

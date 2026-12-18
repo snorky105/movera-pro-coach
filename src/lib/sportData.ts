@@ -65,12 +65,14 @@ export async function saveSession(athleteId: string, id: string | undefined, val
 export const deleteSession = async (id: string) =>
   requireRow(unwrap(await supabase.from("sport_sessions").delete().eq("id", id).select("id")));
 
-/** Distanze registrate nelle serie delle schede, con il tipo di esercizio. */
+/** Distanze registrate nelle serie delle schede, con lo sport della scheda. */
 export function fetchPlanDistances(athleteId: string, from: string) {
   return fetchAll((a, b) =>
     supabase
       .from("workout_set_logs")
-      .select("id, log_date, distance_m, exercise:workout_exercises!workout_set_logs_exercise_fk(kind)")
+      .select(
+        "id, log_date, distance_m, exercise:workout_exercises!workout_set_logs_exercise_fk(block:workout_blocks!workout_exercises_block_fk(plan:workout_plans!workout_blocks_plan_fk(sport)))",
+      )
       .eq("athlete_id", athleteId)
       .gte("log_date", from)
       .gt("distance_m", 0)
@@ -98,6 +100,8 @@ export function weeklyLoad(sessions: SportSession[], today: string, count = 8): 
   return weeks;
 }
 
+type PlanDistance = Pick<Awaited<ReturnType<typeof fetchPlanDistances>>[number], "log_date" | "distance_m" | "exercise">;
+
 export type Distances = Record<"run" | "bike" | "swim", number>;
 
 /**
@@ -106,7 +110,7 @@ export type Distances = Record<"run" | "bike" | "swim", number>;
  */
 export function weeklyDistance(
   sessions: SportSession[],
-  logs: { log_date: string; distance_m: number | null; exercise: { kind: string } | null }[],
+  logs: PlanDistance[],
   monday: string,
 ): Distances {
   const days = new Map<string, [session: number, plan: number]>();
@@ -121,7 +125,11 @@ export function weeklyDistance(
     const kind = DISCIPLINES[s.sport];
     if (kind && s.distance_m) add(s.session_date, kind, 0, s.distance_m);
   }
-  for (const l of logs) if (l.exercise && l.distance_m) add(l.log_date, l.exercise.kind, 1, l.distance_m);
+  for (const l of logs) {
+    // La disciplina la dice lo sport della scheda: senza sport, o con più discipline insieme, non si conta.
+    const kind = DISCIPLINES[l.exercise?.block?.plan?.sport ?? ""];
+    if (kind && l.distance_m) add(l.log_date, kind, 1, l.distance_m);
+  }
 
   const total: Distances = { run: 0, bike: 0, swim: 0 };
   for (const [key, sums] of days) {
