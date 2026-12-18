@@ -830,24 +830,126 @@ export type Database = {
           },
         ]
       }
-      nutrition_meals: {
+      foods: {
+        Row: {
+          carbs_g: number
+          category: string | null
+          created_at: string
+          created_by: string | null
+          fat_g: number
+          fiber_g: number | null
+          id: string
+          kcal: number
+          micros: Json
+          name: string
+          portions: Json
+          protein_g: number
+          source: string
+          source_ref: string | null
+          swap_group: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          carbs_g: number
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          fat_g: number
+          fiber_g?: number | null
+          id?: string
+          kcal: number
+          micros?: Json
+          name: string
+          portions?: Json
+          protein_g: number
+          source?: string
+          source_ref?: string | null
+          swap_group?: string | null
+          updated_at?: string
+        }
+        Update: {
+          carbs_g?: number
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          fat_g?: number
+          fiber_g?: number | null
+          id?: string
+          kcal?: number
+          micros?: Json
+          name?: string
+          portions?: Json
+          protein_g?: number
+          source?: string
+          source_ref?: string | null
+          swap_group?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      nutrition_day_choices: {
+        Row: {
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          day: string
+          day_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          created_at?: string
+          created_by?: string | null
+          day: string
+          day_id: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          created_at?: string
+          created_by?: string | null
+          day?: string
+          day_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nutrition_day_choices_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nutrition_day_choices_day_fk"
+            columns: ["day_id", "athlete_id"]
+            isOneToOne: false
+            referencedRelation: "nutrition_days"
+            referencedColumns: ["id", "athlete_id"]
+          },
+        ]
+      }
+      nutrition_days: {
         Row: {
           athlete_id: string
           carbs_g: number | null
           created_at: string
           created_by: string | null
-          day_of_week: number | null
-          description: string | null
           fat_g: number | null
+          fiber_g: number | null
           id: string
-          kcal: number | null
-          meal_type: Database["public"]["Enums"]["meal_type"]
+          kcal_target: number | null
+          kind: Database["public"]["Enums"]["nutrition_day_kind"]
+          micro_targets: Json
           name: string
-          notes: string | null
           plan_id: string
           position: number
           protein_g: number | null
           updated_at: string
+          weekdays: number[]
+          workout_block_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -855,10 +957,276 @@ export type Database = {
           carbs_g?: number | null
           created_at?: string
           created_by?: string | null
+          fat_g?: number | null
+          fiber_g?: number | null
+          id?: string
+          kcal_target?: number | null
+          kind?: Database["public"]["Enums"]["nutrition_day_kind"]
+          micro_targets?: Json
+          name: string
+          plan_id: string
+          position?: number
+          protein_g?: number | null
+          updated_at?: string
+          weekdays?: number[]
+          workout_block_id?: string | null
+        }
+        Update: {
+          athlete_id?: string
+          carbs_g?: number | null
+          created_at?: string
+          created_by?: string | null
+          fat_g?: number | null
+          fiber_g?: number | null
+          id?: string
+          kcal_target?: number | null
+          kind?: Database["public"]["Enums"]["nutrition_day_kind"]
+          micro_targets?: Json
+          name?: string
+          plan_id?: string
+          position?: number
+          protein_g?: number | null
+          updated_at?: string
+          weekdays?: number[]
+          workout_block_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nutrition_days_block_fk"
+            columns: ["workout_block_id", "athlete_id"]
+            isOneToOne: false
+            referencedRelation: "workout_blocks"
+            referencedColumns: ["id", "athlete_id"]
+          },
+          {
+            foreignKeyName: "nutrition_days_plan_fk"
+            columns: ["plan_id", "athlete_id"]
+            isOneToOne: false
+            referencedRelation: "nutrition_plans"
+            referencedColumns: ["id", "athlete_id"]
+          },
+        ]
+      }
+      nutrition_meal_items: {
+        Row: {
+          alternative_to: string | null
+          athlete_id: string
+          category: string | null
+          created_at: string
+          created_by: string | null
+          food_id: string | null
+          free_swap: boolean
+          grams: number
+          id: string
+          ingredients: Json | null
+          meal_id: string
+          name: string
+          notes: string | null
+          per_100: Json
+          portion_label: string | null
+          position: number
+          recipe_id: string | null
+          swap_basis: string | null
+          swap_group: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          alternative_to?: string | null
+          athlete_id: string
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          food_id?: string | null
+          free_swap?: boolean
+          grams: number
+          id?: string
+          ingredients?: Json | null
+          meal_id: string
+          name: string
+          notes?: string | null
+          per_100: Json
+          portion_label?: string | null
+          position?: number
+          recipe_id?: string | null
+          swap_basis?: string | null
+          swap_group?: string | null
+          updated_at?: string
+        }
+        Update: {
+          alternative_to?: string | null
+          athlete_id?: string
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          food_id?: string | null
+          free_swap?: boolean
+          grams?: number
+          id?: string
+          ingredients?: Json | null
+          meal_id?: string
+          name?: string
+          notes?: string | null
+          per_100?: Json
+          portion_label?: string | null
+          position?: number
+          recipe_id?: string | null
+          swap_basis?: string | null
+          swap_group?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nutrition_meal_items_alternative_fk"
+            columns: ["alternative_to", "meal_id"]
+            isOneToOne: false
+            referencedRelation: "nutrition_meal_items"
+            referencedColumns: ["id", "meal_id"]
+          },
+          {
+            foreignKeyName: "nutrition_meal_items_food_id_fkey"
+            columns: ["food_id"]
+            isOneToOne: false
+            referencedRelation: "foods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nutrition_meal_items_meal_fk"
+            columns: ["meal_id", "athlete_id"]
+            isOneToOne: false
+            referencedRelation: "nutrition_meals"
+            referencedColumns: ["id", "athlete_id"]
+          },
+          {
+            foreignKeyName: "nutrition_meal_items_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nutrition_meal_logs: {
+        Row: {
+          alternative_id: string | null
+          athlete_id: string
+          carbs_g: number | null
+          created_at: string
+          created_by: string | null
+          day: string
+          fat_g: number | null
+          id: string
+          kcal: number | null
+          meal_id: string | null
+          meal_name: string
+          meal_type: Database["public"]["Enums"]["meal_type"]
+          notes: string | null
+          protein_g: number | null
+          status: string
+          swaps: Json
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          alternative_id?: string | null
+          athlete_id: string
+          carbs_g?: number | null
+          created_at?: string
+          created_by?: string | null
+          day: string
+          fat_g?: number | null
+          id?: string
+          kcal?: number | null
+          meal_id?: string | null
+          meal_name: string
+          meal_type?: Database["public"]["Enums"]["meal_type"]
+          notes?: string | null
+          protein_g?: number | null
+          status: string
+          swaps?: Json
+          updated_at?: string
+        }
+        Update: {
+          alternative_id?: string | null
+          athlete_id?: string
+          carbs_g?: number | null
+          created_at?: string
+          created_by?: string | null
+          day?: string
+          fat_g?: number | null
+          id?: string
+          kcal?: number | null
+          meal_id?: string | null
+          meal_name?: string
+          meal_type?: Database["public"]["Enums"]["meal_type"]
+          notes?: string | null
+          protein_g?: number | null
+          status?: string
+          swaps?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nutrition_meal_logs_alternative_fk"
+            columns: ["alternative_id", "athlete_id"]
+            isOneToOne: false
+            referencedRelation: "nutrition_meals"
+            referencedColumns: ["id", "athlete_id"]
+          },
+          {
+            foreignKeyName: "nutrition_meal_logs_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nutrition_meal_logs_meal_fk"
+            columns: ["meal_id", "athlete_id"]
+            isOneToOne: false
+            referencedRelation: "nutrition_meals"
+            referencedColumns: ["id", "athlete_id"]
+          },
+        ]
+      }
+      nutrition_meals: {
+        Row: {
+          alternative_to: string | null
+          athlete_id: string
+          carbs_g: number | null
+          created_at: string
+          created_by: string | null
+          day_id: string | null
+          day_of_week: number | null
+          description: string | null
+          fat_g: number | null
+          fiber_g: number | null
+          id: string
+          is_flexible: boolean
+          kcal: number | null
+          meal_type: Database["public"]["Enums"]["meal_type"]
+          name: string
+          notes: string | null
+          plan_id: string
+          position: number
+          protein_g: number | null
+          time_of_day: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          alternative_to?: string | null
+          athlete_id: string
+          carbs_g?: number | null
+          created_at?: string
+          created_by?: string | null
+          day_id?: string | null
           day_of_week?: number | null
           description?: string | null
           fat_g?: number | null
+          fiber_g?: number | null
           id?: string
+          is_flexible?: boolean
           kcal?: number | null
           meal_type?: Database["public"]["Enums"]["meal_type"]
           name: string
@@ -866,17 +1234,22 @@ export type Database = {
           plan_id: string
           position?: number
           protein_g?: number | null
+          time_of_day?: string | null
           updated_at?: string
         }
         Update: {
+          alternative_to?: string | null
           athlete_id?: string
           carbs_g?: number | null
           created_at?: string
           created_by?: string | null
+          day_id?: string | null
           day_of_week?: number | null
           description?: string | null
           fat_g?: number | null
+          fiber_g?: number | null
           id?: string
+          is_flexible?: boolean
           kcal?: number | null
           meal_type?: Database["public"]["Enums"]["meal_type"]
           name?: string
@@ -884,15 +1257,143 @@ export type Database = {
           plan_id?: string
           position?: number
           protein_g?: number | null
+          time_of_day?: string | null
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "nutrition_meals_alternative_fk"
+            columns: ["alternative_to", "plan_id"]
+            isOneToOne: false
+            referencedRelation: "nutrition_meals"
+            referencedColumns: ["id", "plan_id"]
+          },
+          {
+            foreignKeyName: "nutrition_meals_day_fk"
+            columns: ["day_id", "plan_id"]
+            isOneToOne: false
+            referencedRelation: "nutrition_days"
+            referencedColumns: ["id", "plan_id"]
+          },
           {
             foreignKeyName: "nutrition_meals_plan_fk"
             columns: ["plan_id", "athlete_id"]
             isOneToOne: false
             referencedRelation: "nutrition_plans"
             referencedColumns: ["id", "athlete_id"]
+          },
+        ]
+      }
+      nutrition_templates: {
+        Row: {
+          created_at: string
+          created_by: string
+          days: Json
+          description: string | null
+          id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string
+          days?: Json
+          description?: string | null
+          id?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          days?: Json
+          description?: string | null
+          id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      recipes: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          ingredients: Json
+          instructions: string | null
+          prep_min: number | null
+          servings: number
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          ingredients?: Json
+          instructions?: string | null
+          prep_min?: number | null
+          servings?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          ingredients?: Json
+          instructions?: string | null
+          prep_min?: number | null
+          servings?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      shopping_lists: {
+        Row: {
+          athlete_id: string
+          checked: string[]
+          created_at: string
+          created_by: string | null
+          extras: Json
+          from_day: string
+          id: string
+          to_day: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          checked?: string[]
+          created_at?: string
+          created_by?: string | null
+          extras?: Json
+          from_day: string
+          id?: string
+          to_day: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          checked?: string[]
+          created_at?: string
+          created_by?: string | null
+          extras?: Json
+          from_day?: string
+          id?: string
+          to_day?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shopping_lists_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -2133,6 +2634,7 @@ export type Database = {
         | "pre_workout"
         | "post_workout"
         | "other"
+      nutrition_day_kind: "any" | "training" | "rest"
       plan_owner:
         | "professional"
         | "athlete"
@@ -2324,6 +2826,7 @@ export const Constants = {
         "post_workout",
         "other",
       ],
+      nutrition_day_kind: ["any", "training", "rest"],
       plan_owner: [
         "professional",
         "athlete",

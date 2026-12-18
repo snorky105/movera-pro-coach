@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Enums, Json } from "@/integrations/supabase/types";
+import { buildDays, copyMeal, newDay, newMeal, type PlanDay } from "@/lib/nutrition";
 import { unwrap } from "@/lib/query";
 
 export type PlanStatus = Enums<"plan_status">;
@@ -54,19 +55,52 @@ export async function fetchWorkoutPlans(athleteId: string) {
 export type WorkoutPlan = Awaited<ReturnType<typeof fetchWorkoutPlans>>[number];
 export type WorkoutExercise = WorkoutPlan["blocks"][number]["exercises"][number];
 
+const TARGETS = "protein_g, carbs_g, fat_g";
+
+/**
+ * `days` sono le giornate strutturate; `meals` i pasti scritti con la versione precedente, che
+ * hanno al più un giorno della settimana. Un piano ha le une o gli altri.
+ */
 export async function fetchNutritionPlans(athleteId: string) {
   const plans = unwrap(
     await supabase
       .from("nutrition_plans")
       .select(
-        "id, title, description, status, owner, start_date, end_date, kcal_target, protein_g, carbs_g, fat_g, meals:nutrition_meals(id, position, day_of_week, meal_type, name, description, notes, kcal, protein_g, carbs_g, fat_g)",
+        `id, title, description, status, owner, start_date, end_date, kcal_target, ${TARGETS},
+         days:nutrition_days!nutrition_days_plan_fk(id, position, name, kind, weekdays, workout_block_id, kcal_target, ${TARGETS}, fiber_g, micro_targets),
+         meals:nutrition_meals!nutrition_meals_plan_fk(id, day_id, alternative_to, position, day_of_week, meal_type, name, description, notes, is_flexible, time_of_day, kcal, ${TARGETS}, fiber_g,
+           items:nutrition_meal_items!nutrition_meal_items_meal_fk(id, position, alternative_to, food_id, recipe_id, name, category, swap_group, grams, portion_label, per_100, ingredients, swap_basis, free_swap, notes))`,
       )
       .eq("athlete_id", athleteId)
       .order("updated_at", { ascending: false }),
   );
-  return plans.map((p) => ({ ...p, meals: [...p.meals].sort(byPosition) }));
+  return plans.map((p) => ({
+    ...p,
+    days: buildDays(p.days ?? [], p.meals.filter((m) => m.day_id)),
+    meals: p.meals.filter((m) => !m.day_id).sort(byPosition),
+  }));
 }
 export type NutritionPlan = Awaited<ReturnType<typeof fetchNutritionPlans>>[number];
+
+/** Giornate di un piano qualsiasi: quelle vecchie si ricavano dal giorno della settimana dei pasti. */
+export function daysOf(plan: Pick<NutritionPlan, "days" | "meals" | "kcal_target" | "protein_g" | "carbs_g" | "fat_g">): PlanDay[] {
+  if (plan.days.length || !plan.meals.length) return plan.days;
+  const { kcal_target, protein_g, carbs_g, fat_g } = plan;
+  const day = (name: string, weekdays: number[], keep: (d: number | null) => boolean): PlanDay => ({
+    ...newDay(name), weekdays, kcal_target, protein_g, carbs_g, fat_g,
+    meals: plan.meals
+      .filter((m) => keep(m.day_of_week))
+      .map((m) =>
+        copyMeal({
+          ...newMeal(m.name, m.meal_type), description: m.description, notes: m.notes,
+          kcal: m.kcal, protein_g: m.protein_g, carbs_g: m.carbs_g, fat_g: m.fat_g,
+        }),
+      ),
+  });
+  const own = [...new Set(plan.meals.map((m) => m.day_of_week))].filter((d) => d !== null).sort((a, b) => a - b);
+  const rest = own.length < 7 ? [day("Ogni giorno", [], (d) => d === null)] : [];
+  return [...rest, ...own.map((w) => day(DAY_LABELS[w - 1], [w], (d) => d === null || d === w))];
+}
 
 export async function saveWorkoutPlan(athleteId: string, plan: Json) {
   return unwrap(await supabase.rpc("save_workout_plan", { _athlete_id: athleteId, _plan: plan }));
