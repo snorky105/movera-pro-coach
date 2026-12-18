@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { MuscleFields } from "@/components/plans/MuscleFields";
 import { Field } from "@/components/plans/PlanFields";
+import { TechniqueFields } from "@/components/plans/TechniqueFields";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -111,6 +112,7 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, onChange, 
           <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => onChange({ load: "" })}>Togli</Button>
         </p>
       )}
+      <TechniqueFields techniques={e.techniques} techniqueNote={e.techniqueNote} onChange={onChange} />
       <MuscleFields exercise={e} index={index} onChange={onChange} />
       <Field label="Note" value={e.notes} onChange={(notes) => onChange({ notes })} />
     </div>

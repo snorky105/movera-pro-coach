@@ -1045,6 +1045,10 @@ select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003"
 select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003","exercise_name":"Squat","sets":3,"rest_seconds":120}$q$) like 'OK:%'
               and pg_temp.chk($q$select rest is null and rest_seconds = 120 from workout_exercises where id = '29000000-0000-0000-0000-000000000003'$q$), 'un''app non aggiornata cambia i secondi: il testo vecchio non li contraddice');
 select pg_temp.ok(pg_temp.save29($q${"exercise_name":"Squat","rest":"un recupero spiegato con una frase davvero troppo lunga"}$q$) like 'ERR:%', 'recupero al massimo di 40 caratteri');
+select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003","exercise_name":"Squat","sets":3,"techniques":["Drop set","Serie della casa"],"technique_note":"ultima serie"}$q$) like 'OK:%'
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$select 1 from workout_exercises where techniques = '{Drop set,Serie della casa}' and technique_note = 'ultima serie'$q$) = 1, 'tecniche dell''elenco e personali arrivano all''atleta');
+select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003","exercise_name":"Squat","sets":4}$q$) like 'OK:%'
+              and pg_temp.chk($q$select sets = 4 and cardinality(techniques) = 2 from workout_exercises where id = '29000000-0000-0000-0000-000000000003'$q$), 'un''app non aggiornata non le cancella');
 
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='

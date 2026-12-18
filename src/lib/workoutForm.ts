@@ -24,7 +24,7 @@ type Prescription = Pick<
   | "notes"
 >;
 /** Campi arrivati dopo: mancano nei modelli salvati prima che esistessero. */
-type Later = Pick<Tables<"workout_exercises">, "muscle" | "secondary_muscles" | "rest">;
+type Later = Pick<Tables<"workout_exercises">, "muscle" | "secondary_muscles" | "rest" | "techniques" | "technique_note">;
 /** Blocco di una scheda, con gli id, o di un modello, senza. */
 export type BlockData = {
   id?: string;
@@ -46,6 +46,8 @@ export type ExerciseForm = {
   duration: string;
   rest: string;
   rpe: string;
+  techniques: string[];
+  techniqueNote: string;
   notes: string;
   /** Scelti a mano; null = riconosciuti dal nome. */
   muscle: Muscle | null;
@@ -71,6 +73,8 @@ export const newExercise = (kind: ExerciseKind, exercise_name = "", muscle: Musc
   duration: "",
   rest: "",
   rpe: "",
+  techniques: [],
+  techniqueNote: "",
   notes: "",
   muscle,
   secondary: muscle && [],
@@ -101,6 +105,8 @@ export const toForm = (blocks?: BlockData[]): BlockForm[] =>
       duration: e.duration_s === null ? "" : formatDuration(e.duration_s),
       rest: restLabel(e) ?? "",
       rpe: toInput(e.rpe),
+      techniques: e.techniques ?? [],
+      techniqueNote: e.technique_note ?? "",
       notes: e.notes ?? "",
       muscle: isMuscle(e.muscle) ? e.muscle : null,
       secondary: e.secondary_muscles?.filter(isMuscle) ?? null,
@@ -123,6 +129,8 @@ export const copyBlocks = (blocks: BlockData[]): BlockData[] =>
       rest: e.rest ?? null,
       rest_seconds: e.rest_seconds,
       rpe: e.rpe,
+      techniques: e.techniques ?? [],
+      technique_note: e.technique_note ?? null,
       notes: e.notes,
       muscle: e.muscle ?? null,
       secondary_muscles: e.secondary_muscles ?? null,
@@ -157,6 +165,8 @@ const contentOf = (e: ExerciseForm) => ({
   kind: e.kind,
   reps: (KIND_FIELDS[e.kind].includes("reps") && e.reps.trim()) || null,
   rest: tidyRest(e.rest) || null,
+  techniques: e.techniques,
+  technique_note: e.techniqueNote.trim() || null,
   muscle: e.muscle,
   secondary_muscles: e.muscle && e.secondary,
 });

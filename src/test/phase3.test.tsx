@@ -424,6 +424,26 @@ describe("scheda atleta", () => {
     });
   });
 
+  it("coach: assegna tecniche dall'elenco e personali; l'atleta le vede", async () => {
+    open("/app/coach/atleti/ath", ["coach"], { workout_plans: [workout("active")], athlete_assignments: [linked("coaching")] });
+    await openTab(/^Allenamento$/);
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    fireEvent.click(screen.getByLabelText("Drop set"));
+    type("Altra tecnica", "Serie della casa");
+    click("Aggiungi tecnica");
+    type("Nota sulla tecnica", "Solo l'ultima serie");
+    click("Salva");
+    await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
+    const extra = { techniques: ["Drop set", "Serie della casa"], technique_note: "Solo l'ultima serie" };
+    expect(writes("rpc")[0].args).toMatchObject([{ _plan: { blocks: [{ exercises: [extra] }] } }]);
+    cleanup();
+    const plan = workout("active");
+    open("/app/atleta/schede", ["atleta"], { workout_plans: [{ ...plan, athlete_id: "me", blocks: [{ ...plan.blocks[0], exercises: [{ ...plan.blocks[0].exercises[0], ...extra }] }] }] });
+    await screen.findByText("Serie della casa");
+    screen.getByText("Drop set");
+    screen.getByText("Solo l'ultima serie");
+  });
+
   it("coach: un carico salvato in passato si può togliere", async () => {
     open("/app/coach/atleti/ath", ["coach"], { workout_plans: [workout("active")], athlete_assignments: [linked("coaching")] });
     await openTab(/^Allenamento$/);

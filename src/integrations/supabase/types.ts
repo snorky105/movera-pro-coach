@@ -1588,6 +1588,8 @@ export type Database = {
           rpe: number | null
           secondary_muscles: string[] | null
           sets: number | null
+          technique_note: string | null
+          techniques: string[]
           tempo: string | null
           updated_at: string
           video_url: string | null
@@ -1615,6 +1617,8 @@ export type Database = {
           rpe?: number | null
           secondary_muscles?: string[] | null
           sets?: number | null
+          technique_note?: string | null
+          techniques?: string[]
           tempo?: string | null
           updated_at?: string
           video_url?: string | null
@@ -1641,6 +1645,8 @@ export type Database = {
           rpe?: number | null
           secondary_muscles?: string[] | null
           sets?: number | null
+          technique_note?: string | null
+          techniques?: string[]
           tempo?: string | null
           updated_at?: string
           video_url?: string | null

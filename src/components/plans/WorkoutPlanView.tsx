@@ -1,4 +1,5 @@
 import { VolumeSummary } from "@/components/plans/VolumeSummary";
+import { Badge } from "@/components/ui/badge";
 import { formatDistance, formatDuration } from "@/lib/effort";
 import { formatNumber } from "@/lib/numbers";
 import type { WorkoutExercise } from "@/lib/plans";
@@ -46,9 +47,13 @@ export function WorkoutPlanView({ plan, renderExercise, volume = false }: {
             {b.exercises.map((e, ei) => (
               <li key={e.id ?? ei} className="py-3">
                 <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-                  <span className="text-sm font-medium">{e.exercise_name}</span>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
+                    {e.exercise_name}
+                    {e.techniques?.map((t) => <Badge key={t} variant="secondary">{t}</Badge>)}
+                  </span>
                   <span className="text-sm text-muted-foreground tabular-nums">{prescription(e)}</span>
                 </div>
+                {e.technique_note && <p className="text-sm mt-1">{e.technique_note}</p>}
                 {e.notes && <p className="text-xs text-muted-foreground mt-1">{e.notes}</p>}
                 {renderExercise?.(e as WorkoutExercise)}
               </li>
