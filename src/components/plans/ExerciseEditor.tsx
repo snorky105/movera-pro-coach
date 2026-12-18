@@ -12,6 +12,7 @@ import {
   tidy,
   type ExerciseKind,
 } from "@/lib/effort";
+import { REST_MAX, tidyRest } from "@/lib/restText";
 import { KIND_FIELDS, type EffortField, type ExerciseForm } from "@/lib/workoutForm";
 
 type Props = {
@@ -94,7 +95,14 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, onChange, 
           onChange={(sets) => onChange({ sets })}
         />
         {KIND_FIELDS[kind].filter((f) => f !== "load" || withLoad).map((f) => fields[f])}
-        <Field label="Recupero (sec)" inputMode="numeric" value={e.rest} onChange={(rest) => onChange({ rest })} />
+        <Field
+          label="Recupero"
+          placeholder="90s, 2' o 60-90s"
+          maxLength={REST_MAX}
+          value={e.rest}
+          onChange={(rest) => onChange({ rest })}
+          onBlur={() => onChange({ rest: tidyRest(e.rest) })}
+        />
         <Field label="RPE" inputMode="decimal" value={e.rpe} onChange={(rpe) => onChange({ rpe })} />
       </div>
       {!withLoad && e.load && (

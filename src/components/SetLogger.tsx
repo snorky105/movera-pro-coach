@@ -9,6 +9,7 @@ import { formatDistance, formatDuration, parseDistance, parseDuration, tidy } fr
 import { parseNumber, rangeError, toInput } from "@/lib/numbers";
 import type { WorkoutExercise } from "@/lib/plans";
 import { unwrap } from "@/lib/query";
+import { restLabel } from "@/lib/restText";
 import { describeSets, lastSession, setLogsKey, type SetLog } from "@/lib/setLogs";
 import { DEFAULT_REST, fetchPreviousSets, newRecord } from "@/lib/training";
 import { effortError } from "@/lib/workoutForm";
@@ -175,7 +176,7 @@ export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
         >
           Aggiungi serie
         </Button>
-        {(kind === "load" || !!exercise.rest_seconds) && (
+        {(kind === "load" || !!restLabel(exercise)) && (
           <Button
             type="button"
             size="sm"
@@ -183,7 +184,7 @@ export function SetLogger({ athleteId, exercise, logs, today, onRest }: Props) {
             aria-label={`Avvia recupero, ${exercise.exercise_name}`}
             onClick={() => onRest(exercise.rest_seconds || DEFAULT_REST)}
           >
-            Recupero {formatDuration(exercise.rest_seconds || DEFAULT_REST)}
+            Recupero {restLabel(exercise) ?? formatDuration(DEFAULT_REST)}
           </Button>
         )}
       </div>

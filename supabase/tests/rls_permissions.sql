@@ -1028,6 +1028,24 @@ select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000028a1', $q$inse
 select pg_temp.ok(pg_temp.try('a0000000-0000-0000-0000-0000000028a1', 'select withdraw_health_consent()') like 'OK:%' and pg_temp.denied('a0000000-0000-0000-0000-0000000028a1', $q$insert into performance_tests (athlete_id, test, value) values ('a0000000-0000-0000-0000-0000000028a1', 'run-5k', 1400)$q$) and pg_temp.denied('a0000000-0000-0000-0000-0000000028a1', $q$insert into sport_sessions (athlete_id, sport, duration_min, rpe) values ('a0000000-0000-0000-0000-0000000028a1', 'tennis', 90, 7)$q$)
               and pg_temp.denied('a0000000-0000-0000-0000-0000000028a1', 'update sport_sessions set rpe = 5') and pg_temp.rows('c0000000-0000-0000-0000-0000000028a1', 'select 1 from sport_sessions') = 0, 'senza consenso non si scrive e il coach non vede');
 
+-- ---------------- 29. scheda: recupero a testo libero ------------------------
+select pg_temp.as_backend();
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
+  ('c0000000-0000-0000-0000-0000000029a1', 'schedac@x', now(), '{"role":"coach"}'), ('c0000000-0000-0000-0000-0000000029a2', 'schedac2@x', now(), '{"role":"coach"}'),
+  ('a0000000-0000-0000-0000-0000000029a1', 'schedaa@x', now(), '{"role":"atleta"}');
+insert into health_consents (user_id, version) values ('a0000000-0000-0000-0000-0000000029a1', health_consent_version());
+insert into athlete_assignments (athlete_id, professional_id, assignment_type, status) values ('a0000000-0000-0000-0000-0000000029a1', 'c0000000-0000-0000-0000-0000000029a1', 'coaching', 'active');
+insert into workout_plans (id, athlete_id, title, status) values ('29000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-0000000029a1', 'S', 'active');
+-- Salva come coach una scheda con un solo blocco e questi esercizi.
+create function pg_temp.save29(_exercises text) returns text language plpgsql as $$ begin return
+  pg_temp.try('c0000000-0000-0000-0000-0000000029a1', format('select save_workout_plan(%L, %L)', 'a0000000-0000-0000-0000-0000000029a1',
+    '{"id":"29000000-0000-0000-0000-000000000001","title":"S","blocks":[{"id":"29000000-0000-0000-0000-000000000002","title":"G","exercises":[' || _exercises || ']}]}')); end $$;
+select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003","exercise_name":"Squat","sets":3,"kind":"load","rest":"60-90s","rest_seconds":90}$q$) like 'OK:%'
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000029a1', $q$select 1 from workout_exercises where rest = '60-90s' and rest_seconds = 90$q$) = 1, 'il recupero scritto dal coach arriva all''atleta');
+select pg_temp.ok(pg_temp.save29($q${"id":"29000000-0000-0000-0000-000000000003","exercise_name":"Squat","sets":3,"rest_seconds":120}$q$) like 'OK:%'
+              and pg_temp.chk($q$select rest is null and rest_seconds = 120 from workout_exercises where id = '29000000-0000-0000-0000-000000000003'$q$), 'un''app non aggiornata cambia i secondi: il testo vecchio non li contraddice');
+select pg_temp.ok(pg_temp.save29($q${"exercise_name":"Squat","rest":"un recupero spiegato con una frase davvero troppo lunga"}$q$) like 'ERR:%', 'recupero al massimo di 40 caratteri');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

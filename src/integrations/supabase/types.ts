@@ -1583,6 +1583,7 @@ export type Database = {
           pace_s_km: number | null
           position: number
           reps: string | null
+          rest: string | null
           rest_seconds: number | null
           rpe: number | null
           secondary_muscles: string[] | null
@@ -1609,6 +1610,7 @@ export type Database = {
           pace_s_km?: number | null
           position?: number
           reps?: string | null
+          rest?: string | null
           rest_seconds?: number | null
           rpe?: number | null
           secondary_muscles?: string[] | null
@@ -1634,6 +1636,7 @@ export type Database = {
           pace_s_km?: number | null
           position?: number
           reps?: string | null
+          rest?: string | null
           rest_seconds?: number | null
           rpe?: number | null
           secondary_muscles?: string[] | null

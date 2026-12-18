@@ -2,6 +2,7 @@ import { VolumeSummary } from "@/components/plans/VolumeSummary";
 import { formatDistance, formatDuration } from "@/lib/effort";
 import { formatNumber } from "@/lib/numbers";
 import type { WorkoutExercise } from "@/lib/plans";
+import { restLabel } from "@/lib/restText";
 import { formatMinutes, sessionMinutes } from "@/lib/training";
 import type { BlockData } from "@/lib/workoutForm";
 
@@ -17,7 +18,7 @@ function prescription(e: BlockData["exercises"][number]) {
     effort ? (e.sets === null || single ? effort : `${e.sets} x ${effort}`) : e.sets !== null && `${e.sets} serie`,
     e.load_kg !== null && `${formatNumber(e.load_kg, 2)} kg`,
     e.rpe !== null && `RPE ${formatNumber(e.rpe)}`,
-    e.rest_seconds !== null && `recupero ${e.rest_seconds}"`,
+    restLabel(e) && `recupero ${restLabel(e)}`,
   ]
     .filter(Boolean)
     .join(", ");

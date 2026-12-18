@@ -200,7 +200,7 @@ describe("editor della scheda", () => {
     expect(build({ sets: "0" }).error).toMatch(/ripetute/);
   });
   it("riaprire e salvare senza modifiche non cambia nulla", () => {
-    const { blocks } = build({ distance: "1,5 km", duration: "6:45", rest: "90", rpe: "7,5", notes: "n" });
+    const { blocks } = build({ distance: "1,5 km", duration: "6:45", rest: "90s", rpe: "7,5", notes: "n" });
     expect(buildBlocks(toForm(blocks as unknown as BlockData[])).blocks).toEqual(blocks);
   });
 });

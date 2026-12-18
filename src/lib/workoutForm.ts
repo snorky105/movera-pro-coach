@@ -8,6 +8,7 @@ import {
 } from "@/lib/effort";
 import { isMuscle, type Muscle } from "@/lib/muscles";
 import { parseNumber, rangeError, toInput } from "@/lib/numbers";
+import { restError, restLabel, restSeconds, tidyRest } from "@/lib/restText";
 
 type Prescription = Pick<
   Tables<"workout_exercises">,
@@ -22,13 +23,14 @@ type Prescription = Pick<
   | "rpe"
   | "notes"
 >;
+/** Campi arrivati dopo: mancano nei modelli salvati prima che esistessero. */
+type Later = Pick<Tables<"workout_exercises">, "muscle" | "secondary_muscles" | "rest">;
 /** Blocco di una scheda, con gli id, o di un modello, senza. */
 export type BlockData = {
   id?: string;
   title: string;
   notes: string | null;
-  /** I muscoli mancano nei modelli salvati prima che esistessero. */
-  exercises: (Prescription & Partial<Pick<Tables<"workout_exercises">, "muscle" | "secondary_muscles">> & { id?: string })[];
+  exercises: (Prescription & Partial<Later> & { id?: string })[];
 };
 
 export type ExerciseForm = {
@@ -97,7 +99,7 @@ export const toForm = (blocks?: BlockData[]): BlockForm[] =>
       load: toInput(e.load_kg),
       distance: e.distance_m === null ? "" : formatDistance(e.distance_m),
       duration: e.duration_s === null ? "" : formatDuration(e.duration_s),
-      rest: toInput(e.rest_seconds),
+      rest: restLabel(e) ?? "",
       rpe: toInput(e.rpe),
       notes: e.notes ?? "",
       muscle: isMuscle(e.muscle) ? e.muscle : null,
@@ -118,6 +120,7 @@ export const copyBlocks = (blocks: BlockData[]): BlockData[] =>
       load_kg: e.load_kg,
       distance_m: e.distance_m,
       duration_s: e.duration_s,
+      rest: e.rest ?? null,
       rest_seconds: e.rest_seconds,
       rpe: e.rpe,
       notes: e.notes,
@@ -145,7 +148,7 @@ const numbersOf = (e: ExerciseForm) => {
     load_kg: uses("load") ? parseNumber(e.load) : null,
     distance_m: uses("distance") ? parseDistance(e.distance) : null,
     duration_s: uses("duration") ? parseDuration(e.duration) : null,
-    rest_seconds: parseNumber(e.rest),
+    rest_seconds: restSeconds(e.rest),
     rpe: parseNumber(e.rpe),
   };
 };
@@ -153,6 +156,7 @@ const contentOf = (e: ExerciseForm) => ({
   exercise_name: e.exercise_name.trim(),
   kind: e.kind,
   reps: (KIND_FIELDS[e.kind].includes("reps") && e.reps.trim()) || null,
+  rest: tidyRest(e.rest) || null,
   muscle: e.muscle,
   secondary_muscles: e.muscle && e.secondary,
 });
@@ -181,9 +185,8 @@ export function buildBlocks(blocks: BlockForm[]): { error?: string; blocks?: Jso
         rangeError([
           [n.sets, { label: `${name}, ${e.kind === "load" ? "serie" : "ripetute"}`, min: 1, max: 50, integer: true }],
           [n.load_kg, { label: `${name}, carico`, min: 0, max: 9999 }],
-          [n.rest_seconds, { label: `${name}, recupero`, min: 0, max: 3600, integer: true }],
           [n.rpe, { label: `${name}, RPE`, min: 1, max: 10 }],
-        ]) ?? effortError(name, n.distance_m, n.duration_s);
+        ]) ?? restError(name, e.rest) ?? effortError(name, n.distance_m, n.duration_s);
       if (invalid) return { error: invalid };
       exercises.push({
         id: e.id ?? null,
