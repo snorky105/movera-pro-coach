@@ -94,7 +94,8 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
   const on = (day: string) => all.filter((e) => e.day === day);
   const nameOf = (id: string) => athletes.find((a) => a.id === id)?.name ?? "Atleta";
   const personOf = (a: Appointment) =>
-    isAthlete ? a.professional?.full_name || "il tuo professionista" : a.athlete?.full_name || nameOf(a.athlete_id);
+    isAthlete ? a.professional?.full_name || "il tuo professionista"
+      : athletes.find((x) => x.id === a.athlete_id)?.name ?? (a.athlete?.full_name || "Atleta");
   const trained = (athleteId: string, day: string) =>
     !!events.data?.some((e) => e.kind === "workout" && e.athleteId === athleteId && e.day === day);
 

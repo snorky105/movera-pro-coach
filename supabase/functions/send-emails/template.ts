@@ -49,11 +49,11 @@ export function render(email: Email, appUrl: string) {
       subject: `${name} ti invita su Movera`,
       lines: [
         `${name} vuole seguirti come ${role} su Movera.`,
-        "Registrati come atleta usando questo indirizzo email e troverai l'invito ad aspettarti. Vedrà i tuoi dati solo se accetti.",
+        "Registrati usando questo indirizzo email e troverai l'invito ad aspettarti. Vedrà i tuoi dati solo se accetti.",
         `Se non conosci ${name}, ignora questa email: non succederà nulla.`,
       ],
       action: "Registrati",
-      path: "/auth",
+      path: "/auth?invito=atleta",
     },
     invite: {
       subject: `${name} vuole seguirti su Movera`,

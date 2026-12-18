@@ -66,7 +66,10 @@ export default function AthleteProfile() {
         </p>
       ) : (
         <>
-          <PageHeader title={link.data.athlete?.full_name || link.data.invited_email || "Atleta"}>
+          <PageHeader
+            title={link.data.athlete?.full_name || link.data.invited_email || "Atleta"}
+            description={link.data.athlete?.full_name ? link.data.invited_email ?? undefined : undefined}
+          >
             <Button variant="outline" asChild>
               <Link to={`${ROLE_HOME[isCoach ? "coach" : "nutrizionista"]}/calendario?atleta=${athleteId}`}>Calendario</Link>
             </Button>

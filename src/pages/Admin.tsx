@@ -55,6 +55,17 @@ export default function Admin() {
   const nameOf = (id: string) =>
     profiles.find((p) => p.id === id)?.full_name || id.slice(0, 8);
 
+  // Gli omonimi si riconoscono dal codice, che l'amministratore può cercare.
+  const repeated = useMemo(() => {
+    const seen = new Set<string>(), twice = new Set<string>();
+    for (const p of profiles) {
+      const name = (p.full_name ?? "").trim().toLowerCase();
+      (seen.has(name) ? twice : seen).add(name);
+    }
+    return twice;
+  }, [profiles]);
+  const isRepeated = (p: ProfileRow) => !!p.full_name && repeated.has(p.full_name.trim().toLowerCase());
+
   const rolesByUser = useMemo(() => {
     const map = new Map<string, RoleRow[]>();
     roles.forEach((r) => map.set(r.user_id, [...(map.get(r.user_id) ?? []), r]));
@@ -64,7 +75,7 @@ export default function Admin() {
   const filteredUsers = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return profiles;
-    return profiles.filter((p) => (p.full_name ?? "").toLowerCase().includes(q));
+    return profiles.filter((p) => (p.full_name ?? "").toLowerCase().includes(q) || p.id.startsWith(q));
   }, [profiles, query]);
 
   const handleRolesChanged = async (userId: string) => {
@@ -153,6 +164,9 @@ export default function Admin() {
                       <TableRow key={p.id}>
                         <TableCell className="font-medium">
                           {p.full_name || "—"}
+                          {isRepeated(p) && (
+                            <span className="text-muted-foreground text-xs ml-2">codice {p.id.slice(0, 8)}</span>
+                          )}
                           {p.id === user?.id && (
                             <span className="text-muted-foreground text-xs ml-2">(tu)</span>
                           )}

@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { setAssignmentStatus, type AssignmentType } from "@/lib/assignments";
 import { fetchAthletesWithoutConsent } from "@/lib/consent";
 import { formatDate } from "@/lib/dates";
+import { distinguish } from "@/lib/homonyms";
 import { unwrap } from "@/lib/query";
 
 async function fetchTeam(professionalId: string, type: AssignmentType) {
@@ -72,6 +73,16 @@ export function TeamRoster({ type, basePath }: { type: AssignmentType; basePath:
   // Le richieste arrivate dagli atleti stanno in AthleteRequests.
   const pending = byStatus("pending").filter((a) => a.initiated_by === "professional");
   const closed = byStatus("paused", "ended");
+  const names = new Map(
+    distinguish(
+      active.map((a) => ({
+        id: a.athlete_id,
+        name: a.athlete?.full_name || a.invited_email || "Atleta",
+        email: a.invited_email,
+        since: a.created_at,
+      })),
+    ).map((a) => [a.id, a.name]),
+  );
 
   return (
     <div className="space-y-6">
@@ -88,7 +99,7 @@ export function TeamRoster({ type, basePath }: { type: AssignmentType; basePath:
             to={`${basePath}/atleti/${a.athlete_id}`}
             className="flex items-center justify-between gap-3 px-5 py-4 hover:bg-muted/30 transition-base"
           >
-            <span className="text-sm font-medium">{a.athlete?.full_name || a.invited_email || "Atleta"}</span>
+            <span className="text-sm font-medium">{names.get(a.athlete_id)}</span>
             <span className="flex items-center gap-3">
               {data.blocked.includes(a.athlete_id) && <Badge variant="outline">Manca il consenso</Badge>}
               <ChevronRight className="h-4 w-4 text-muted-foreground" />

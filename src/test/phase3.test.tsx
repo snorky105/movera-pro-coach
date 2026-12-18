@@ -1692,3 +1692,44 @@ describe("pagina iniziale", () => {
     screen.getByText("149 €");
   });
 });
+
+describe("primi passi e omonimi", () => {
+  const link = (id: string, email: string) => ({
+    id: `l-${id}`, professional_id: "me", assignment_type: "coaching", status: "active", initiated_by: "professional",
+    athlete_id: id, invited_email: email, created_at: "2026-12-01T10:00:00Z", athlete: { full_name: "Marco Rossi" },
+  });
+
+  it("il coach nuovo vede i tre passi, li può nascondere e restano nascosti", async () => {
+    open("/app/coach", ["coach"]);
+    const box = await screen.findByRole("region", { name: "Inizia in 5 minuti" });
+    within(box).getByText("0 di 3 passi completati");
+    expect(within(box).getByRole("link", { name: "Crea un modello" })).toHaveAttribute("href", "/app/coach/modelli");
+    fireEvent.click(within(box).getByRole("button", { name: "Nascondi" }));
+    expect(screen.queryByRole("region", { name: "Inizia in 5 minuti" })).toBeNull();
+    cleanup();
+    open("/app/coach", ["coach"]);
+    await screen.findByText("Non hai ancora atleti collegati.");
+    expect(screen.queryByRole("region", { name: "Inizia in 5 minuti" })).toBeNull();
+  });
+  it("l'avanzamento viene dai dati; a lista completa sparisce", async () => {
+    const tables = { workout_templates: [{ id: "t", created_by: "me" }], athlete_assignments: [link("a1", "m1@x.it")] };
+    open("/app/coach", ["coach"], tables);
+    await screen.findByText("2 di 3 passi completati");
+    cleanup();
+    open("/app/coach", ["coach"], { ...tables, workout_plans: [{ id: "p", athlete_id: "a1", created_by: "me", title: "A", status: "active" }] });
+    await screen.findByText("Atleti attivi");
+    expect(screen.queryByRole("region", { name: "Inizia in 5 minuti" })).toBeNull();
+  });
+  it("l'atleta accetta l'invito dalla dashboard", async () => {
+    open("/app/atleta", ["atleta"], {
+      athlete_assignments: [{ id: "i1", athlete_id: "me", status: "pending", initiated_by: "professional", assignment_type: "coaching", created_at: "2026-12-01T10:00:00Z", professional: { full_name: "Lara" } }],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Accetta" }));
+    await waitFor(() => expect(writes("update", "athlete_assignments")[0]?.args).toEqual([{ status: "active" }]));
+  });
+  it("due atleti con lo stesso nome si distinguono dall'email", async () => {
+    open("/app/coach/atleti", ["coach"], { athlete_assignments: [link("a1", "m1@x.it"), link("a2", "m2@x.it")] });
+    expect((await screen.findByText("Marco Rossi (m1@x.it)")).closest("a")).toHaveAttribute("href", "/app/coach/atleti/a1");
+    expect(screen.getByText("Marco Rossi (m2@x.it)").closest("a")).toHaveAttribute("href", "/app/coach/atleti/a2");
+  });
+});

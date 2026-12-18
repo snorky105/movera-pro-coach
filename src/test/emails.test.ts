@@ -16,7 +16,7 @@ describe("testo delle email", () => {
     expect(safeName("a".repeat(200), "x")).toHaveLength(60);
   });
   it.each<[Partial<Email>, string]>([
-    [{ kind: "invitation" }, "/auth"],
+    [{ kind: "invitation" }, "/auth?invito=atleta"],
     [{ kind: "invite" }, "/app/atleta/team"],
     [{ kind: "request", to_professional: true }, "/app/nutrizione/vetrina"],
     [{ kind: "request", to_professional: true, assignment_type: "coaching" }, "/app/coach/vetrina"],

@@ -1,23 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { Loader2, Mail, Lock, User as UserIcon, Briefcase } from "lucide-react";
+import { Loader2, Mail, Lock, User as UserIcon } from "lucide-react";
 import { AuthLayout } from "@/components/AuthLayout";
+import { RoleOptions } from "@/components/RoleOptions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { SIGNUP_ROLES, type SignupRole } from "@/lib/roles";
+import type { SignupRole } from "@/lib/roles";
 
 const emailSchema = z
   .string()
@@ -39,7 +33,7 @@ const signupSchema = z.object({
   fullName: nameSchema,
   email: emailSchema,
   password: passwordSchema,
-  role: z.enum(["coach", "atleta", "nutrizionista"]),
+  role: z.enum(["coach", "atleta", "nutrizionista"], { message: "Scegli come userai Movera" }),
 });
 
 export default function AuthPage() {
@@ -50,7 +44,10 @@ export default function AuthPage() {
   const state = location.state as { from?: string; tab?: "signup" } | null;
   const from = state?.from ?? "/app";
 
-  const [tab, setTab] = useState<"login" | "signup">(state?.tab ?? "login");
+  // Dal link dell'email di invito: chi arriva da lì è un atleta che deve registrarsi.
+  const invited = new URLSearchParams(location.search).get("invito") === "atleta";
+
+  const [tab, setTab] = useState<"login" | "signup">(state?.tab ?? (invited ? "signup" : "login"));
   const [forgotMode, setForgotMode] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotSent, setForgotSent] = useState(false);
@@ -63,7 +60,7 @@ export default function AuthPage() {
   const [signupName, setSignupName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
-  const [signupRole, setSignupRole] = useState<SignupRole>("coach");
+  const [signupRole, setSignupRole] = useState<SignupRole | "">(invited ? "atleta" : "");
 
   useEffect(() => {
     if (!authLoading && user) navigate(from, { replace: true });
@@ -212,7 +209,9 @@ export default function AuthPage() {
           ? "Ti inviamo un link per sceglierne una nuova."
           : tab === "login"
             ? "Coach, nutrizionisti e atleti entrano da qui."
-            : "È gratis e non serve una carta."
+            : invited
+              ? "Il tuo professionista ti aspetta: registrati e accetta l'invito."
+              : "È gratis e non serve una carta."
       }
       back={{ to: "/", label: "Torna al sito" }}
     >
@@ -410,25 +409,17 @@ export default function AuthPage() {
                       />
                     </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-role">Sono un</Label>
-                    <Select
-                      value={signupRole}
-                      onValueChange={(v) => setSignupRole(v as SignupRole)}
-                    >
-                      <SelectTrigger id="signup-role" className="h-11 pl-9 relative">
-                        <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                        <SelectValue placeholder="Seleziona il tuo ruolo" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SIGNUP_ROLES.map((r) => (
-                          <SelectItem key={r.value} value={r.value}>
-                            {r.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {invited ? (
+                    <p className="rounded-lg bg-primary-soft p-4 text-sm">
+                      Ti registri come <strong>atleta</strong>. Usa lo stesso indirizzo email su cui hai ricevuto
+                      l'invito, altrimenti non lo troverai.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Come userai Movera?</p>
+                      <RoleOptions value={signupRole} onChange={setSignupRole} />
+                    </div>
+                  )}
                   <Button
                     type="submit"
                     className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground"

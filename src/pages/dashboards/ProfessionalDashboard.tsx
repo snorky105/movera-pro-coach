@@ -4,6 +4,7 @@ import { Apple, ClipboardCheck, Download, Dumbbell, MailQuestion, Users } from "
 import { Link } from "react-router-dom";
 import { Upcoming } from "@/components/agenda/Upcoming";
 import { CoachExportDialog } from "@/components/CoachExportDialog";
+import { GettingStarted } from "@/components/GettingStarted";
 import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/StatCard";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,7 @@ export function ProfessionalDashboard({ greetingName }: { greetingName: string }
         </Button>
         <Button asChild><Link to={`${base}/atleti`}>I tuoi atleti</Link></Button>
       </PageHeader>
+      <GettingStarted role={isCoach ? "coach" : "nutrizionista"} />
       <Upcoming />
 
       {error ? (
