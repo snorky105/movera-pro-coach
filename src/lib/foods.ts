@@ -40,11 +40,11 @@ export async function fetchFoods(): Promise<Food[]> {
 }
 
 /** Cerca per nome e poi per categoria. A parità, prima gli alimenti propri e i nomi più corti. */
-export function searchFoods(foods: Food[], query: string, limit = 12): Food[] {
+export function searchFoods<T extends Pick<Food, "key" | "name" | "category" | "own">>(foods: T[], query: string, limit = 12): T[] {
   const q = normalizeName(query);
   if (!q) return [];
   const words = q.split(" ");
-  const rank = (f: Food) => {
+  const rank = (f: T) => {
     if (f.key === q) return 0;
     if (f.key.startsWith(q)) return 1;
     const parts = f.key.split(/[ ,'()]+/);
@@ -55,7 +55,7 @@ export function searchFoods(foods: Food[], query: string, limit = 12): Food[] {
   };
   return foods
     .map((f) => ({ f, r: rank(f) }))
-    .filter((x): x is { f: Food; r: number } => x.r !== null)
+    .filter((x): x is { f: T; r: number } => x.r !== null)
     .sort((a, b) => a.r - b.r || Number(b.f.own) - Number(a.f.own) || a.f.name.length - b.f.name.length)
     .slice(0, limit)
     .map((x) => x.f);

@@ -4,12 +4,12 @@ import { equivalent, mainNutrient, refreshSwaps, roundGrams, swapCandidates } fr
 import { foodError, itemFromFood, searchFoods, splitGrams, type Food, type FoodValues } from "@/lib/foods";
 import { normalizeName } from "@/lib/muscles";
 import {
-  buildDays, copyDay, firstIssue, daysPayload, dayTotals, energySplit, mealTotals, newDay, newMeal, progress, recipePer100, sumNutrients,
+  buildDays, copyDay, firstIssue, daysPayload, dayTotals, fromPayload, energySplit, mealTotals, newDay, newMeal, progress, recipePer100, sumNutrients,
   toNutrients, weekAverage, type DayRow, type MealRow, type Nutrients, type PlanDay, type PlanMeal,
 } from "@/lib/nutrition";
 import { reuseDays } from "@/lib/nutritionTemplates";
 import { daysOf } from "@/lib/plans";
-import { itemFromRecipe, recipeError, type Recipe } from "@/lib/recipes";
+import { itemFromRecipe, perServing, recipeError, recipePortions, type Recipe } from "@/lib/recipes";
 import { formatGrams, shoppingList } from "@/lib/shoppingList";
 
 const food = (name: string, per_100: Nutrients, over: Partial<Food> = {}): Food => ({
@@ -154,6 +154,13 @@ describe("ricette", () => {
     expect(item).toMatchObject({ grams: 200, portion_label: "1 porzione", recipe_id: "r" });
     expect(mealTotals(meal([item])).values.kcal).toBeCloseTo((371 * 1.6 + 120 * 2.4) / 2);
   });
+  it("un numero piccolo sono porzioni, uno grande grammi", () => {
+    expect(itemFromRecipe(recipe, 2)).toMatchObject({ grams: 400, portion_label: "2 porzioni" });
+    expect(itemFromRecipe(recipe, 0.5)).toMatchObject({ grams: 100, portion_label: "0,5 porzioni" });
+    expect(itemFromRecipe(recipe, 350)).toMatchObject({ grams: 350, portion_label: null });
+    expect(recipePortions(recipe).map((p) => p.grams)).toEqual([100, 200, 300, 400]);
+    expect(perServing(recipe).kcal).toBeCloseTo(440.8);
+  });
   it("un nutriente che manca in un ingrediente resta sconosciuto", () => {
     expect(recipePer100(recipe.ingredients).fiber_g).toBeUndefined();
     expect(recipePer100([])).toEqual({});
@@ -162,6 +169,8 @@ describe("ricette", () => {
     expect(recipeError(recipe)).toBeNull();
     expect(recipeError({ ...recipe, ingredients: [] })).toMatch(/ingrediente/);
     expect(recipeError({ ...recipe, servings: 0 })).toMatch(/porzioni/);
+    expect(recipeError({ ...recipe, prep_min: 0.5 })).toMatch(/minuti/);
+    expect(recipeError({ ...recipe, servings: 0.05 })).toMatch(/5 kg/);
   });
 
   it("la spesa somma lo stesso alimento tra pasti, giorni e ricette", () => {
@@ -264,6 +273,12 @@ describe("piano: lettura, controlli e copie", () => {
     expect(new Set([...ids(original), ...ids(copy)]).size).toBe(10);
     expect(copy).toMatchObject({ name: "Copia", weekdays: [] });
     expect(reuseDays([original])[0]).toMatchObject({ weekdays: [1], workout_block_id: null });
+    expect(reuseDays([original], true)[0].workout_block_id).toBe("b");
+  });
+  it("da un modello i totali si ricalcolano, quelli scritti a mano restano", () => {
+    const [d] = fromPayload(daysPayload([day([meal([itemFromFood(pasta, 80)]), meal([], { description: "Pizza", kcal: 900 })])]));
+    expect(d.meals.map((m) => m.kcal)).toEqual([null, 900]);
+    expect(dayTotals(d).values.kcal).toBeCloseTo(1196.8);
   });
   it("i piani vecchi si aprono come giornate", () => {
     const old = (name: string, day_of_week: number | null) => ({ ...newMeal(name, "lunch"), day_of_week, kcal: 700, day_id: null, alternative_to: null, position: 0, items: [] });

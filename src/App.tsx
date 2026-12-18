@@ -20,6 +20,9 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Atleti = lazy(() => import("./pages/Atleti"));
 const Modelli = lazy(() => import("./pages/Modelli"));
+const ModelliPiano = lazy(() => import("./pages/ModelliPiano"));
+const Ricette = lazy(() => import("./pages/Ricette"));
+const Alimenti = lazy(() => import("./pages/Alimenti"));
 const Schede = lazy(() => import("./pages/Schede"));
 const Nutrizione = lazy(() => import("./pages/Nutrizione"));
 const AthleteDiary = lazy(() => import("./pages/AthleteDiary"));
@@ -96,6 +99,9 @@ const App = () => (
                 <Route path="vetrina" element={<Showcase />} />
                 <Route path="attivita" element={<Activity />} />
                 <Route path="piani" element={<Nutrizione />} />
+                <Route path="modelli" element={<ModelliPiano />} />
+                <Route path="ricette" element={<Ricette />} />
+                <Route path="alimenti" element={<Alimenti />} />
                 <Route path="progressi" element={<Progressi />} />
                 <Route path="calendario" element={<Calendario />} />
               </Route>

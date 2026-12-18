@@ -367,6 +367,15 @@ export const toIngredients = (value: Json | null): Ingredient[] | null =>
       }))
     : null;
 
+/** Con gli alimenti i totali si ricalcolano: tenerli farebbe sembrare scritti a mano quelli vecchi. */
+const NO_TOTALS = { kcal: null, protein_g: null, carbs_g: null, fat_g: null, fiber_g: null };
+
+/** Da un elenco di giornate salvato con daysPayload, come nei modelli. */
+export const fromPayload = (days: Json): PlanDay[] => {
+  const meal = (m: PlanMeal): PlanMeal => ({ ...m, ...(m.items.length > 0 && NO_TOTALS), alternatives: m.alternatives.map(meal) });
+  return (days as unknown as PlanDay[]).map((d) => ({ ...d, meals: d.meals.map(meal) }));
+};
+
 /** Dalle righe del database all'albero: giornate, pasti con alternative, voci con sostituti. */
 export function buildDays(days: DayRow[], meals: MealRow[]): PlanDay[] {
   const toItem = (row: ItemRow, all: ItemRow[]): PlanItem => {
@@ -381,11 +390,9 @@ export function buildDays(days: DayRow[], meals: MealRow[]): PlanDay[] {
   };
   const toMeal = (row: MealRow): PlanMeal => {
     const { position: _p, alternative_to: _a, day_id: _d, items, ...m } = row;
-    // Con gli alimenti i totali si ricalcolano: tenerli farebbe sembrare scritti a mano quelli vecchi.
-    const counted = items.length > 0 && { kcal: null, protein_g: null, carbs_g: null, fat_g: null, fiber_g: null };
     return {
       ...m,
-      ...counted,
+      ...(items.length > 0 && NO_TOTALS),
       time_of_day: m.time_of_day?.slice(0, 5) ?? null,
       items: items.filter((i) => !i.alternative_to).sort(byPosition).map((i) => toItem(i, items)),
       alternatives: meals.filter((x) => x.alternative_to === m.id).sort(byPosition).map(toMeal),

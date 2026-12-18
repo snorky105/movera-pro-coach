@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { copyDay, daysPayload, type PlanDay } from "@/lib/nutrition";
+import { copyDay, daysPayload, fromPayload, type PlanDay } from "@/lib/nutrition";
 import { planTarget, saveNutritionPlan, setPlanStatus } from "@/lib/plans";
 import { unwrap } from "@/lib/query";
 import type { AssignOptions, AssignOutcome } from "@/lib/templates";
@@ -8,10 +8,10 @@ export const nutritionTemplatesKey = (userId?: string) => ["nutrition-templates"
 
 /**
  * Giornate da riusare altrove: id nuovi, stessi giorni della settimana. L'allenamento collegato
- * si perde, perché il blocco appartiene alla scheda di un atleta preciso.
+ * resta solo per lo stesso atleta, perché il blocco appartiene alla sua scheda.
  */
-export const reuseDays = (days: PlanDay[]): PlanDay[] =>
-  days.map((d) => ({ ...copyDay(d), weekdays: d.weekdays, workout_block_id: null }));
+export const reuseDays = (days: PlanDay[], sameAthlete = false): PlanDay[] =>
+  days.map((d) => ({ ...copyDay(d), weekdays: d.weekdays, workout_block_id: sameAthlete ? d.workout_block_id : null }));
 
 /** Modelli del nutrizionista connesso: le policy non ne restituiscono altri. */
 export async function fetchNutritionTemplates() {
@@ -19,7 +19,7 @@ export async function fetchNutritionTemplates() {
     await supabase.from("nutrition_templates").select("id, title, description, days").order("updated_at", { ascending: false }),
   );
   // Il database garantisce solo che sia un elenco; la forma è quella scritta da saveNutritionTemplate.
-  return rows.map((r) => ({ ...r, days: r.days as unknown as PlanDay[] }));
+  return rows.map((r) => ({ ...r, days: fromPayload(r.days) }));
 }
 export type NutritionTemplate = Awaited<ReturnType<typeof fetchNutritionTemplates>>[number];
 

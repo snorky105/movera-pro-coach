@@ -752,6 +752,103 @@ describe("scheda atleta", () => {
     });
   });
 
+  describe("ricette e modelli di piano", () => {
+    const per100 = { kcal: 371, protein_g: 13, carbs_g: 71.5, fat_g: 1.5 };
+    const pasta = { id: "pasta", created_by: null, name: "Pasta di semola", category: "Cereali", swap_group: "carboidrati", ...per100, fiber_g: 3.2, micros: {}, portions: [] };
+    const recipe = {
+      id: "rec", title: "Pasta al forno", instructions: "Inforna.", servings: 2, prep_min: 40,
+      ingredients: [{ food_id: "pasta", name: "Pasta di semola", category: "Cereali", grams: 200, per_100: per100 }],
+    };
+    const template = {
+      id: "t1", title: "Massa", description: null,
+      days: [{
+        id: "d1", name: "Giorno ON", kind: "training", weekdays: [], workout_block_id: null, kcal_target: 2800, protein_g: null, carbs_g: null, fat_g: null, fiber_g: null, micro_targets: {},
+        meals: [{
+          id: "m1", name: "Pranzo", meal_type: "lunch", time_of_day: null, description: null, notes: null, is_flexible: false, kcal: 371, protein_g: 13, carbs_g: 71.5, fat_g: 1.5, fiber_g: null, alternatives: [],
+          items: [{ id: "i1", food_id: "pasta", recipe_id: null, name: "Pasta di semola", category: "Cereali", swap_group: "carboidrati", grams: 100, portion_label: null, per_100: per100, ingredients: null, swap_basis: null, free_swap: false, notes: null, swaps: [] }],
+        }],
+      }],
+    };
+    const tables = { foods: [pasta], recipes: [recipe], nutrition_templates: [template], athlete_assignments: [linked("nutrition")] };
+    const pick = async (label: string, text: string, option: RegExp) => {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
+      fireEvent.click(await screen.findByRole("option", { name: option }));
+    };
+
+    it("una ricetta si scrive con i valori a porzione e si elimina dopo conferma", async () => {
+      open("/app/nutrizione/ricette", ["nutrizionista"], tables);
+      const card = within(await screen.findByRole("article", { name: "Pasta al forno" }));
+      card.getByText(/2 porzioni, 40 min, a porzione 371 kcal/);
+      click("Nuova ricetta");
+      type("Nome della ricetta", "Pasta in bianco");
+      type("Porzioni", "4");
+      click("Salva ricetta");
+      await screen.findByText("Aggiungi almeno un ingrediente.");
+      await pick("Aggiungi ingrediente", "pasta 320", /^Pasta di semola/);
+      screen.getByText(/Una porzione: 80 g a crudo, 297 kcal/);
+      click("Salva ricetta");
+      await waitFor(() => expect(writes("insert", "recipes")).toHaveLength(1));
+      expect(writes("insert", "recipes")[0].args[0]).toMatchObject({
+        title: "Pasta in bianco", servings: 4, prep_min: null, ingredients: [{ food_id: "pasta", grams: 320, category: "Cereali" }],
+      });
+      fireEvent.click(card.getByRole("button", { name: "Elimina" }));
+      fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Elimina" }));
+      await waitFor(() => expect(writes("delete", "recipes")[0]?.filters).toEqual([["eq", "id", "rec"]]));
+    });
+
+    it("da un modello nasce il piano dell'atleta, con una ricetta a porzioni", async () => {
+      open("/app/nutrizione/atleti/ath", ["nutrizionista"], tables);
+      await openTab(/^Nutrizione$/);
+      fireEvent.click(await screen.findByRole("button", { name: "Da modello" }));
+      fireEvent.click(await screen.findByRole("button", { name: /Massa/ }));
+      await pick("Aggiungi alimento a Pranzo", "pasta forno 2", /^Ricetta Pasta al forno, 2 porzioni/);
+      expect(screen.getByLabelText("Grammi di Pasta al forno")).toHaveValue("200");
+      click("Salva bozza");
+      await waitFor(() => expect(writes("rpc", "save_nutrition_plan")).toHaveLength(1));
+      const { _plan } = writes("rpc", "save_nutrition_plan")[0].args[0] as { _plan: { id: null; days: { id: string; meals: { kcal: number; items: object[] }[] }[] } };
+      expect(_plan).toMatchObject({ id: null, title: "Massa", kcal_target: 2800 });
+      expect(_plan.days[0].id).not.toBe("d1");
+      expect(_plan.days[0].meals[0]).toMatchObject({
+        kcal: 1113, items: [{ grams: 100 }, { recipe_id: "rec", grams: 200, portion_label: "2 porzioni", notes: "Inforna.", ingredients: [{ grams: 200 }] }],
+      });
+    });
+
+    it("un modello si modifica senza date né calendario e si assegna", async () => {
+      open("/app/nutrizione/modelli", ["nutrizionista"], tables);
+      await screen.findByText(/Giorno ON: 371 kcal/);
+      click("Modifica");
+      click("Impostazioni");
+      expect(screen.queryByLabelText("Inizio")).toBeNull();
+      type("Titolo", "Massa 2");
+      click("Riepilogo");
+      expect(screen.queryByRole("region", { name: "Questa settimana" })).toBeNull();
+      click("Salva");
+      await waitFor(() => expect(writes("update", "nutrition_templates")[0]?.args[0]).toMatchObject({ title: "Massa 2", days: [{ name: "Giorno ON" }] }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      click("Assegna");
+      fireEvent.click(await screen.findByRole("checkbox", { name: "Alice" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: /Attiva subito/ }));
+      click("Assegna (1)");
+      await waitFor(() => expect(writes("update", "nutrition_plans")[0]?.args).toEqual([{ status: "active" }]));
+      expect(writes("rpc", "save_nutrition_plan")[0].args[0]).toMatchObject({ _athlete_id: "ath", _plan: { title: "Massa" } });
+    });
+
+    it("un piano diventa un modello; un alimento proprio si corregge", async () => {
+      open("/app/nutrizione/atleti/ath", ["nutrizionista"], { ...tables, nutrition_plans: [diet("active")] });
+      await openTab(/^Nutrizione$/);
+      fireEvent.click(await screen.findByRole("button", { name: "Salva come modello" }));
+      await waitFor(() => expect(writes("insert", "nutrition_templates")[0]?.args[0]).toMatchObject({ title: "Dieta active", days: [{ name: "Ogni giorno" }] }));
+      cleanup();
+      open("/app/nutrizione/alimenti", ["nutrizionista"], { foods: [pasta, { ...pasta, id: "mio", created_by: "me", name: "Crackers" }] });
+      await screen.findByRole("article", { name: "Crackers" });
+      expect(screen.getAllByRole("article")).toHaveLength(1);
+      click("Modifica");
+      type("Calorie (kcal)", "410");
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Salva" }));
+      await waitFor(() => expect(writes("update", "foods")[0]).toMatchObject({ args: [{ name: "Crackers", kcal: 410 }], filters: [["eq", "id", "mio"]] }));
+    });
+  });
+
   it("atleta non collegato: nessun dato", async () => {
     open("/app/coach/atleti/altro", ["coach"], { ...plans, athlete_assignments: [linked("coaching")] });
     await screen.findByText(/non è collegato a te/);

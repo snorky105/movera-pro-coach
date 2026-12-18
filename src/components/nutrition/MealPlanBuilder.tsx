@@ -13,40 +13,46 @@ import { useDraft } from "@/hooks/useDraft";
 import { useReorder } from "@/hooks/useReorder";
 import { useSavePlan } from "@/hooks/useSavePlan";
 import { toast } from "@/hooks/use-toast";
-import type { Json } from "@/integrations/supabase/types";
 import { formatDate, toDay } from "@/lib/dates";
 import type { MealPlanState } from "@/lib/editorState";
 import { nutrientText } from "@/lib/macros";
 import {
-  copyDay, copyMeal, daysPayload, dayTotals, firstIssue, isEmptyMeal, newDay, newMeal, startingMeals, STRUCTURES, type PlanDay, type PlanMeal,
+  copyDay, copyMeal, dayTotals, firstIssue, isEmptyMeal, newDay, newMeal, startingMeals, STRUCTURES, type PlanDay, type PlanMeal,
 } from "@/lib/nutrition";
-import { headerError, headerOf, headerPayload, visibilityNote, type PlanHeader } from "@/lib/planForm";
-import { daysOf, plansKey, planTarget, saveNutritionPlan, type NutritionPlan } from "@/lib/plans";
+import { headerError, headerOf, headerPayload, type PlanHeader } from "@/lib/planForm";
+import type { PlanStatus } from "@/lib/plans";
 import { moveItem } from "@/lib/workoutForm";
 
 const STEPS = ["Impostazioni", "Pasti", "Riepilogo"];
 const [SETTINGS, MEALS, REVIEW] = [0, 1, 2];
 
-type Props = {
-  athleteId: string;
-  plan?: NutritionPlan;
+export type MealPlanValues = ReturnType<typeof headerPayload> & { days: PlanDay[] };
+export type MealPlanBuilderProps = {
+  title: string;
+  description: string;
+  queryKey: unknown[];
+  initial?: Parameters<typeof headerOf>[0] & { days: PlanDay[] };
+  /** Assenti per i modelli, che non hanno date, calendario né allenamenti collegati. */
+  athleteId?: string;
+  status?: PlanStatus;
+  /** Restituisce l'id del piano salvato. */
+  save: (values: MealPlanValues) => Promise<string | null>;
   storageKey: string;
   base: string;
   restored?: MealPlanState;
   onClose: () => void;
 };
 
-/** Editor dei piani alimentari: giornate tipo, pasti, alimenti e sostituti, con i totali sempre in vista. */
-export function MealPlanBuilder({ athleteId, plan, storageKey, base, restored, onClose }: Props) {
-  const draft = useDraft<MealPlanState>(() => {
-    const days = plan ? daysOf(plan) : [];
-    return {
-      header: plan ? headerOf(plan) : { ...headerOf(), title: `Piano del ${formatDate(toDay(new Date()))}` },
-      days: days.length ? days : STRUCTURES[0].days(),
-    };
-  }, { storageKey, base, restored });
+/** Editor di piani alimentari e modelli: giornate tipo, pasti, alimenti e sostituti, con i totali sempre in vista. */
+export function MealPlanBuilder({
+  title, description, queryKey, initial, athleteId, status, save, storageKey, base, restored, onClose,
+}: MealPlanBuilderProps) {
+  const draft = useDraft<MealPlanState>(() => ({
+    header: initial ? headerOf(initial) : { ...headerOf(), title: `${athleteId ? "Piano" : "Modello"} del ${formatDate(toDay(new Date()))}` },
+    days: initial?.days.length ? initial.days : STRUCTURES[0].days(),
+  }), { storageKey, base, restored });
   const { header, days } = draft.state;
-  const [step, setStep] = useState(plan || restored ? MEALS : SETTINGS);
+  const [step, setStep] = useState(initial || restored ? MEALS : SETTINGS);
   const [dayId, setDayId] = useState(days[0].id);
   const day = days.find((d) => d.id === dayId) ?? days[0];
   const panel = useRef<HTMLElement>(null);
@@ -81,11 +87,11 @@ export function MealPlanBuilder({ athleteId, plan, storageKey, base, restored, o
     setCorrecting(false);
   }, [correcting]);
 
-  const mutation = useSavePlan<Json>({
+  const mutation = useSavePlan<MealPlanValues>({
     table: "nutrition_plans",
-    save: (values) => saveNutritionPlan(athleteId, values),
+    save,
     draft,
-    queryKeys: [plansKey("nutrition_plans", athleteId)],
+    queryKeys: [queryKey],
     activated: "Piano attivato: ora l'atleta lo vede",
     onClose,
   });
@@ -96,13 +102,13 @@ export function MealPlanBuilder({ athleteId, plan, storageKey, base, restored, o
       toast({ title: "Controlla i dati", description: message, variant: "destructive" });
       return;
     }
-    mutation.mutate({ values: { id: plan?.id ?? null, ...headerPayload(header), ...planTarget(days), days: daysPayload(days) }, activate });
+    mutation.mutate({ values: { ...headerPayload(header), days }, activate });
   };
 
   return (
     <EditorShell
-      title={plan ? "Modifica piano alimentare" : "Nuovo piano alimentare"}
-      description={visibilityNote(false, plan?.status)}
+      title={title}
+      description={description}
       steps={STEPS}
       step={step}
       onStep={go}
@@ -110,7 +116,7 @@ export function MealPlanBuilder({ athleteId, plan, storageKey, base, restored, o
       page={day.id}
       panel={panel}
       draft={draft}
-      isDraft={!plan || plan.status === "draft"}
+      isDraft={status === "draft"}
       pending={mutation.isPending}
       onSubmit={submit}
       onClose={onClose}
@@ -133,6 +139,7 @@ export function MealPlanBuilder({ athleteId, plan, storageKey, base, restored, o
         <>
           <PlanFields
             value={header}
+            dates={!!athleteId}
             error={problem}
             onChange={(next) => {
               const field = (Object.keys(next) as (keyof PlanHeader)[]).find((k) => next[k] !== header[k]);
@@ -250,7 +257,7 @@ export function MealPlanBuilder({ athleteId, plan, storageKey, base, restored, o
             </Button>
           ) : (
             <>
-              <WeekGrid athleteId={athleteId} days={days} />
+              {athleteId && <WeekGrid athleteId={athleteId} days={days} />}
               {days.map((d) => <PlanDayView key={d.id} day={d} />)}
               {days.some((d) => d.meals.some(isEmptyMeal)) && <p className="text-sm text-muted-foreground">I pasti rimasti vuoti non vengono salvati.</p>}
             </>

@@ -13,10 +13,29 @@ import {
 } from "@/components/ui/dialog";
 import { useLinkedAthletes } from "@/hooks/useLinkedAthletes";
 import { toast } from "@/hooks/use-toast";
-import { assignTemplate, type AssignOutcome, type WorkoutTemplate } from "@/lib/templates";
+import type { PlanTable } from "@/lib/plans";
+import type { AssignOptions, AssignOutcome } from "@/lib/templates";
 
-/** Crea una scheda dal modello per ognuno degli atleti scelti. */
-export function AssignTemplateDialog({ template, onClose }: { template: WorkoutTemplate; onClose: () => void }) {
+const WORDS = {
+  workout_plans: {
+    done: "Scheda assegnata", failed: "Non assegnata a", draft: "Creata ma rimasta in bozza per", fix: "Attivala dalle sue schede.",
+    activate: "Attiva subito: gli atleti la vedono appena assegnata",
+  },
+  nutrition_plans: {
+    done: "Piano assegnato", failed: "Non assegnato a", draft: "Creato ma rimasto in bozza per", fix: "Attivalo dai suoi piani.",
+    activate: "Attiva subito: gli atleti lo vedono appena assegnato",
+  },
+} satisfies Record<PlanTable, unknown>;
+
+/** Crea una scheda o un piano dal modello per ognuno degli atleti scelti. */
+export function AssignTemplateDialog({ table, title, assign: assignTo, onClose }: {
+  table: PlanTable;
+  /** Titolo del modello. */
+  title: string;
+  assign: (athleteId: string, options: AssignOptions) => Promise<AssignOutcome>;
+  onClose: () => void;
+}) {
+  const words = WORDS[table];
   const queryClient = useQueryClient();
   const { data, isPending, error } = useLinkedAthletes();
   const athletes = data?.athletes ?? [];
@@ -33,21 +52,21 @@ export function AssignTemplateDialog({ template, onClose }: { template: WorkoutT
       for (const id of ids)
         out.push({
           id,
-          outcome: await assignTemplate(template, id, { start_date: start || null, end_date: end || null, activate }),
+          outcome: await assignTo(id, { start_date: start || null, end_date: end || null, activate }),
         });
       return out;
     },
     onSuccess: (results) => {
-      queryClient.invalidateQueries({ queryKey: ["workout_plans"] });
+      queryClient.invalidateQueries({ queryKey: [table] });
       const names = (o: AssignOutcome) => results.filter((r) => r.outcome === o).map((r) => nameOf(r.id)).join(", ");
       const failed = results.filter((r) => r.outcome === "failed").map((r) => r.id);
       const problems = [
-        failed.length && `Non assegnata a: ${names("failed")}. Puoi riprovare.`,
-        names("draft") && `Creata ma rimasta in bozza per: ${names("draft")}. Attivala dalle sue schede.`,
+        failed.length && `${words.failed}: ${names("failed")}. Puoi riprovare.`,
+        names("draft") && `${words.draft}: ${names("draft")}. ${words.fix}`,
       ].filter(Boolean);
       if (problems.length)
         toast({ title: "Assegnazione incompleta", description: problems.join(" "), variant: "destructive" });
-      else toast({ title: results.length === 1 ? "Scheda assegnata" : `Scheda assegnata a ${results.length} atleti` });
+      else toast({ title: results.length === 1 ? words.done : `${words.done} a ${results.length} atleti` });
       // Restano scelti solo quelli da riprovare, così gli altri non la ricevono due volte.
       setChosen(failed);
       if (!failed.length) onClose();
@@ -66,7 +85,7 @@ export function AssignTemplateDialog({ template, onClose }: { template: WorkoutT
     <Dialog open onOpenChange={(open) => !open && !assign.isPending && onClose()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Assegna "{template.title}"</DialogTitle>
+          <DialogTitle>Assegna "{title}"</DialogTitle>
           <DialogDescription>
             Ogni atleta riceve la propria copia, che puoi poi adattare senza cambiare il modello.
           </DialogDescription>
@@ -98,7 +117,7 @@ export function AssignTemplateDialog({ template, onClose }: { template: WorkoutT
         </div>
         <label className="flex items-center gap-2.5 text-sm cursor-pointer">
           <Checkbox checked={activate} onCheckedChange={(on) => setActivate(on === true)} />
-          Attiva subito: gli atleti la vedono appena assegnata
+          {words.activate}
         </label>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={assign.isPending}>Annulla</Button>

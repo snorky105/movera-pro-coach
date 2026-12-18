@@ -1,17 +1,24 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { NutritionPlanEditor } from "@/components/plans/NutritionPlanEditor";
+import { Link } from "react-router-dom";
+import { NutritionPlanEditor, type MealPlanSource } from "@/components/plans/NutritionPlanEditor";
 import { NutritionPlanView } from "@/components/plans/NutritionPlanView";
 import { PlanActions, PlanCard } from "@/components/plans/PlanCard";
+import { TemplatePicker } from "@/components/plans/TemplatePicker";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/hooks/useAuth";
 import { usePlanAccess } from "@/hooks/usePlanAccess";
-import { activeFirst, fetchNutritionPlans, plansKey, type NutritionPlan } from "@/lib/plans";
+import { toast } from "@/hooks/use-toast";
+import { count } from "@/lib/numbers";
+import { fetchNutritionTemplates, nutritionTemplatesKey, reuseDays, saveNutritionTemplate } from "@/lib/nutritionTemplates";
+import { activeFirst, daysOf, fetchNutritionPlans, plansKey, type NutritionPlan } from "@/lib/plans";
 
 /** Piani alimentari di un atleta. Li scrive solo il nutrizionista (`editable`); gli altri leggono quello attivo. */
 export function NutritionPlans({ athleteId, editable = false }: { athleteId: string; editable?: boolean }) {
-  const [editing, setEditing] = useState<NutritionPlan | "new" | null>(null);
+  const [editing, setEditing] = useState<{ plan?: NutritionPlan; from?: MealPlanSource } | null>(null);
+  const { user } = useAuth();
   const access = usePlanAccess("nutrition_plans", athleteId, editable);
   const { data, isPending, error } = useQuery({
     queryKey: plansKey("nutrition_plans", athleteId),
@@ -27,9 +34,23 @@ export function NutritionPlans({ athleteId, editable = false }: { athleteId: str
       {access.canCreate && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">Attivare un piano archivia quello attivo in precedenza.</p>
-          <Button className="gap-1.5" onClick={() => setEditing("new")}>
-            <Plus className="h-4 w-4" /> Nuovo piano
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <TemplatePicker
+              queryKey={nutritionTemplatesKey(user?.id)}
+              queryFn={fetchNutritionTemplates}
+              hint={(t) => count(t.days.length, "giornata", "giornate")}
+              empty={
+                <>
+                  Nessun modello. Creane uno in <Link className="underline" to="/app/nutrizione/modelli">Modelli di piano</Link>{" "}
+                  oppure usa "Salva come modello" su un piano esistente.
+                </>
+              }
+              onPick={(t) => setEditing({ from: { ...t, days: reuseDays(t.days) } })}
+            />
+            <Button className="gap-1.5" onClick={() => setEditing({})}>
+              <Plus className="h-4 w-4" /> Nuovo piano
+            </Button>
+          </div>
         </div>
       )}
       {plans.length === 0 && (
@@ -47,19 +68,44 @@ export function NutritionPlans({ athleteId, editable = false }: { athleteId: str
           plan={p}
           own={access.own}
           actions={
-            <PlanActions table="nutrition_plans" plan={p} athleteId={athleteId} access={access} onEdit={() => setEditing(p)} />
+            <>
+              <PlanActions table="nutrition_plans" plan={p} athleteId={athleteId} access={access} onEdit={() => setEditing({ plan: p })} />
+              {access.canEdit(p) && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setEditing({ from: { ...p, title: `${p.title.slice(0, 112)} (copia)`, days: reuseDays(daysOf(p), true) } })}
+                  >
+                    Duplica
+                  </Button>
+                  <SaveAsTemplate plan={p} />
+                </>
+              )}
+            </>
           }
         >
           <NutritionPlanView plan={p} />
         </PlanCard>
       ))}
       {editing && (
-        <NutritionPlanEditor
-          athleteId={athleteId}
-          plan={editing === "new" ? undefined : editing}
-          onClose={() => setEditing(null)}
-        />
+        <NutritionPlanEditor athleteId={athleteId} {...editing} onClose={() => setEditing(null)} />
       )}
     </div>
+  );
+}
+
+function SaveAsTemplate({ plan }: { plan: NutritionPlan }) {
+  const queryClient = useQueryClient();
+  const save = useMutation({
+    mutationFn: () => saveNutritionTemplate(null, { title: plan.title, description: plan.description, days: daysOf(plan) }),
+    onSuccess: () => toast({ title: "Modello salvato", description: "Lo trovi in Modelli di piano." }),
+    onError: (e) => toast({ title: "Modello non salvato", description: e.message, variant: "destructive" }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["nutrition-templates"] }),
+  });
+  return (
+    <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate()}>
+      Salva come modello
+    </Button>
   );
 }

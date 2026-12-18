@@ -10,12 +10,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { useFoods } from "@/hooks/useFoods";
+import { useRecipes } from "@/hooks/useRecipes";
 import { useReorder, type Reorder } from "@/hooks/useReorder";
 import { refreshSwaps } from "@/lib/equivalence";
 import { itemFromFood } from "@/lib/foods";
 import { nutrientText } from "@/lib/macros";
 import { copyItem, copyMeal, itemNutrients, mealTotals, newMeal, type PlanItem, type PlanMeal } from "@/lib/nutrition";
 import { MEAL_LABELS, type MealType } from "@/lib/plans";
+import { itemFromRecipe, recipePortions } from "@/lib/recipes";
 import { moveItem } from "@/lib/workoutForm";
 
 type Change<T> = (value: T) => T;
@@ -120,6 +122,7 @@ export function MealEditor({ meal, onChange, onRemove, reorder, onDuplicate, cop
               const item = grams !== null ? itemFromFood(food, grams) : portion ? itemFromFood(food, portion.grams, portion.label) : itemFromFood(food, 100);
               onChange((m) => ({ ...m, items: [...m.items, item] }));
             }}
+            onPickRecipe={(recipe, amount) => onChange((m) => ({ ...m, items: [...m.items, itemFromRecipe(recipe, amount)] }))}
           />
         </>
       )}
@@ -176,7 +179,8 @@ function ItemRow({ item, index, reorder, onChange, onDuplicate, onRemove }: {
 }) {
   const { foods } = useFoods();
   const [swapping, setSwapping] = useState(false);
-  const portions = foods.find((f) => f.id === item.food_id)?.portions ?? [];
+  const recipe = useRecipes().data?.find((r) => r.id === item.recipe_id);
+  const portions = recipe ? recipePortions(recipe) : (foods.find((f) => f.id === item.food_id)?.portions ?? []);
   const setGrams = (grams: number, portion_label: string | null, tag?: string) => onChange(refreshSwaps({ ...item, grams, portion_label }), tag);
 
   return (

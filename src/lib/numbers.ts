@@ -9,6 +9,9 @@ export const toInput = (n: number | null | undefined) => (n == null ? "" : Strin
 export const formatNumber = (n: number, digits = 1) =>
   n.toLocaleString("it-IT", { maximumFractionDigits: digits });
 
+/** Es. "1 porzione" o "3 porzioni". */
+export const count = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
+
 type Range = { label: string; min: number; max: number; integer?: boolean };
 
 /** Messaggio d'errore per il primo valore fuori intervallo, o null se sono tutti validi. */

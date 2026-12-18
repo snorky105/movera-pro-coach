@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
-import { recipePer100, toIngredients, totalGrams, type Ingredient, type PlanItem } from "@/lib/nutrition";
+import { count } from "@/lib/numbers";
+import { recipePer100, scale, toIngredients, totalGrams, type Ingredient, type PlanItem } from "@/lib/nutrition";
 import { unwrap } from "@/lib/query";
 
 export const recipesKey = (userId?: string) => ["recipes", userId];
@@ -19,8 +20,11 @@ export function recipeError(r: RecipeValues): string | null {
   if (!r.title.trim()) return "Scrivi il nome della ricetta.";
   if (!r.ingredients.length) return "Aggiungi almeno un ingrediente.";
   if (!(r.servings > 0 && r.servings <= 100)) return "Le porzioni devono essere tra 1 e 100.";
-  const wrong = r.ingredients.find((i) => !(i.grams > 0));
-  return wrong ? `Indica i grammi di "${wrong.name}".` : null;
+  if (r.prep_min !== null && !(Number.isInteger(r.prep_min) && r.prep_min >= 1 && r.prep_min <= 1440)) return "Il tempo deve essere tra 1 e 1440 minuti.";
+  const wrong = r.ingredients.find((i) => !(i.grams >= 1 && i.grams <= 20000));
+  if (wrong) return `Indica i grammi di "${wrong.name}".`;
+  // Oltre, la porzione non entrerebbe in un piano.
+  return servingGrams(r) > 5000 ? "Una porzione non può superare 5 kg: controlla grammi e porzioni." : null;
 }
 
 export async function saveRecipe(id: string | null, { ingredients, ...values }: RecipeValues) {
@@ -37,13 +41,28 @@ export async function deleteRecipe(id: string) {
 
 export const servingGrams = (r: Pick<Recipe, "ingredients" | "servings">) => totalGrams(r.ingredients) / r.servings;
 
-/** Porzioni di una ricetta come voce del piano. La ricetta è copiata: cambiarla dopo non tocca il piano. */
-export function itemFromRecipe(r: Recipe, servings = 1): PlanItem {
-  const ingredients: Ingredient[] = r.ingredients.map((i) => ({ ...i }));
+export const perServing = (r: Pick<Recipe, "ingredients" | "servings">) => scale(recipePer100(r.ingredients), servingGrams(r));
+
+const portionLabel = (servings: number) => count(servings, "porzione", "porzioni");
+
+/** Porzioni da proporre nel piano. */
+export const recipePortions = (r: Recipe) =>
+  [0.5, 1, 1.5, 2].map((n) => ({ label: portionLabel(n), grams: Math.round(servingGrams(r) * n * 10) / 10 }));
+
+/** Quante porzioni indica un numero scritto nella ricerca: "lasagne 2" sono porzioni, "lasagne 350" grammi. */
+export const recipeAmount = (r: Recipe, n: number | null): { grams: number; label: string | null } => {
+  const servings = n === null ? 1 : n < 20 ? n : null;
+  return servings === null
+    ? { grams: n!, label: null }
+    : { grams: Math.round(servingGrams(r) * servings * 10) / 10, label: portionLabel(servings) };
+};
+
+/** Ricetta come voce del piano. È copiata: cambiarla dopo non tocca il piano. */
+export function itemFromRecipe(r: Recipe, amount: number | null = null): PlanItem {
+  const { grams, label } = recipeAmount(r, amount);
   return {
     id: crypto.randomUUID(), food_id: null, recipe_id: r.id, name: r.title, category: "Ricette", swap_group: null,
-    grams: Math.round(servingGrams(r) * servings * 10) / 10,
-    portion_label: servings === 1 ? "1 porzione" : `${servings.toLocaleString("it-IT")} porzioni`,
-    per_100: recipePer100(ingredients), ingredients, swap_basis: "kcal", free_swap: false, notes: r.instructions, swaps: [],
+    grams, portion_label: label, per_100: recipePer100(r.ingredients), ingredients: r.ingredients.map((i) => ({ ...i })),
+    swap_basis: "kcal", free_swap: false, notes: r.instructions, swaps: [],
   };
 }

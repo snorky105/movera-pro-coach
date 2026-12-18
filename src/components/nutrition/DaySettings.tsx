@@ -11,12 +11,13 @@ const TARGETS = [["kcal_target", "Calorie", "kcal"], ["protein_g", "Proteine", "
 /** Nome, quando vale e obiettivi di una giornata. */
 export function DaySettings({ day, athleteId, onChange, onWeekday }: {
   day: PlanDay;
-  athleteId: string;
+  /** Assente per i modelli. */
+  athleteId?: string;
   onChange: (patch: Partial<PlanDay>) => void;
   /** Un giorno della settimana ha una sola giornata: sceglierlo qui lo toglie alle altre. */
   onWeekday: (weekday: number) => void;
 }) {
-  const { plans } = useActivePlans(athleteId);
+  const { plans } = useActivePlans(athleteId ?? "");
   const blocks = plans.flatMap((p) => p.blocks.map((b): [string, string] => [b.id, `${p.title}, ${b.title}`]));
   const linked = day.workout_block_id;
   const macros = [day.protein_g, day.carbs_g, day.fat_g];

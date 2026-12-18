@@ -1,6 +1,8 @@
 import {
   LayoutDashboard,
   Users,
+  Carrot,
+  CookingPot,
   Copy,
   CreditCard,
   Dumbbell,
@@ -61,6 +63,9 @@ export const NAV: Record<AreaRole, NavGroup[]> = {
       label: "Nutrizione",
       items: [
         { title: "Piani nutrizionali", url: "/app/nutrizione/piani", icon: Apple },
+        { title: "Modelli di piano", url: "/app/nutrizione/modelli", icon: Copy },
+        { title: "Ricette", url: "/app/nutrizione/ricette", icon: CookingPot },
+        { title: "I miei alimenti", url: "/app/nutrizione/alimenti", icon: Carrot },
         { title: "Progressi e misure", url: "/app/nutrizione/progressi", icon: LineChart },
         { title: "Calendario", url: "/app/nutrizione/calendario", icon: CalendarDays },
       ],

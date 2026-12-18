@@ -12,27 +12,33 @@ import { MICROS, type MicroKey, type Nutrients } from "@/lib/nutrition";
 const MACROS = [["kcal", "Calorie", "kcal"], ["protein_g", "Proteine", "g"], ["carbs_g", "Carboidrati", "g"], ["fat_g", "Grassi", "g"], ["fiber_g", "Fibre", "g"]] as const;
 
 /** Alimento proprio del nutrizionista, copiato dall'etichetta. */
-export function FoodForm({ initialName, onSaved, onClose }: { initialName: string; onSaved: (food: Food) => void; onClose: () => void }) {
+export function FoodForm({ food, initialName = "", onSaved, onClose }: {
+  /** Da modificare; assente = nuovo. */
+  food?: Food;
+  initialName?: string;
+  onSaved: (food: Food) => void;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
-  const [name, setName] = useState(initialName);
-  const [category, setCategory] = useState("");
-  const [group, setGroup] = useState("");
-  const [per100, setPer100] = useState<Nutrients>({});
-  const [portion, setPortion] = useState<number | null>(null);
+  const [name, setName] = useState(food?.name ?? initialName);
+  const [category, setCategory] = useState(food?.category ?? "");
+  const [group, setGroup] = useState(food?.swap_group ?? "");
+  const [per100, setPer100] = useState<Nutrients>(food?.per_100 ?? {});
+  const [portion, setPortion] = useState<number | null>(food?.portions[0]?.grams ?? null);
   const set = (key: keyof Nutrients) => (value: number | null) => setPer100((p) => ({ ...p, [key]: value ?? undefined }));
 
   const { mutate, isPending } = useMutation({
     mutationFn: async (values: FoodValues): Promise<Food> => {
-      const id = await saveFood(null, values);
+      const id = await saveFood(food?.id ?? null, values);
       return {
         id, name: values.name, category: values.category, swap_group: values.swap_group, portions: values.portions, per_100: per100, own: true,
         key: normalizeName(values.name),
       };
     },
-    onSuccess: (food) => {
+    onSuccess: (saved) => {
       queryClient.invalidateQueries({ queryKey: ["foods"] });
-      toast({ title: "Alimento salvato", description: food.name });
-      onSaved(food);
+      toast({ title: "Alimento salvato", description: saved.name });
+      onSaved(saved);
     },
     onError: (e) => toast({ title: "Alimento non salvato", description: e.message, variant: "destructive" }),
   });
@@ -60,8 +66,8 @@ export function FoodForm({ initialName, onSaved, onClose }: { initialName: strin
     <Dialog open onOpenChange={(open) => !open && !isPending && onClose()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto" data-own-undo onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader>
-          <DialogTitle>Nuovo alimento</DialogTitle>
-          <DialogDescription>Lo vedi solo tu. Copia dall'etichetta i valori per 100 g.</DialogDescription>
+          <DialogTitle>{food ? "Modifica alimento" : "Nuovo alimento"}</DialogTitle>
+          <DialogDescription>Lo vedi solo tu. Copia dall'etichetta i valori per 100 g.{food && " I piani già scritti tengono i valori di prima."}</DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={submit} className="space-y-4">
           <Field label="Nome" value={name} onChange={setName} maxLength={120} autoFocus />
@@ -84,7 +90,7 @@ export function FoodForm({ initialName, onSaved, onClose }: { initialName: strin
           </details>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>Annulla</Button>
-            <Button type="submit" disabled={isPending}>{isPending ? "Salvataggio..." : "Crea e usa"}</Button>
+            <Button type="submit" disabled={isPending}>{isPending ? "Salvataggio..." : food || !initialName ? "Salva" : "Crea e usa"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
