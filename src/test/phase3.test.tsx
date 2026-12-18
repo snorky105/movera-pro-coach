@@ -25,6 +25,7 @@ vi.mock("@/integrations/supabase/client", () => {
       );
     const q: Record<string, unknown> = {
       maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+      single: async () => ({ data: rows()[0] ?? null, error: null }),
       then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: rows(), error: null }).then(ok),
     };
     for (const op of ["insert", "update", "upsert", "delete"])
@@ -500,6 +501,32 @@ describe("scheda atleta", () => {
     click("Guarda l'esecuzione, Squat");
     expect(await screen.findByLabelText("Esecuzione: Squat")).toHaveAttribute("src", "https://signed.example/a.jpg");
     expect(db.signed[0]).toEqual(["exercise-videos", path, 3600]);
+  });
+
+  it("coach: crea un esercizio dall'editor senza perdere le modifiche", async () => {
+    open("/app/coach/atleti/ath", ["coach"], {
+      workout_plans: [workout("active")], athlete_assignments: [linked("coaching")],
+      custom_exercises: [{ id: "c1", name: "Spinta al landmine", muscle_group: "Spalle", video_url: "https://youtu.be/aaaaaaaaaaa", video_path: null }],
+    });
+    await openTab(/^Allenamento$/);
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    type("Titolo", "Titolo non salvato");
+    click(/Dalla libreria/);
+    fireEvent.click(await screen.findByLabelText("Plank"));
+    fireEvent.change(screen.getByPlaceholderText("Cerca esercizio…"), { target: { value: "Spinta al landmine" } });
+    click("Crea nuovo esercizio");
+    expect(screen.getByLabelText("Nome dell'esercizio")).toHaveValue("Spinta al landmine");
+    type("Gruppo muscolare", "Spalle");
+    click("Crea e aggiungi alla scheda");
+    await waitFor(() => expect(screen.queryByText("Scegli dalla libreria")).toBeNull());
+    expect(writes("insert", "custom_exercises")[0].args).toEqual([{ user_id: "me", name: "Spinta al landmine", muscle_group: "Spalle", video_url: null, video_path: null }]);
+    expect(writes("rpc", "save_workout_plan")).toHaveLength(0);
+    expect(screen.getByLabelText("Titolo")).toHaveValue("Titolo non salvato");
+    click("Salva");
+    await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
+    expect(writes("rpc", "save_workout_plan")[0].args).toMatchObject([{ _plan: { title: "Titolo non salvato", blocks: [{ exercises: [
+      { id: "e1" }, { exercise_name: "Plank" }, { exercise_name: "Spinta al landmine", muscle: "Spalle", video_url: "https://youtu.be/aaaaaaaaaaa" },
+    ] }] } }]);
   });
 
   it("coach: un carico salvato in passato si può togliere", async () => {

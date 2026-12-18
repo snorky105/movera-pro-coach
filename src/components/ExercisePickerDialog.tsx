@@ -8,11 +8,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Card } from "@/components/ui/card";
+import { CustomExerciseForm } from "@/components/CustomExerciseForm";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useSports } from "@/hooks/useSports";
@@ -39,11 +42,13 @@ export function ExercisePickerDialog({ trigger, onPick, sport = null }: Props) {
   const [library, setLibrary] = useState<LibraryExercise[]>([]);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     if (open) {
       setSelected(new Set());
       setQuery("");
+      setCreating(false);
       const base = [...sportDrills(sport), ...defaultExerciseLibrary];
       setLibrary(base);
       if (userId) {
@@ -72,8 +77,9 @@ export function ExercisePickerDialog({ trigger, onPick, sport = null }: Props) {
     });
   };
 
-  const handleAdd = () => {
-    const picked = library.filter((e) => selected.has(e.id));
+  /** Con un esercizio appena creato passano anche quelli già selezionati. */
+  const handleAdd = (created: LibraryExercise[] = []) => {
+    const picked = [...library.filter((e) => selected.has(e.id)), ...created];
     if (picked.length === 0) return;
     onPick(picked);
     setOpen(false);
@@ -89,6 +95,22 @@ export function ExercisePickerDialog({ trigger, onPick, sport = null }: Props) {
             Seleziona uno o più esercizi.{!sport && " Se scegli uno sport per la scheda, trovi anche i suoi esercizi specifici."}
           </DialogDescription>
         </DialogHeader>
+
+        {creating ? (
+          <Card className="p-4 border-border/60 bg-muted/30">
+            <h3 className="mb-3 text-sm font-semibold">Nuovo esercizio</h3>
+            <CustomExerciseForm
+              initialName={query.trim()}
+              submitLabel="Crea e aggiungi alla scheda"
+              onCancel={() => setCreating(false)}
+              onSaved={(created) => handleAdd([created])}
+            />
+          </Card>
+        ) : (
+          <Button type="button" variant="outline" className="justify-self-start gap-1.5" onClick={() => setCreating(true)}>
+            <Plus className="h-4 w-4" /> Crea nuovo esercizio
+          </Button>
+        )}
 
         <div className="space-y-4">
           <Input
@@ -133,7 +155,7 @@ export function ExercisePickerDialog({ trigger, onPick, sport = null }: Props) {
               ))}
               {grouped.length === 0 && (
                 <p className="text-sm text-muted-foreground text-center py-8">
-                  Nessun esercizio trovato.
+                  Nessun esercizio trovato. Puoi crearlo con "Crea nuovo esercizio".
                 </p>
               )}
             </div>
@@ -143,7 +165,7 @@ export function ExercisePickerDialog({ trigger, onPick, sport = null }: Props) {
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>Annulla</Button>
           <Button
-            onClick={handleAdd}
+            onClick={() => handleAdd()}
             disabled={selected.size === 0}
             className="bg-primary hover:bg-primary/90"
           >
