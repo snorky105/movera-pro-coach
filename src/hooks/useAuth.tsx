@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Session, User } from "@supabase/supabase-js";
+import { clearDrafts } from "@/lib/drafts";
 import { supabase } from "@/integrations/supabase/client";
 import { HEALTH_CONSENT_VERSION } from "@/lib/consent";
 import {
@@ -143,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshAccount = useCallback(() => setReloadKey((k) => k + 1), []);
 
   const signOut = async () => {
+    clearDrafts();
     await supabase.auth.signOut();
   };
 

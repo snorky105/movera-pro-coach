@@ -327,3 +327,37 @@ export const applyToDay = (exercises: ExerciseForm[], from: ExerciseForm): Exerc
       : { ...e, groups: [{ ...e.groups[0], sets, rest, rpe, ...(e.kind === "load" && { reps }) }] },
   );
 };
+
+/** Copia sulla stessa scheda: senza id, perché le serie registrate restano dell'originale. */
+export const copyExercise = (e: ExerciseForm): ExerciseForm => ({
+  ...e,
+  key: crypto.randomUUID(),
+  groups: e.groups.map((g) => ({ ...g, key: crypto.randomUUID(), id: undefined })),
+});
+
+/** "Giorno 2" diventa "Giorno 4", se è il quarto; gli altri nomi si riconoscono da "(copia)". */
+export const copyBlock = (b: BlockForm, n: number): BlockForm => ({
+  ...b,
+  key: crypto.randomUUID(),
+  id: undefined,
+  title: /^Giorno \d+$/.test(b.title.trim()) ? `Giorno ${n}` : `${b.title.trim()} (copia)`,
+  exercises: b.exercises.map(copyExercise),
+});
+
+export const moveItem = <T>(list: T[], from: number, to: number): T[] => {
+  if (to < 0 || to >= list.length) return list;
+  const next = [...list];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+};
+
+/** Porta la scheda a `n` giorni. Si tolgono solo giorni vuoti, dal fondo. */
+export function withDays(blocks: BlockForm[], n: number): BlockForm[] {
+  const next = [...blocks];
+  while (next.length < n) next.push(newBlock(next.length + 1));
+  while (next.length > n && isEmptyDay(next[next.length - 1])) next.pop();
+  return next;
+}
+export const isEmptyDay = (b: BlockForm) => !b.exercises.length && !b.notes.trim();
+
+export const countExercises = (n: number) => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;

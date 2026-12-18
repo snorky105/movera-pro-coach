@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { PlanActions, PlanCard } from "@/components/plans/PlanCard";
 import { TemplatePicker } from "@/components/plans/TemplatePicker";
-import { WorkoutPlanEditor } from "@/components/plans/WorkoutPlanEditor";
+import { WorkoutPlanEditor, type PlanSource } from "@/components/plans/WorkoutPlanEditor";
 import { WorkoutPlanView } from "@/components/plans/WorkoutPlanView";
 import { RestTimer } from "@/components/RestTimer";
 import { SetLogger } from "@/components/SetLogger";
@@ -16,7 +16,7 @@ import { addDays, formatDate } from "@/lib/dates";
 import { activeFirst, fetchWorkoutPlans, plansKey, type WorkoutPlan } from "@/lib/plans";
 import { describeSets, fetchSetLogs, lastSession, setLogsKey } from "@/lib/setLogs";
 import { startRest, type Rest } from "@/lib/rest";
-import { saveTemplate, type WorkoutTemplate } from "@/lib/templates";
+import { saveTemplate } from "@/lib/templates";
 
 /** Schede di un atleta. `editable` solo per il coach; l'atleta gestisce le proprie e registra le serie. */
 export function WorkoutPlans({ athleteId, editable = false, activeOnly = false }: {
@@ -25,7 +25,7 @@ export function WorkoutPlans({ athleteId, editable = false, activeOnly = false }
   /** Solo le schede in corso, per la panoramica. */
   activeOnly?: boolean;
 }) {
-  const [editing, setEditing] = useState<{ plan?: WorkoutPlan; from?: WorkoutTemplate } | null>(null);
+  const [editing, setEditing] = useState<{ plan?: WorkoutPlan; from?: PlanSource } | null>(null);
   const [rest, setRest] = useState<Rest | null>(null);
   const access = usePlanAccess("workout_plans", athleteId, editable);
   // I modelli sono del coach: l'atleta gestisce solo le proprie schede.
@@ -79,6 +79,15 @@ export function WorkoutPlans({ athleteId, editable = false, activeOnly = false }
                 access={access}
                 onEdit={() => setEditing({ plan: p })}
               />
+              {access.canEdit(p) && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setEditing({ from: { ...p, title: `${p.title.slice(0, 112)} (copia)` } })}
+                >
+                  Duplica
+                </Button>
+              )}
               {withTemplates && access.canEdit(p) && <SaveAsTemplate plan={p} />}
             </>
           }

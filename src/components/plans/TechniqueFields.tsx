@@ -40,7 +40,7 @@ export function TechniqueFields({ techniques, techniqueNote, onChange }: Value &
             })}
           </div>
         </fieldset>
-        <div className="flex items-end gap-2 max-w-sm">
+        <div className="flex items-end gap-2 max-w-sm" data-own-undo>
           <Field
             className="flex-1"
             label="Altra tecnica"

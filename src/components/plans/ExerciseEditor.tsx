@@ -1,13 +1,15 @@
-import { useId, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, Plus, Star, Trash2 } from "lucide-react";
+import { forwardRef, useId, useState } from "react";
+import { ChevronDown, GripVertical, MoreHorizontal, Plus, Star, Trash2 } from "lucide-react";
 import { ExerciseSearch } from "@/components/plans/ExerciseSearch";
 import { MuscleFields } from "@/components/plans/MuscleFields";
 import { Field } from "@/components/plans/PlanFields";
 import { PastLoad, SetsDetails, SetsInline } from "@/components/plans/SetsFields";
 import { VideoFields } from "@/components/plans/VideoFields";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ExerciseSearchData } from "@/hooks/useExerciseSearch";
+import type { Reorder } from "@/hooks/useReorder";
 import { KINDS, type ExerciseKind } from "@/lib/effort";
 import { exerciseFrom, replaceExercise, type Defaults } from "@/lib/exerciseSearch";
 import { applyToSets, splitSets, type ExerciseForm, type Issue, type SetsForm } from "@/lib/workoutForm";
@@ -27,7 +29,8 @@ type Props = {
   /** Invio in un campo della riga: si passa al prossimo esercizio. */
   onNext: () => void;
   onApplyToDay: () => void;
-  onMove: (to: number) => void;
+  onDuplicate: () => void;
+  reorder: Reorder;
   onRemove: () => void;
 };
 
@@ -38,7 +41,7 @@ const extras = (g: SetsForm) =>
   [g.rest.trim() && `recupero ${g.rest.trim()}`, g.rpe.trim() && `RPE ${g.rpe.trim()}`, ...g.techniques].filter(Boolean).join(" · ");
 
 /** Una riga con nome e prescrizione; tutto il resto sta in "Dettagli". */
-export function ExerciseEditor({ exercise: e, index, count, withLoad, issues, search, proposed, onChange, onNext, onApplyToDay, onMove, onRemove }: Props) {
+export function ExerciseEditor({ exercise: e, index, count, withLoad, issues, search, proposed, onChange, onNext, onApplyToDay, onDuplicate, reorder, onRemove }: Props) {
   const { kind, groups } = e;
   const [opened, setOpened] = useState(false);
   const panelId = useId();
@@ -55,8 +58,24 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, issues, se
   ].filter(Boolean).join(" · ");
 
   return (
-    <li aria-label={`${index + 1}. ${e.exercise_name.trim() || "Esercizio senza nome"}`} className="py-3 space-y-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <li
+      aria-label={`${index + 1}. ${e.exercise_name.trim() || "Esercizio senza nome"}`}
+      className={`py-3 space-y-2 ${reorder.rowClass(index)}`}
+      onKeyDown={(ev) => {
+        // Le finestre aperte dalla riga stanno altrove nella pagina: lì il tasto non vale.
+        if (!(ev.ctrlKey || ev.metaKey) || ev.key.toLowerCase() !== "d" || !ev.currentTarget.contains(ev.target as Node)) return;
+        ev.preventDefault();
+        onDuplicate();
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+        <IconButton
+          label={`Riordina ${e.exercise_name.trim() || "esercizio"}: trascina, o usa le frecce su e giù`}
+          className="w-7 shrink-0 cursor-grab touch-none text-muted-foreground"
+          {...reorder.handle(index)}
+        >
+          <GripVertical className="h-4 w-4" />
+        </IconButton>
         <ExerciseSearch
           className="min-w-48 flex-1"
           label={`Esercizio ${index + 1}`}
@@ -93,15 +112,19 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, issues, se
           >
             Dettagli <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
           </Button>
-          <IconButton label="Sposta esercizio su" disabled={index === 0} onClick={() => onMove(index - 1)}>
-            <ArrowUp className="h-4 w-4" />
-          </IconButton>
-          <IconButton label="Sposta esercizio giù" disabled={index === count - 1} onClick={() => onMove(index + 1)}>
-            <ArrowDown className="h-4 w-4" />
-          </IconButton>
-          <IconButton label="Elimina esercizio" onClick={onRemove}>
-            <Trash2 className="h-4 w-4" />
-          </IconButton>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton label={`Azioni per ${e.exercise_name.trim() || "esercizio"}`}>
+                <MoreHorizontal className="h-4 w-4" />
+              </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={onDuplicate}>Duplica</DropdownMenuItem>
+              <DropdownMenuItem disabled={index === 0} onSelect={() => reorder.move(index, index - 1)}>Sposta su</DropdownMenuItem>
+              <DropdownMenuItem disabled={index === count - 1} onSelect={() => reorder.move(index, index + 1)}>Sposta giù</DropdownMenuItem>
+              <DropdownMenuItem className="text-destructive" onSelect={onRemove}>Elimina</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
       {!open && summary && <p className="text-sm text-muted-foreground">{summary}</p>}
@@ -178,6 +201,8 @@ export function ExerciseEditor({ exercise: e, index, count, withLoad, issues, se
   );
 }
 
-export function IconButton({ label, ...props }: { label: string } & React.ComponentProps<typeof Button>) {
-  return <Button type="button" variant="ghost" size="icon" aria-label={label} title={label} {...props} />;
-}
+type IconButtonProps = { label: string } & React.ComponentPropsWithoutRef<typeof Button>;
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(({ label, ...props }, ref) => (
+  <Button ref={ref} type="button" variant="ghost" size="icon" aria-label={label} title={label} {...props} />
+));
+IconButton.displayName = "IconButton";

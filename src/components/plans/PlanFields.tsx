@@ -30,19 +30,22 @@ export function Field({ label, value, onChange, className, error, ...input }: {
 }
 
 /** `dates` spento per i modelli: le date si scelgono all'assegnazione. */
-export function PlanFields({ value, onChange, dates = true }: {
+export function PlanFields({ value, onChange, dates = true, error }: {
   value: PlanHeader;
   onChange: (next: PlanHeader) => void;
   dates?: boolean;
+  /** Messaggio di headerError, mostrato accanto al campo. */
+  error?: string | null;
 }) {
   const set = (patch: Partial<PlanHeader>) => onChange({ ...value, ...patch });
+  const titleError = error && !value.title.trim() ? error : undefined;
   return (
     <div className="grid sm:grid-cols-3 gap-4">
-      <Field className={dates ? "" : "sm:col-span-3"} label="Titolo" value={value.title} onChange={(title) => set({ title })} maxLength={120} />
+      <Field className={dates ? "" : "sm:col-span-3"} label="Titolo" value={value.title} onChange={(title) => set({ title })} maxLength={120} error={titleError} />
       {dates && (
         <>
           <Field label="Inizio" type="date" value={value.start_date} onChange={(start_date) => set({ start_date })} />
-          <Field label="Fine" type="date" value={value.end_date} onChange={(end_date) => set({ end_date })} />
+          <Field label="Fine" type="date" value={value.end_date} onChange={(end_date) => set({ end_date })} error={titleError ? undefined : (error ?? undefined)} />
         </>
       )}
       <div className="sm:col-span-3 space-y-1.5">

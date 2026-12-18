@@ -1,64 +1,38 @@
-import { useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, BookOpen, Plus, Trash2 } from "lucide-react";
-import { ExercisePickerDialog } from "@/components/ExercisePickerDialog";
-import { ExerciseEditor, IconButton } from "@/components/plans/ExerciseEditor";
-import { ExerciseSearch } from "@/components/plans/ExerciseSearch";
-import { PasteExercisesDialog } from "@/components/plans/PasteExercisesDialog";
-import { PlanEditorDialog } from "@/components/plans/PlanEditorDialog";
-import { Field, PlanFields } from "@/components/plans/PlanFields";
-import { PlanSportSelect } from "@/components/plans/PlanSportSelect";
-import { VolumeSummary } from "@/components/plans/VolumeSummary";
+import { useState } from "react";
+import { PlanBuilder, type PlanBuilderProps } from "@/components/plans/PlanBuilder";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
-import { useExerciseSearch } from "@/hooks/useExerciseSearch";
-import { useSports } from "@/hooks/useSports";
-import type { Json } from "@/integrations/supabase/types";
-import type { LibraryExercise } from "@/lib/exercises";
-import { DEFAULTS, exerciseFrom, recentKey, type Option } from "@/lib/exerciseSearch";
-import { normalizeName } from "@/lib/muscles";
-import { headerError, headerOf, headerPayload, visibilityNote } from "@/lib/planForm";
+import { formatDate } from "@/lib/dates";
+import { draftKey, readDraft, removeDraft } from "@/lib/drafts";
+import { isEditorState, settled, type EditorState } from "@/lib/editorState";
+import { visibilityNote } from "@/lib/planForm";
 import { plansKey, saveWorkoutPlan, type WorkoutPlan } from "@/lib/plans";
 import { saveTemplate, templatesKey, type WorkoutTemplate } from "@/lib/templates";
-import { formatMinutes, sessionMinutes } from "@/lib/training";
-import {
-  applyToDay,
-  blockErrors,
-  blockTips,
-  buildBlocks,
-  copyBlocks,
-  draftExercises,
-  newBlock,
-  toForm,
-  type BlockData,
-  type BlockForm,
-  type ExerciseForm,
-} from "@/lib/workoutForm";
+import { copyBlocks, countExercises, type BlockData } from "@/lib/workoutForm";
 
-const move = <T,>(list: T[], from: number, to: number) => {
-  const next = [...list];
-  next.splice(to, 0, ...next.splice(from, 1));
-  return next;
-};
+/** Contenuto da cui partire: un modello o un'altra scheda. */
+export type PlanSource = { title: string; description: string | null; sport: string | null; blocks: BlockData[] };
 
-/** Scheda di un atleta: nuova, da modificare (`plan`) o nuova a partire da un modello (`from`). */
+/** Scheda di un atleta: nuova, da modificare (`plan`) o nuova a partire da altro (`from`). */
 export function WorkoutPlanEditor({ athleteId, plan, from, onClose }: {
   athleteId: string;
   plan?: WorkoutPlan;
-  from?: WorkoutTemplate;
+  from?: PlanSource;
   onClose: () => void;
 }) {
   const own = useAuth().user?.id === athleteId;
   return (
-    <WorkoutEditor
+    <WithDraft
       title={plan ? "Modifica scheda" : from ? "Nuova scheda da modello" : "Nuova scheda"}
       description={visibilityNote(own, plan?.status)}
+      scope={plan ? `scheda:${plan.id}` : `scheda-nuova:${athleteId}`}
+      saved={!!plan}
       queryKey={plansKey("workout_plans", athleteId)}
       initial={plan ?? (from && { ...from, start_date: null, end_date: null, blocks: copyBlocks(from.blocks) })}
-      dates
-      withLoad={own}
+      own={own}
       athleteId={athleteId}
+      status={plan?.status ?? "draft"}
       save={(values) => saveWorkoutPlan(athleteId, { id: plan?.id ?? null, ...values })}
       onClose={onClose}
     />
@@ -68,164 +42,69 @@ export function WorkoutPlanEditor({ athleteId, plan, from, onClose }: {
 export function TemplateEditor({ template, onClose }: { template?: WorkoutTemplate; onClose: () => void }) {
   const { user } = useAuth();
   return (
-    <WorkoutEditor
+    <WithDraft
       title={template ? "Modifica modello" : "Nuovo modello"}
       description="Lo vedi solo tu. Le schede già assegnate non cambiano quando modifichi il modello."
+      scope={`modello:${template?.id ?? "nuovo"}`}
+      saved={!!template}
       queryKey={templatesKey(user?.id)}
       initial={template && { ...template, start_date: null, end_date: null }}
-      save={({ title, description, sport, blocks }) =>
-        saveTemplate(template?.id ?? null, { title, description, sport, blocks: blocks as unknown as BlockData[] })
-      }
+      save={async ({ title, description, sport, blocks }) => {
+        await saveTemplate(template?.id ?? null, { title, description, sport, blocks: blocks as unknown as BlockData[] });
+        return null;
+      }}
       onClose={onClose}
     />
   );
 }
 
-type Values = ReturnType<typeof headerPayload> & { sport: string | null; blocks: Json };
-type EditorProps = {
-  title: string;
-  description: string;
-  queryKey: unknown[];
-  initial?: Parameters<typeof headerOf>[0] & { sport: string | null; blocks: BlockData[] };
-  dates?: boolean;
-  withLoad?: boolean;
-  /** Assente per i modelli. */
-  athleteId?: string | null;
-  save: (values: Values) => Promise<unknown>;
-  onClose: () => void;
+type Props = Omit<PlanBuilderProps, "storageKey" | "base" | "restored"> & {
+  /** Riconosce la bozza sul dispositivo. */
+  scope: string;
+  /** Esiste già una versione salvata. */
+  saved: boolean;
 };
 
-function WorkoutEditor({ title, description, queryKey, initial, dates = false, withLoad = false, athleteId = null, save, onClose }: EditorProps) {
-  const [header, setHeader] = useState(() => headerOf(initial));
-  const [sport, setSport] = useState(initial?.sport ?? null);
-  const [blocks, setBlocks] = useState(() => toForm(initial?.blocks));
-  const defaultKind = useSports().kindOf(sport);
-  const queryClient = useQueryClient();
-  const userId = useAuth().user?.id;
-  const search = useExerciseSearch({ sport, athleteId, withLoad });
-  const proposed = { defaults: DEFAULTS, defaultKind };
-  const [adding, setAdding] = useState<Record<string, string>>({});
-  const addFields = useRef<Record<string, HTMLInputElement | null>>({});
+/** Se c'è una bozza non salvata chiede prima se riprenderla: nessuna delle due versioni si perde per sbaglio. */
+function WithDraft({ scope, saved, ...props }: Props) {
+  const storageKey = draftKey(useAuth().user?.id ?? "", scope);
+  const [base] = useState(() => JSON.stringify(props.initial ?? null));
+  const [found, setFound] = useState(() => readDraft(storageKey, isEditorState));
+  const [restored, setRestored] = useState<EditorState>();
+  if (!found) return <PlanBuilder {...props} storageKey={storageKey} base={base} restored={restored} />;
 
-  const patchBlock = (key: string, patch: (b: BlockForm) => Partial<BlockForm>) =>
-    setBlocks((prev) => prev.map((b) => (b.key === key ? { ...b, ...patch(b) } : b)));
-  const patchExercise = (blockKey: string, key: string, patch: Partial<ExerciseForm>) =>
-    patchBlock(blockKey, (b) => ({ exercises: b.exercises.map((e) => (e.key === key ? { ...e, ...patch } : e)) }));
-  const addExercises = (blockKey: string, added: ExerciseForm[]) =>
-    patchBlock(blockKey, (b) => ({ exercises: [...b.exercises, ...added] }));
-  const addOption = (blockKey: string, option: Pick<Option, "name" | "library" | "recent">) => {
-    addExercises(blockKey, [exerciseFrom(option, proposed)]);
-    setAdding((prev) => ({ ...prev, [blockKey]: "" }));
-  };
-  const fromLibrary = (e: LibraryExercise) =>
-    exerciseFrom({ name: e.name, library: e, recent: search.recents.get(normalizeName(e.name)) }, proposed);
-  const issues = [...blockErrors(blocks), ...blockTips(blocks)];
-  const drafts = blocks.map((b) => ({ exercises: draftExercises(b) }));
-
-  const build = (): { error?: string; value?: Values } => {
-    const problem = headerError(header);
-    if (problem) return { error: problem };
-    const built = buildBlocks(blocks);
-    return built.error ? { error: built.error } : { value: { ...headerPayload(header), sport, blocks: built.blocks } };
-  };
-
+  const { state, at } = found;
   return (
-    <PlanEditorDialog
-      title={title}
-      description={description}
-      queryKey={queryKey}
-      build={build}
-      save={async (values) => {
-        await save(values);
-        queryClient.invalidateQueries({ queryKey: recentKey(userId) });
-      }}
-      onClose={onClose}
-    >
-      <PlanFields value={header} onChange={setHeader} dates={dates} />
-      <PlanSportSelect value={sport} onChange={setSport} />
-      {blocks.map((b, bi) => {
-        const minutes = sessionMinutes(drafts[bi].exercises);
-        return (
-        <Card key={b.key} className="p-4 border-border/60 space-y-4">
-          <div className="flex items-end gap-2">
-            <Field
-              className="flex-1"
-              label="Blocco"
-              value={b.title}
-              onChange={(title) => patchBlock(b.key, () => ({ title }))}
-            />
-            <IconButton label="Sposta blocco su" disabled={bi === 0} onClick={() => setBlocks((p) => move(p, bi, bi - 1))}>
-              <ArrowUp className="h-4 w-4" />
-            </IconButton>
-            <IconButton
-              label="Sposta blocco giù"
-              disabled={bi === blocks.length - 1}
-              onClick={() => setBlocks((p) => move(p, bi, bi + 1))}
-            >
-              <ArrowDown className="h-4 w-4" />
-            </IconButton>
-            <IconButton label="Elimina blocco" onClick={() => setBlocks((p) => p.filter((x) => x.key !== b.key))}>
-              <Trash2 className="h-4 w-4" />
-            </IconButton>
-          </div>
-          {minutes !== null && <p className="text-sm text-muted-foreground">Durata stimata: circa {formatMinutes(minutes)}</p>}
-          <Field label="Note del blocco" value={b.notes} onChange={(notes) => patchBlock(b.key, () => ({ notes }))} />
-          <ol className="divide-y divide-border/60">
-          {b.exercises.map((e, ei) => (
-            <ExerciseEditor
-              key={e.key}
-              exercise={e}
-              index={ei}
-              count={b.exercises.length}
-              withLoad={withLoad}
-              issues={issues.filter((i) => i.exercise === e.key)}
-              search={search}
-              proposed={proposed}
-              onNext={() => addFields.current[b.key]?.focus()}
-              onApplyToDay={() => patchBlock(b.key, (x) => ({ exercises: applyToDay(x.exercises, e) }))}
-              onChange={(patch) => patchExercise(b.key, e.key, patch)}
-              onMove={(to) => patchBlock(b.key, (x) => ({ exercises: move(x.exercises, ei, to) }))}
-              onRemove={() => patchBlock(b.key, (x) => ({ exercises: x.exercises.filter((y) => y.key !== e.key) }))}
-            />
-          ))}
-          </ol>
-          <ExerciseSearch
-            label={blocks.length > 1 ? `Aggiungi esercizio a ${b.title}` : "Aggiungi esercizio"}
-            placeholder="Cerca o scrivi un esercizio, poi Invio"
-            search={search}
-            suggest
-            inputRef={(el) => void (addFields.current[b.key] = el)}
-            value={adding[b.key] ?? ""}
-            onChange={(text) => setAdding((prev) => ({ ...prev, [b.key]: text }))}
-            onPick={(option) => addOption(b.key, option)}
-          />
-          <div className="flex flex-wrap gap-2">
-            <ExercisePickerDialog
-              sport={sport}
-              trigger={
-                <Button type="button" size="sm" variant="outline" className="gap-1.5">
-                  <BookOpen className="h-4 w-4" /> Dalla libreria
-                </Button>
-              }
-              onPick={(picked) => addExercises(b.key, picked.map(fromLibrary))}
-            />
-            <PasteExercisesDialog
-              context={{ ...proposed, index: search.index, withLoad }}
-              onAdd={(added) => addExercises(b.key, added)}
-            />
-          </div>
-        </Card>
-        );
-      })}
-      <Button
-        type="button"
-        variant="outline"
-        className="gap-1.5"
-        onClick={() => setBlocks((p) => [...p, newBlock(p.length + 1)])}
-      >
-        <Plus className="h-4 w-4" /> Aggiungi blocco
-      </Button>
-      <VolumeSummary blocks={drafts} />
-    </PlanEditorDialog>
+    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
+      <DialogContent onInteractOutside={(e) => e.preventDefault()}>
+        <DialogHeader>
+          <DialogTitle>Hai una bozza non salvata</DialogTitle>
+          <DialogDescription>
+            "{state.header.title.trim() || "Senza titolo"}", {countExercises(state.blocks.reduce((n, b) => n + b.exercises.length, 0))},
+            del {formatDate(new Date(at).toISOString(), "d MMM, HH:mm")}.
+            {saved && found.base !== base && " Nel frattempo la versione salvata è cambiata: se riprendi la bozza e salvi, la sostituisci."}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            onClick={() => {
+              removeDraft(storageKey);
+              setFound(null);
+            }}
+          >
+            {saved ? "Scarta e apri quella salvata" : "Scarta e ricomincia"}
+          </Button>
+          <Button
+            onClick={() => {
+              setRestored(settled(state));
+              setFound(null);
+            }}
+          >
+            Riprendi la bozza
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

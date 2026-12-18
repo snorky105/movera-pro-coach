@@ -5,6 +5,9 @@ import { musclesIn, volumeOf } from "@/lib/training";
 export function VolumeSummary({ blocks }: { blocks: { exercises: Parameters<typeof volumeOf>[0] }[] }) {
   const volume = volumeOf(blocks.flatMap((b) => b.exercises));
   const muscles = musclesIn(volume);
+  // Con più giorni si legge anche quante volte a settimana torna ogni muscolo.
+  const days = blocks.map((b) => volumeOf(b.exercises).sets);
+  const times = (m: (typeof muscles)[number]) => days.filter((d) => d[m]).length;
   if (!muscles.length && !volume.unknown.length) return null;
   return (
     <section aria-label="Serie settimanali per muscolo" className="rounded-md bg-muted px-4 py-3 space-y-2">
@@ -12,7 +15,10 @@ export function VolumeSummary({ blocks }: { blocks: { exercises: Parameters<type
       {muscles.length > 0 && (
         <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
           {muscles.map((m) => (
-            <li key={m}>{m} <strong className="tabular-nums">{formatNumber(volume.sets[m]!)}</strong></li>
+            <li key={m}>
+              {m} <strong className="tabular-nums">{formatNumber(volume.sets[m]!)}</strong>
+              {blocks.length > 1 && <span className="text-muted-foreground"> in {times(m)} {times(m) === 1 ? "giorno" : "giorni"}</span>}
+            </li>
           ))}
         </ul>
       )}

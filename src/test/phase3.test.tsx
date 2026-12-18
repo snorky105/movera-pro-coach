@@ -555,7 +555,9 @@ describe("scheda atleta", () => {
     });
     await openTab(/^Allenamento$/);
     fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    click("Impostazioni");
     type("Titolo", "Titolo non salvato");
+    click("Esercizi");
     click(/Dalla libreria/);
     fireEvent.click(await screen.findByLabelText("Plank"));
     fireEvent.change(screen.getByPlaceholderText("Cerca esercizio…"), { target: { value: "Spinta al landmine" } });
@@ -566,6 +568,7 @@ describe("scheda atleta", () => {
     await waitFor(() => expect(screen.queryByText("Scegli dalla libreria")).toBeNull());
     expect(writes("insert", "custom_exercises")[0].args).toEqual([{ user_id: "me", name: "Spinta al landmine", muscle_group: "Spalle", video_url: null, video_path: null }]);
     expect(writes("rpc", "save_workout_plan")).toHaveLength(0);
+    click("Impostazioni");
     expect(screen.getByLabelText("Titolo")).toHaveValue("Titolo non salvato");
     click("Salva");
     await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
@@ -893,7 +896,7 @@ describe("fase 3d: atleta autonomo", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Nuova scheda" }));
     screen.getByText(/Le bozze le vedi solo tu/);
     type("Titolo", "Full body");
-    click("Salva");
+    click("Salva bozza");
     await waitFor(() => expect(writes("rpc")).toHaveLength(1));
     expect(writes("rpc")[0]).toMatchObject({
       table: "save_workout_plan", args: [{ _athlete_id: "me", _plan: { id: null, title: "Full body" } }],
@@ -978,7 +981,7 @@ describe("fase 5: multisport e registro attività", () => {
     });
     await screen.findByText("Hyrox");
     click("Modifica");
-    click("Salva");
+    click("Salva bozza");
     await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
     expect(writes("rpc", "save_workout_plan")[0].args[0]).toMatchObject({ _plan: { sport: "hyrox" } });
   });
@@ -1109,6 +1112,7 @@ describe("fase 7: modelli e allenamenti per sport", () => {
     type("Titolo", "10 km");
     fireEvent.keyDown(screen.getByLabelText("Sport (facoltativo)"), { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: "Running" }));
+    click("Esercizi");
     type("Aggiungi esercizio", "Lento");
     fireEvent.click(screen.getByRole("option", { name: 'Usa "Lento"' }));
     expect(screen.getByLabelText("Esercizio 1")).toHaveValue("Lento");
@@ -1165,7 +1169,7 @@ describe("fase 7: modelli e allenamenti per sport", () => {
     click("Da modello");
     fireEvent.click(await screen.findByRole("button", { name: /Base 10 km/ }));
     await screen.findByText("Nuova scheda da modello");
-    click("Salva");
+    click("Salva bozza");
     await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
     expect(writes("rpc")[0].args[0]).toMatchObject({
       _athlete_id: "ath", _plan: { id: null, title: "Base 10 km", blocks: [{ id: null, exercises: [{ id: null, distance_m: 400 }] }] },
@@ -1514,6 +1518,163 @@ describe("il mio sport", () => {
     await waitFor(() => expect(writes("rpc", "save_workout_plan")).toHaveLength(1));
     const { _plan } = writes("rpc", "save_workout_plan")[0].args[0] as { _plan: { blocks: { exercises: object[] }[] } };
     expect(_plan.blocks[0].exercises.at(-1)).toMatchObject({ exercise_name: "Ripetute 400 m", kind: "time", sets: 10, distance_m: 400, rest_seconds: 75 });
+  });
+});
+
+describe("editor della scheda", () => {
+  const coach = (tables = {}) => open("/app/coach/schede?atleta=ath", ["coach"], { athlete_assignments: [linked("coaching")], ...tables });
+  const saved = () => writes("rpc", "save_workout_plan").map((c) => c.args[0] as { _athlete_id: string; _plan: { title: string; blocks: { id: string | null; title: string; exercises: Record<string, unknown>[] }[] } });
+  const addWithEnter = (text: string) => {
+    type("Aggiungi esercizio", text);
+    fireEvent.keyDown(screen.getByLabelText("Aggiungi esercizio"), { key: "Enter" });
+  };
+  const steps = () => within(screen.getByRole("navigation", { name: "Passi" }));
+
+  it("dai giorni agli esercizi, poi salva e attiva in un colpo solo", async () => {
+    coach();
+    fireEvent.click(await screen.findByRole("button", { name: "Nuova scheda" }));
+    expect(steps().getByRole("button", { name: "Impostazioni" })).toHaveAttribute("aria-current", "step");
+    expect((screen.getByLabelText("Titolo") as HTMLInputElement).value).toMatch(/^Scheda del /);
+    click("Avanti");
+    click("2 giorni");
+    click("Avanti");
+    const summary = within(screen.getByRole("complementary", { name: "Riepilogo della scheda" }));
+    summary.getByText("Giorno 2: nessun esercizio.");
+    addWithEnter("leg curl");
+    addWithEnter("plank");
+    summary.getByText(/^2 esercizi, /);
+    click("Duplica giorno");
+    expect(screen.getByRole("heading", { name: "Giorno 3" })).toBeInTheDocument();
+    expect(summary.getByRole("region", { name: "Serie settimanali per muscolo" })).toHaveTextContent("Femorali 6 in 2 giorni");
+    click("Avanti");
+    expect(screen.getAllByText("Leg curl")).toHaveLength(2);
+    db.tables.workout_plans = [{ id: "id" }]; // la scheda appena creata
+    click("Salva e attiva");
+    await waitFor(() => expect(writes("update", "workout_plans")[0]?.args).toEqual([{ status: "active" }]));
+    expect(saved()).toHaveLength(1);
+    expect(saved()[0]._plan.blocks.map((b) => [b.id, b.title, b.exercises.length])).toEqual([[null, "Giorno 1", 2], [null, "Giorno 2", 0], [null, "Giorno 3", 2]]);
+    expect(saved()[0]._plan.blocks[0].exercises).toMatchObject([{ kind: "load", sets: 3, reps: "8-10" }, { kind: "time", duration_s: 30 }]);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith("movera:bozza:"))).toEqual([]);
+  });
+
+  it("chiudendo tiene la bozza; riaprendo si riprende o si scarta", async () => {
+    coach({ workout_plans: [workout("draft")] });
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    type("Ripetizioni", "7");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    const ask = within(await screen.findByRole("alertdialog"));
+    fireEvent.click(ask.getByRole("button", { name: "Chiudi e tieni la bozza" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(saved()).toHaveLength(0);
+
+    click("Modifica");
+    await screen.findByText("Hai una bozza non salvata");
+    click("Riprendi la bozza");
+    expect(await screen.findByLabelText("Ripetizioni")).toHaveValue("7");
+    click("Annulla modifica"); // torna alla versione salvata
+    expect(screen.getByLabelText("Ripetizioni")).toHaveValue("5");
+    click("Ripristina modifica");
+    click("Close");
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Scarta le modifiche" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    click("Modifica");
+    expect(await screen.findByLabelText("Ripetizioni")).toHaveValue("5");
+    click("Close"); // niente da salvare: si chiude senza domande
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("tastiera: duplica, riordina e annulla; l'id resta all'originale", async () => {
+    coach({ workout_plans: [workout("draft")] });
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    const reps = screen.getByLabelText("Ripetizioni");
+    fireEvent.keyDown(reps, { key: "Enter" });
+    expect(screen.getByLabelText("Aggiungi esercizio")).toHaveFocus();
+    fireEvent.keyDown(reps, { key: "d", ctrlKey: true });
+    expect(screen.getAllByLabelText("Ripetizioni")).toHaveLength(2);
+    fireEvent.keyDown(reps, { key: "z", ctrlKey: true });
+    expect(screen.getAllByLabelText("Ripetizioni")).toHaveLength(1);
+    addWithEnter("leg curl");
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Riordina Leg curl/ }), { key: "ArrowUp" });
+    expect(screen.getByLabelText("Esercizio 1")).toHaveValue("Leg curl");
+    click("Salva bozza");
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    expect(saved()[0]._plan.blocks[0].exercises.map((e) => [e.id, e.exercise_name])).toEqual([[null, "Leg curl"], ["e1", "Squat"]]);
+  });
+
+  it("trascinando la maniglia l'esercizio cambia posto al rilascio", async () => {
+    coach({ workout_plans: [workout("draft")] });
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    addWithEnter("leg curl");
+    const rows = within(screen.getByRole("list", { name: /^Esercizi di/ })).getAllByRole("listitem", { name: /^\d\. / });
+    rows.forEach((row, i) => (row.getBoundingClientRect = () => ({ top: i * 100, height: 100 }) as DOMRect));
+    // jsdom non conosce PointerEvent: basta un evento del mouse con lo stesso nome.
+    const pointer = (target: EventTarget, name: string, clientY: number) => fireEvent(target as Element, new MouseEvent(name, { bubbles: true, cancelable: true, clientY, button: 0 }));
+    pointer(screen.getByRole("button", { name: /^Riordina Squat/ }), "pointerdown", 50);
+    pointer(window, "pointermove", 180);
+    expect(screen.getByLabelText("Esercizio 1")).toHaveValue("Squat");
+    pointer(window, "pointerup", 180);
+    expect(screen.getByLabelText("Esercizio 1")).toHaveValue("Leg curl");
+  });
+
+  it("un errore blocca il salvataggio, si vede sulla riga e porta al campo", async () => {
+    coach({ workout_plans: [workout("draft")] });
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    type("Serie", "0");
+    screen.getByText(/Da correggere: Serie: inserisci un valore tra 1 e 50/);
+    click("Riepilogo");
+    click("Salva bozza");
+    expect(saved()).toHaveLength(0);
+    await waitFor(() => expect(screen.getByLabelText("Serie")).toHaveFocus());
+    type("Serie", "3");
+    click("Dettagli");
+    type("Recupero", "2 ore");
+    type("RPE", "12");
+    click("Dettagli"); // resta aperto finché c'è un errore dentro
+    expect(screen.getByLabelText("RPE")).toHaveAttribute("aria-invalid", "true");
+    type("RPE", "8");
+    click("Salva bozza");
+    await waitFor(() => expect(saved()).toHaveLength(1));
+  });
+
+  it("copia giorni da un modello e duplica la scheda, sempre senza id", async () => {
+    const template = { id: "t1", title: "Base", description: null, sport: null, blocks: [{ title: "Spinta", notes: null, exercises: workout("draft").blocks[0].exercises }] };
+    coach({ workout_plans: [workout("draft")], workout_templates: [template] });
+    fireEvent.click(await screen.findByRole("button", { name: "Duplica" }));
+    click("Giorni");
+    click("Copia giorni");
+    fireEvent.click(await screen.findByRole("button", { name: /^Base/ }));
+    expect(screen.getByLabelText("Nome del giorno 2")).toHaveValue("Spinta");
+    click("Salva bozza");
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    const { _plan } = saved()[0];
+    expect(_plan).toMatchObject({ id: null, title: "Scheda draft (copia)" });
+    expect(_plan.blocks.flatMap((b) => [b.id, ...b.exercises.map((e) => e.id)])).toEqual([null, null, null, null]);
+  });
+
+  it("l'atleta scrive i carichi nelle proprie schede, senza i modelli; quelle del coach non si toccano", async () => {
+    open("/app/atleta/schede", ["atleta"], { workout_plans: [{ ...workout("active"), athlete_id: "me" }] });
+    await screen.findByText("Scheda active");
+    expect(screen.queryByRole("button", { name: /^(Modifica|Duplica|Salva come modello|Da modello)$/ })).toBeNull();
+    click("Nuova scheda");
+    click("Esercizi");
+    addWithEnter("leg curl");
+    type("Carico (kg)", "40");
+    click("Giorni");
+    click("Copia giorni");
+    const dialog = within(screen.getByRole("dialog", { name: "Copia giorni" }));
+    await dialog.findByRole("region", { name: "Le tue schede" });
+    expect(dialog.queryByRole("region", { name: "Modelli" })).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+    click("Salva bozza");
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    expect(saved()[0]).toMatchObject({ _athlete_id: "me", _plan: { blocks: [{ exercises: [{ load_kg: 40 }] }] } });
+  });
+
+  it("uscendo dall'account le bozze spariscono dal dispositivo", async () => {
+    localStorage.setItem("movera:bozza:me:scheda:w-draft", "{}");
+    coach();
+    fireEvent.click(await screen.findByRole("button", { name: /^(Esci|Logout)$/ }));
+    await waitFor(() => expect(localStorage.getItem("movera:bozza:me:scheda:w-draft")).toBeNull());
   });
 });
 
