@@ -119,6 +119,12 @@ export function PlanBuilder({
     setDayKey(issue.block);
     setGoingTo(issue);
   };
+  // Ogni passo e ogni giorno si leggono dall'inizio.
+  const shownDay = day?.key;
+  useEffect(() => {
+    const scroller = panel.current?.closest("[data-scroll]");
+    if (scroller) scroller.scrollTop = 0;
+  }, [step, shownDay]);
   // Dopo aver mostrato il passo giusto, il cursore va sul campo da correggere.
   useEffect(() => {
     if (!goingTo) return;
@@ -246,7 +252,7 @@ export function PlanBuilder({
               )}
               {step === EXERCISES && (
                 <>
-                  <nav aria-label="Giorni" className="flex gap-1.5 overflow-x-auto p-0.5">
+                  <nav aria-label="Giorni" className="flex gap-1.5 overflow-x-auto px-0.5 pb-3 pt-0.5">
                     {blocks.map((b, i) => (
                       <Button
                         key={b.key}

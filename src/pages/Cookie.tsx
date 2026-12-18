@@ -31,6 +31,7 @@ export default function Cookie() {
               {[
                 ["sb-…-auth-token", "Fino all'uscita dall'account", "Mantiene l'accesso"],
                 ["movera.activeRole.…", "Finché non lo cancelli", "Ricorda l'area aperta se hai più ruoli"],
+                ["movera:bozza:…", "30 giorni, o fino al salvataggio o all'uscita dall'account", "Conserva la scheda che stai scrivendo, se chiudi prima di salvarla"],
                 ["movera:reload", "Fino alla chiusura della scheda", "Evita ricariche ripetute dopo un aggiornamento"],
               ].map((row) => (
                 <tr key={row[0]} className="border-t border-border/60">

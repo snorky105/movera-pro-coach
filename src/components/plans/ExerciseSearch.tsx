@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { History, Plus, Star } from "lucide-react";
 import { CustomExerciseForm } from "@/components/CustomExerciseForm";
@@ -73,6 +73,14 @@ export function ExerciseSearch({ label, value, search, onChange, onPick, onEnter
   ];
   const current = Math.min(active, items.length - 1);
   const shown = open && items.length > 0;
+  const list = useRef<HTMLUListElement>(null);
+  // In fondo alla pagina l'elenco resterebbe nascosto sotto la barra dei pulsanti.
+  useEffect(() => {
+    if (shown) list.current?.scrollIntoView?.({ block: "nearest" });
+  }, [shown, items.length]);
+  useEffect(() => {
+    if (shown) list.current?.children[current]?.scrollIntoView?.({ block: "nearest" });
+  }, [shown, current]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -117,10 +125,11 @@ export function ExerciseSearch({ label, value, search, onChange, onPick, onEnter
       />
       {shown && (
         <ul
+          ref={list}
           id={`${id}-elenco`}
           role="listbox"
           aria-label="Esercizi trovati"
-          className="absolute left-0 top-full z-30 mt-1 max-h-72 w-full min-w-72 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+          className="absolute left-0 top-full z-30 mt-1 max-h-72 w-full min-w-72 overflow-y-auto rounded-md scroll-mb-4 border bg-popover p-1 text-popover-foreground shadow-md"
         >
           {items.map((item, i) => (
             <li
