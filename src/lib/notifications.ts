@@ -38,6 +38,9 @@ const LABELS: Record<string, string> = {
   "appointment.cancelled": "Appuntamento annullato",
   "questionnaire.sent": "Questionario da compilare",
   "questionnaire.submitted": "Questionario compilato",
+  "payment.received": "Pagamento ricevuto",
+  "payment.failed": "Rinnovo non pagato",
+  "payment.due": "Il rinnovo non è riuscito: aggiorna la carta",
 };
 
 /** Testo e destinazione. Schede, piani e giorni di allenamento riguardano sempre l'area atleta. */
@@ -47,6 +50,7 @@ export function describeNotification(n: Notification, home: string) {
     : n.kind === "nutrition.activated" ? "/app/atleta/nutrizione"
     : n.kind === "schedule.updated" ? "/app/atleta/calendario"
     : n.kind === "questionnaire.sent" ? `/app/atleta/questionari/${n.entity_id}`
+    : n.kind.startsWith("payment.") ? `${n.kind === "payment.due" ? "/app/atleta" : home}/pagamenti`
     : n.kind === "questionnaire.submitted" ? `${home}/atleti/${n.actor_id}?scheda=questionari`
     : `${home}/calendario${n.event_at ? `?giorno=${toDay(new Date(n.event_at))}` : ""}`;
   return {

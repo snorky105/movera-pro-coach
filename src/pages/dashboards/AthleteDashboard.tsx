@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, Search, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { TodayCard } from "@/components/agenda/TodayCard";
+import { AccessNotice } from "@/components/payments/AccessNotice";
 import { GettingStarted } from "@/components/GettingStarted";
 import { MorningCheckIn } from "@/components/MorningCheckIn";
 import { PageHeader } from "@/components/PageHeader";
@@ -75,6 +76,7 @@ export function AthleteDashboard({ greetingName }: { greetingName: string }) {
         </Card>
       )}
 
+      <AccessNotice />
       <GettingStarted role="atleta" />
       <TodayCard athleteId={user.id} />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">

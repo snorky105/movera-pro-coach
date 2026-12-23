@@ -1,3 +1,4 @@
+import { AccessNotice } from "@/components/payments/AccessNotice";
 import { BrandLine } from "@/components/BrandLine";
 import { ThisWeek } from "@/components/cycles/ThisWeek";
 import { PageHeader } from "@/components/PageHeader";
@@ -11,6 +12,7 @@ export default function AthleteWorkouts() {
     <Page width="narrow">
       <BrandLine type="coaching" />
       <PageHeader title="Le mie schede" />
+      <AccessNotice type="coaching" />
       {user && <ThisWeek athleteId={user.id} />}
       {user && <WorkoutPlans athleteId={user.id} />}
     </Page>

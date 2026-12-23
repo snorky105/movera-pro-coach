@@ -17,6 +17,7 @@ import {
   Shield,
   Store,
   Timer,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { ROLE_HOME, type AreaRole } from "@/lib/roles";
@@ -45,6 +46,7 @@ export const NAV: Record<AreaRole, NavGroup[]> = {
     {
       label: "La tua attività",
       items: [
+        { title: "Pagamenti", url: "/app/coach/pagamenti", icon: Wallet },
         { title: "Profilo Vetrina", url: "/app/coach/vetrina", icon: Store },
         { title: "Il tuo marchio", url: "/app/coach/marchio", icon: Palette },
         { title: "Registro attività", url: "/app/coach/attivita", icon: History },
@@ -70,6 +72,7 @@ export const NAV: Record<AreaRole, NavGroup[]> = {
     {
       label: "La tua attività",
       items: [
+        { title: "Pagamenti", url: "/app/nutrizione/pagamenti", icon: Wallet },
         { title: "Profilo Vetrina", url: "/app/nutrizione/vetrina", icon: Store },
         { title: "Il tuo marchio", url: "/app/nutrizione/marchio", icon: Palette },
         { title: "Registro attività", url: "/app/nutrizione/attivita", icon: History },
@@ -95,6 +98,7 @@ export const NAV: Record<AreaRole, NavGroup[]> = {
       items: [
         { title: "Il mio Team & Inviti", url: "/app/atleta/team", icon: Users },
         { title: "Questionari", url: "/app/atleta/questionari", icon: ClipboardList },
+        { title: "Pagamenti", url: "/app/atleta/pagamenti", icon: Wallet },
         { title: "Trova professionista", url: "/app/atleta/esplora", icon: Search },
         { title: "Registro attività", url: "/app/atleta/attivita", icon: History },
       ],

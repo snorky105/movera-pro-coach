@@ -35,7 +35,9 @@ const AthleteWorkouts = lazy(() => import("./pages/AthleteWorkouts"));
 const Explore = lazy(() => import("./pages/Explore"));
 const Showcase = lazy(() => import("./pages/Showcase"));
 const Questionari = lazy(() => import("./pages/Questionari"));
+const Pagamenti = lazy(() => import("./pages/Pagamenti"));
 const AthleteQuestionnaires = lazy(() => import("./pages/AthleteQuestionnaires"));
+const AthletePayments = lazy(() => import("./pages/AthletePayments"));
 const Marchio = lazy(() => import("./pages/Marchio"));
 const Progressi = lazy(() => import("./pages/Progressi"));
 const Calendario = lazy(() => import("./pages/Calendario"));
@@ -93,6 +95,7 @@ const App = () => (
                 <Route path="schede" element={<Schede />} />
                 <Route path="modelli" element={<Modelli />} />
                 <Route path="questionari" element={<Questionari />} />
+                <Route path="pagamenti" element={<Pagamenti />} />
                 <Route path="nutrizione" element={<Nutrizione />} />
                 <Route path="progressi" element={<Progressi />} />
                 <Route path="calendario" element={<Calendario />} />
@@ -107,6 +110,7 @@ const App = () => (
                 <Route path="piani" element={<Nutrizione />} />
                 <Route path="modelli" element={<ModelliPiano />} />
                 <Route path="questionari" element={<Questionari />} />
+                <Route path="pagamenti" element={<Pagamenti />} />
                 <Route path="ricette" element={<Ricette />} />
                 <Route path="alimenti" element={<Alimenti />} />
                 <Route path="progressi" element={<Progressi />} />
@@ -123,6 +127,7 @@ const App = () => (
                 <Route path="progressi" element={<AthleteProgress />} />
                 <Route path="sport" element={<AthleteSport />} />
                 <Route path="questionari" element={<AthleteQuestionnaires />} />
+                <Route path="pagamenti" element={<AthletePayments />} />
                 <Route path="questionari/:id" element={<AthleteQuestionnaires />} />
                 <Route path="calendario" element={<Calendario />} />
               </Route>

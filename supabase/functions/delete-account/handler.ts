@@ -1,4 +1,4 @@
-// Eliminazione di un account da parte di un amministratore. L'ordine conta: l'abbonamento e i
+// Eliminazione di un account da parte di un amministratore. L'ordine conta: abbonamento, rinnovi e
 // file si possono chiudere solo finché l'account esiste. Se un passo fallisce si può riprovare.
 import { type Http, UserError } from "../_shared/stripe.ts";
 
@@ -14,6 +14,7 @@ export async function deleteAccount(
   caller: Caller,
   userId: unknown,
   cancelSubscription: (userId: string) => Promise<void>,
+  stopRenewals: (userId: string) => Promise<void>,
   http: Http = fetch,
 ) {
   if (typeof userId !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(userId))
@@ -48,8 +49,9 @@ export async function deleteAccount(
   };
 
   // Prima di toccare qualsiasi cosa: il database dice se chi chiama può farlo.
-  const { subscription } = (await asCaller("admin_account_summary")) as { subscription: boolean };
+  const { subscription, renewals } = (await asCaller("admin_account_summary")) as { subscription: boolean; renewals?: boolean };
   if (subscription) await cancelSubscription(userId);
+  if (renewals) await stopRenewals(userId);
   for (const bucket of BUCKETS) {
     for (;;) {
       const files = await storage("POST", `list/${bucket}`, { prefix: userId, limit: PAGE });

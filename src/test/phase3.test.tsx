@@ -100,7 +100,7 @@ const open = (path: string, roles: string[], tables: Record<string, unknown[]> =
   render(<App />);
 };
 // Letture, anche se passano da rpc.
-const READS = ["my_athletes_without_consent", "my_billing"];
+const READS = ["my_athletes_without_consent", "my_billing", "my_blocks", "my_athlete_payments"];
 const writes = (op: string, table?: string) =>
   db.calls.filter((c) => c.op === op && (table ? c.table === table : !READS.includes(c.table)));
 const type = (label: string | RegExp, value: string) =>
@@ -2250,4 +2250,75 @@ describe("questionari", () => {
     expect(screen.getByText("Nessuna risposta")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Ritira" })).toHaveLength(1);
   }, 30000);
+});
+
+describe("pagamenti atleta-coach", () => {
+  const future = new Date(Date.now() + 20 * 864e5).toISOString();
+  const past = new Date(Date.now() - 20 * 864e5).toISOString();
+  const pack = { id: "k1", professional_id: "me", type: "coaching", title: "Trimestre", description: "Scheda e check", amount_cents: 24000, period_unit: "month", period_count: 3, renews: false };
+  const purchase = (over: object = {}) => ({
+    ...pack, id: "p1", athlete_id: "ath", package_id: "k1", renews: true, status: "active", paid_at: past, paid_until: future,
+    cancel_at_period_end: false, stripe_customer_id: "cus", ...over,
+  });
+  const row = (over: object = {}) => ({ athlete_id: "ath", type: "coaching", name: "Anna", linked: true, paid_until: null, access: null, blocked: false, ...over });
+  const account = { user_id: "me", stripe_account_id: "acct", charges_enabled: true, details_submitted: true, on_unpaid: "notify" };
+  afterEach(() => {
+    delete db.rpc.my_athlete_payments;
+    delete db.rpc.my_blocks;
+  });
+
+  it("coach: senza conto lo collega, e intanto crea un pacchetto di durata personalizzata", async () => {
+    db.rpc.my_athlete_payments = [];
+    open("/app/coach/pagamenti", ["coach"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Collega Stripe" }));
+    await waitFor(() => expect(writes("invoke", "payments")[0]?.args).toEqual([{ action: "connect", area: "coach" }]));
+    click("Nuovo pacchetto");
+    click("Salva pacchetto");
+    expect(screen.getByText("Scrivi un nome.")).toBeInTheDocument();
+    expect(writes("insert")).toHaveLength(0);
+    type("Nome", "Preparazione gara");
+    type(/Prezzo totale/, "149,90");
+    fireEvent.click(screen.getByRole("radio", { name: "Personalizzata" }));
+    type("Quanto dura", "10");
+    fireEvent.click(screen.getByRole("radio", { name: /Finisce/ }));
+    click("Salva pacchetto");
+    await waitFor(() => expect(writes("insert", "athlete_packages")[0]?.args).toEqual([
+      { type: "coaching", title: "Preparazione gara", description: null, amount_cents: 14990, period_unit: "week", period_count: 10, renews: false },
+    ]));
+  });
+
+  it("coach: decide lui se chi non paga va bloccato, e disdice un rinnovo", async () => {
+    db.rpc.my_athlete_payments = [row(), row({ athlete_id: "b", name: "Bruno" }), row({ athlete_id: "n", name: "Nora", type: "nutrition" })];
+    open("/app/coach/pagamenti", ["coach"], { payment_accounts: [account], athlete_packages: [pack], athlete_purchases: [purchase({ professional_id: "me" })] });
+    const anna = await screen.findByRole("listitem", { name: "Anna" });
+    within(anna).getByText("In regola");
+    expect(within(screen.getByRole("listitem", { name: "Bruno" })).getByText(/Nessun pacchetto/)).toBeInTheDocument();
+    expect(screen.queryByText("Nora")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Blocca le tue schede/ }));
+    await waitFor(() => expect(writes("update", "payment_accounts")[0]?.args).toEqual([{ on_unpaid: "block" }]));
+    fireEvent.click(within(anna).getByRole("button", { name: "Disdici rinnovo" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disdici rinnovo" }));
+    await waitFor(() => expect(writes("invoke", "payments").at(-1)?.args).toEqual([{ action: "cancel", purchase: "p1" }]));
+  });
+
+  const team = [{ id: "a1", status: "active", assignment_type: "coaching", professional_id: "me", athlete_id: "me", initiated_by: "professional", created_at: past, professional: { full_name: "Carla" } }];
+  it("atleta: compra un pacchetto; il prezzo non parte dal browser", async () => {
+    db.rpc.my_blocks = [];
+    open("/app/atleta/pagamenti", ["atleta"], { athlete_assignments: team, athlete_packages: [pack] });
+    fireEvent.click(await screen.findByRole("button", { name: "Compra Trimestre" }));
+    screen.getByText(/240 € per 3 mesi/);
+    await waitFor(() => expect(writes("invoke", "payments")[0]?.args).toEqual([{ action: "buy", package: "k1" }]));
+  });
+  it("atleta: tornando dal pagamento lo si controlla una volta sola", async () => {
+    db.rpc.my_blocks = [];
+    open("/app/atleta/pagamenti?acquisto=p1", ["atleta"], { athlete_assignments: team, athlete_purchases: [purchase({ athlete_id: "me" })] });
+    expect(await screen.findByText("Pagamento ricevuto. Grazie!")).toBeInTheDocument();
+    await waitFor(() => expect(writes("invoke", "payments").map((c) => c.args[0])).toEqual([{ action: "confirm", purchase: "p1" }]));
+  });
+  it("atleta: se il coach lo blocca sa perché e dove andare", async () => {
+    db.rpc.my_blocks = [{ professional_id: "c", type: "coaching", name: "Carla" }];
+    open("/app/atleta/schede", ["atleta"], { athlete_assignments: team });
+    expect(await screen.findByText(/ha sospeso/)).toHaveTextContent("Carla ha sospeso le tue schede");
+    expect(screen.getByRole("link", { name: "Vai ai pagamenti" })).toHaveAttribute("href", "/app/atleta/pagamenti");
+  });
 });

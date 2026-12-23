@@ -1883,6 +1883,228 @@ export type Database = {
         }
         Relationships: []
       }
+      athlete_access: {
+        Row: {
+          access: string
+          athlete_id: string
+          created_at: string
+          professional_id: string
+          type: Database["public"]["Enums"]["assignment_type"]
+        }
+        ComputedFields: never
+        Insert: {
+          access: string
+          athlete_id: string
+          created_at?: string
+          professional_id?: string
+          type: Database["public"]["Enums"]["assignment_type"]
+        }
+        Update: {
+          access?: string
+          athlete_id?: string
+          created_at?: string
+          professional_id?: string
+          type?: Database["public"]["Enums"]["assignment_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "athlete_access_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "athlete_access_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      athlete_packages: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          description: string | null
+          id: string
+          period_count: number
+          period_unit: string
+          professional_id: string
+          renews: boolean
+          title: string
+          type: Database["public"]["Enums"]["assignment_type"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          period_count: number
+          period_unit: string
+          professional_id?: string
+          renews: boolean
+          title: string
+          type: Database["public"]["Enums"]["assignment_type"]
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          period_count?: number
+          period_unit?: string
+          professional_id?: string
+          renews?: boolean
+          title?: string
+          type?: Database["public"]["Enums"]["assignment_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "athlete_packages_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      athlete_purchases: {
+        Row: {
+          amount_cents: number
+          athlete_id: string | null
+          cancel_at_period_end: boolean
+          created_at: string
+          id: string
+          package_id: string | null
+          paid_at: string | null
+          paid_until: string | null
+          period_count: number
+          period_unit: string
+          professional_id: string | null
+          renews: boolean
+          status: string
+          stripe_account_id: string
+          stripe_customer_id: string | null
+          stripe_session_id: string | null
+          stripe_subscription_id: string | null
+          title: string
+          type: Database["public"]["Enums"]["assignment_type"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          athlete_id?: string | null
+          cancel_at_period_end?: boolean
+          created_at?: string
+          id?: string
+          package_id?: string | null
+          paid_at?: string | null
+          paid_until?: string | null
+          period_count: number
+          period_unit: string
+          professional_id?: string | null
+          renews: boolean
+          status?: string
+          stripe_account_id: string
+          stripe_customer_id?: string | null
+          stripe_session_id?: string | null
+          stripe_subscription_id?: string | null
+          title: string
+          type: Database["public"]["Enums"]["assignment_type"]
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          athlete_id?: string | null
+          cancel_at_period_end?: boolean
+          created_at?: string
+          id?: string
+          package_id?: string | null
+          paid_at?: string | null
+          paid_until?: string | null
+          period_count?: number
+          period_unit?: string
+          professional_id?: string | null
+          renews?: boolean
+          status?: string
+          stripe_account_id?: string
+          stripe_customer_id?: string | null
+          stripe_session_id?: string | null
+          stripe_subscription_id?: string | null
+          title?: string
+          type?: Database["public"]["Enums"]["assignment_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "athlete_purchases_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "athlete_purchases_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "athlete_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "athlete_purchases_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_accounts: {
+        Row: {
+          charges_enabled: boolean
+          created_at: string
+          details_submitted: boolean
+          on_unpaid: string
+          stripe_account_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          charges_enabled?: boolean
+          created_at?: string
+          details_submitted?: boolean
+          on_unpaid?: string
+          stripe_account_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          charges_enabled?: boolean
+          created_at?: string
+          details_submitted?: boolean
+          on_unpaid?: string
+          stripe_account_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_accounts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       questionnaire_templates: {
         Row: {
           created_at: string
@@ -2506,6 +2728,28 @@ export type Database = {
       choose_initial_role: {
         Args: { _role: Database["public"]["Enums"]["app_role"] }
         Returns: undefined
+      }
+      accepts_payments: { Args: { _pro: string }; Returns: boolean }
+      my_athlete_payments: {
+        Args: never
+        Returns: {
+          access: string
+          athlete_id: string
+          blocked: boolean
+          linked: boolean
+          name: string
+          paid_until: string
+          type: Database["public"]["Enums"]["assignment_type"]
+        }[]
+      }
+      my_blockers: { Args: { _type: Database["public"]["Enums"]["assignment_type"] }; Returns: string[] }
+      my_blocks: {
+        Args: never
+        Returns: {
+          name: string
+          professional_id: string
+          type: Database["public"]["Enums"]["assignment_type"]
+        }[]
       }
       submit_questionnaire: { Args: { _answers: Json; _id: string }; Returns: undefined }
       submit_contact_message: {

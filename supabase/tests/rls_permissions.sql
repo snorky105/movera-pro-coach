@@ -1405,6 +1405,107 @@ select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', pg_temp
               and pg_temp.rows('a0000000-0000-0000-0000-0000000036a1', $q$select 1 from (select export_my_data() as d) x where jsonb_array_length(d -> 'questionnaires') = 2$q$) = 1
               and pg_temp.rows('a0000000-0000-0000-0000-0000000036a1', 'delete from questionnaires where submitted_at is not null') = 1, 'questionari: abbonamento scaduto, sola lettura; l''atleta esporta ed elimina i suoi');
 
+-- -----------------------------------------------------------------------------
+-- 37. Pagamenti dell'atleta: pacchetti, acquisti e blocco deciso dal professionista
+-- -----------------------------------------------------------------------------
+select pg_temp.as_backend();
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
+  ('c0000000-0000-0000-0000-0000000037a1', 'c37@x', now(), '{"role":"coach","full_name":"Carla"}'),
+  ('c0000000-0000-0000-0000-0000000037a2', 'c37b@x', now(), '{"role":"coach"}'),
+  ('a0000000-0000-0000-0000-0000000037a1', 'a37@x', now(), '{"role":"atleta","full_name":"Anna"}'),
+  ('a0000000-0000-0000-0000-0000000037a2', 'a37b@x', now(), '{"role":"atleta"}');
+insert into health_consents (user_id, version) values ('a0000000-0000-0000-0000-0000000037a1', health_consent_version());
+insert into athlete_assignments (professional_id, athlete_id, assignment_type, status) values
+  ('c0000000-0000-0000-0000-0000000037a1', 'a0000000-0000-0000-0000-0000000037a1', 'coaching', 'active');
+insert into workout_plans (id, athlete_id, title, status, created_by) values
+  ('b0000000-0000-0000-0000-0000000037a1', 'a0000000-0000-0000-0000-0000000037a1', 'Di Carla', 'active', 'c0000000-0000-0000-0000-0000000037a1'),
+  ('b0000000-0000-0000-0000-0000000037a2', 'a0000000-0000-0000-0000-0000000037a1', 'Di un altro', 'archived', 'c0000000-0000-0000-0000-0000000037a2');
+insert into workout_blocks (athlete_id, plan_id, title) values
+  ('a0000000-0000-0000-0000-0000000037a1', 'b0000000-0000-0000-0000-0000000037a1', 'A');
+create function pg_temp.pack37(_type text, _cents int default 9000, _unit text default 'month', _n int default 3) returns text language sql as $$
+  select format('insert into athlete_packages (type, title, amount_cents, period_unit, period_count, renews) values (%L, ''Tre mesi'', %s, %L, %s, false)', _type, _cents, _unit, _n) $$;
+
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000037a1', pg_temp.pack37('coaching')) = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000037a1', pg_temp.pack37('coaching', 5000, 'week', 10)) = 1
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000037a1', pg_temp.pack37('nutrition'))
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000037a1', pg_temp.pack37('coaching'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000037a1', pg_temp.pack37('coaching', 50))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000037a1', pg_temp.pack37('coaching', 9000, 'month', 13))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000037a1', pg_temp.pack37('coaching', 9000, 'week', 0)), 'pagamenti: pacchetti nel proprio ruolo, prezzo e durata nei limiti');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'select 1 from athlete_packages') = 0, 'pagamenti: senza conto collegato l''atleta non vede pacchetti');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000037a1', $q$insert into payment_accounts (on_unpaid) values ('notify')$q$) = 1
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000037a1', 'update payment_accounts set charges_enabled = true')
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000037a2', $q$insert into payment_accounts (stripe_account_id) values ('acct_x')$q$)
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000037a1', $q$insert into payment_accounts (on_unpaid) values ('block')$q$), 'pagamenti: il conto lo scrive solo il server');
+select pg_temp.as_backend();
+update payment_accounts set stripe_account_id = 'acct_37', charges_enabled = true where user_id = 'c0000000-0000-0000-0000-0000000037a1';
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'select 1 from athlete_packages') = 2
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a2', 'select 1 from athlete_packages') = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000037a2', 'select 1 from athlete_packages') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'select 1 from payment_accounts') = 0, 'pagamenti: i pacchetti li vede solo chi è seguito');
+
+select pg_temp.as_backend();
+insert into athlete_purchases (id, athlete_id, professional_id, type, title, amount_cents, period_unit, period_count, renews, stripe_account_id)
+values ('e0000000-0000-0000-0000-0000000037a1', 'a0000000-0000-0000-0000-0000000037a1', 'c0000000-0000-0000-0000-0000000037a1', 'coaching', 'Mensile', 9000, 'month', 1, true, 'acct_37');
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000037a1', $q$update athlete_purchases set status = 'active'$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000037a1', 'delete from athlete_purchases')
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000037a1', $q$insert into athlete_purchases (athlete_id, type, title, amount_cents, period_unit, period_count, renews, stripe_account_id) values ('a0000000-0000-0000-0000-0000000037a1', 'coaching', 'x', 1, 'month', 1, false, 'x')$q$)
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'select 1 from athlete_purchases') = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000037a1', 'select 1 from athlete_purchases') = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000037a2', 'select 1 from athlete_purchases') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a2', 'select 1 from athlete_purchases') = 0, 'pagamenti: gli acquisti li leggono le due parti e non li scrive nessuno');
+select pg_temp.as_backend();
+update athlete_purchases set status = 'active', paid_at = now(), paid_until = now() + interval '1 month' where id = 'e0000000-0000-0000-0000-0000000037a1';
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000037a1', $q$select 1 from notifications where kind = 'payment.received'$q$) = 1
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000037a1', $q$update athlete_assignments set status = 'ended'$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000037a1', $q$update athlete_assignments set status = 'ended'$q$)
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', $q$update athlete_assignments set status = 'paused'$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', $q$update athlete_assignments set status = 'active'$q$) = 1, 'pagamenti: con un rinnovo attivo il rapporto si sospende ma non si chiude');
+select pg_temp.as_backend();
+do $$
+declare _msg text := '';
+begin
+  begin
+    delete from auth.users where id = 'a0000000-0000-0000-0000-0000000037a1';
+  exception when raise_exception then _msg := sqlerrm;
+  end;
+  perform pg_temp.ok(_msg like '%disdici prima i rinnovi%', 'pagamenti: con un rinnovo attivo l''account non si elimina');
+end $$;
+
+select pg_temp.as_backend();
+update athlete_purchases set status = 'past_due', paid_until = now() - interval '10 days' where id = 'e0000000-0000-0000-0000-0000000037a1';
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', $q$select 1 from notifications where kind = 'payment.due'$q$) = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000037a1', $q$select 1 from notifications where kind = 'payment.failed'$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'select 1 from workout_plans') = 2, 'pagamenti: di base chi non paga non è bloccato, e le due parti sono avvisate');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000037a1', $q$update payment_accounts set on_unpaid = 'block'$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'select 1 from workout_plans') = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'select 1 from workout_blocks') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'select 1 from my_blocks()') = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000037a1', 'select 1 from workout_plans') = 2
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000037a1', 'select 1 from my_athlete_payments() where blocked and linked') = 1, 'pagamenti: col blocco spariscono solo le schede di quel coach, che continua a vederle');
+select pg_temp.as_backend();
+update athlete_purchases set paid_until = now() - interval '2 days' where id = 'e0000000-0000-0000-0000-0000000037a1';
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'select 1 from workout_plans') = 2, 'pagamenti: il blocco aspetta tre giorni');
+select pg_temp.as_backend();
+update athlete_purchases set paid_until = now() - interval '10 days' where id = 'e0000000-0000-0000-0000-0000000037a1';
+create function pg_temp.access37(_who text, _a text) returns text language sql as $$ select format('insert into athlete_access (athlete_id, type, access) values (%L, ''coaching'', %L)', _who, _a) $$;
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000037a1', pg_temp.access37('a0000000-0000-0000-0000-0000000037a1', 'open')) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'select 1 from workout_plans') = 2
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', $q$update athlete_access set access = 'open'$q$) = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'delete from athlete_access') = 0
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000037a2', pg_temp.access37('a0000000-0000-0000-0000-0000000037a1', 'blocked')), 'pagamenti: il coach può lasciare aperto un atleta, solo se è suo');
+select pg_temp.as_backend();
+update athlete_purchases set status = 'active', paid_until = now() + interval '20 days', cancel_at_period_end = true where id = 'e0000000-0000-0000-0000-0000000037a1';
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000037a1', $q$update athlete_access set access = 'blocked'$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'select 1 from workout_plans') = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000037a1', 'delete from athlete_access') = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', 'select 1 from workout_plans') = 2
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', $q$update athlete_assignments set status = 'ended'$q$) = 1, 'pagamenti: blocco e sblocco a mano; disdetto il rinnovo il rapporto si chiude');
+select pg_temp.as_backend();
+update billing_accounts set trial_ends_at = now() - interval '1 day' where user_id = 'c0000000-0000-0000-0000-0000000037a1';
+select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000037a1', pg_temp.pack37('coaching'))
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000037a1', $q$select 1 from (select export_my_data() as d) x where jsonb_array_length(d -> 'athlete_purchases') = 1$q$) = 1, 'pagamenti: abbonamento scaduto, niente nuovi pacchetti; l''atleta esporta i suoi acquisti');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

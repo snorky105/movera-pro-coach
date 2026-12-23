@@ -18,3 +18,10 @@ verify_jwt = false
 # Come billing: chi chiama lo controllano le funzioni del database.
 [functions.delete-account]
 verify_jwt = false
+
+# Come billing e stripe-webhook, per i pagamenti degli atleti ai professionisti.
+[functions.payments]
+verify_jwt = false
+
+[functions.payments-webhook]
+verify_jwt = false

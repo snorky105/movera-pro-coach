@@ -1,5 +1,6 @@
 // Un amministratore elimina un account: { user_id }. I permessi li controlla il database.
 import { billing, readConfig, UserError } from "../_shared/stripe.ts";
+import { payments } from "../_shared/payments.ts";
 import { deleteAccount } from "./handler.ts";
 
 const cors = {
@@ -26,6 +27,7 @@ Deno.serve(async (req) => {
       user_id,
       // La configurazione di Stripe serve solo se c'è un abbonamento da chiudere.
       async (id) => billing(readConfig(env)).cancel(id),
+      async (id) => payments(readConfig(env)).stopAll(id),
     );
     return reply(200, { ok: true });
   } catch (e) {

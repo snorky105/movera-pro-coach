@@ -82,8 +82,8 @@ jobs:
           # Senza chiave la funzione deve esistere e rifiutare la richiesta.
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$VITE_SUPABASE_URL/functions/v1/send-emails")
           test "$code" = 401 || { echo "::error::send-emails risponde $code invece di 401"; exit 1; }
-          # Senza chiavi Stripe queste due rispondono 500: qui basta che siano pubblicate.
-          for f in billing stripe-webhook; do
+          # Senza chiavi Stripe queste rispondono 500: qui basta che siano pubblicate.
+          for f in billing stripe-webhook payments payments-webhook; do
             code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$VITE_SUPABASE_URL/functions/v1/$f")
             case "$code" in 400|401|500) ;; *) echo "::error::$f risponde $code"; exit 1 ;; esac
           done

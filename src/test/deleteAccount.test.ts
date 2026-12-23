@@ -4,7 +4,7 @@ import { deleteAccount } from "../../supabase/functions/delete-account/handler.t
 
 const ID = "a0000000-0000-4000-8000-000000000001";
 const caller = { authorization: "Bearer admin", apikey: "pub" };
-type Options = { denied?: boolean; subscription?: boolean; files?: Record<string, string[]>; stuck?: boolean };
+type Options = { denied?: boolean; subscription?: boolean; renewals?: boolean; files?: Record<string, string[]>; stuck?: boolean };
 
 /** Database e storage finti: registrano i passi nell'ordine in cui avvengono. */
 function setup(o: Options = {}) {
@@ -12,6 +12,7 @@ function setup(o: Options = {}) {
   const steps: string[] = [];
   const headers: Record<string, unknown> = {};
   const cancel = vi.fn(async () => void steps.push("stripe"));
+  const stop = vi.fn(async () => void steps.push("rinnovi"));
   const http = async (url: string, init: RequestInit) => {
     const path = url.replace("https://db/", "");
     const body = JSON.parse(String(init.body));
@@ -20,7 +21,7 @@ function setup(o: Options = {}) {
     if (path.startsWith("rest/")) {
       steps.push(last);
       if (o.denied) return Response.json({ code: "42501", message: "Solo un amministratore può eliminare un account." }, { status: 403 });
-      return last === "admin_account_summary" ? Response.json({ subscription: !!o.subscription }) : new Response(null, { status: 204 });
+      return last === "admin_account_summary" ? Response.json({ subscription: !!o.subscription, renewals: o.renewals }) : new Response(null, { status: 204 });
     }
     if (path.includes("/list/")) return Response.json((files[last] ?? []).slice(0, body.limit).map((name) => ({ name })));
     steps.push(`file ${last}`);
@@ -29,7 +30,7 @@ function setup(o: Options = {}) {
     files[last] = files[last].slice(body.prefixes.length);
     return Response.json(body.prefixes.map((name: string) => ({ name })));
   };
-  const run = (id: unknown = ID) => deleteAccount({ supabaseUrl: "https://db", serviceKey: "sb_secret_x" }, caller, id, cancel, http);
+  const run = (id: unknown = ID) => deleteAccount({ supabaseUrl: "https://db", serviceKey: "sb_secret_x" }, caller, id, cancel, stop, http);
   return { run, steps, headers, cancel };
 }
 
@@ -47,6 +48,11 @@ describe("eliminazione di un account dal pannello admin", () => {
       "admin_account_summary", "stripe", "file progress-photos", "file progress-photos", "file avatars", "admin_delete_account",
     ]);
     expect(t.cancel).toHaveBeenCalledWith(ID);
+  });
+  it("ferma anche i rinnovi tra atleta e professionista, prima di eliminare", async () => {
+    const t = setup({ renewals: true });
+    await t.run();
+    expect(t.steps).toEqual(["admin_account_summary", "rinnovi", "admin_delete_account"]);
   });
   it("i permessi si chiedono con la sessione dell'admin, non con la chiave del server", async () => {
     const t = setup();

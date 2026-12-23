@@ -36,13 +36,22 @@ export default function Termini() {
       <section className="space-y-4">
         <h2 className="font-display text-2xl font-bold">4. Abbonamenti e pagamenti</h2>
         <ul className="list-disc list-inside space-y-2 text-muted-foreground marker:text-primary">
-          <li>Per gli atleti Movera è gratuito. Gli abbonamenti sono per coach, preparatori e nutrizionisti che agiscono per la propria attività professionale.</li>
+          <li>Per gli atleti usare Movera è gratuito. Gli abbonamenti a Movera sono per coach, preparatori e nutrizionisti che agiscono per la propria attività professionale.</li>
           <li>La prova gratuita dura 30 giorni, senza carta. Alla fine, se non scegli un piano, l'account passa in sola lettura.</li>
           <li>Gli abbonamenti sono mensili o annuali, a tua scelta: si pagano in anticipo e si rinnovano da soli per lo stesso periodo. Se ti abboni durante la prova, il primo pagamento parte alla sua fine.</li>
           <li>Puoi disdire quando vuoi dalla pagina Abbonamento: il piano resta attivo fino alla fine del periodo pagato.</li>
           <li>Se cambi piano o numero di professionisti, la differenza è calcolata sui giorni restanti. Non sono previsti altri rimborsi per periodi usati in parte.</li>
           <li>I prezzi sono IVA esclusa. I pagamenti sono gestiti da Stripe.</li>
           <li>Ti avvisiamo di un aumento di prezzo con almeno 30 giorni di anticipo.</li>
+        </ul>
+        <p className="text-muted-foreground leading-relaxed">
+          Coach e nutrizionisti possono vendere i loro pacchetti agli atleti che seguono. In questo caso:
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-muted-foreground marker:text-primary">
+          <li>Il contratto è tra l'atleta e il professionista, che riceve il pagamento sul proprio conto Stripe. Movera non incassa e non trattiene commissioni.</li>
+          <li>Prezzo, fattura, recesso e rimborsi sono responsabilità del professionista.</li>
+          <li>I pacchetti che si rinnovano si possono disdire dalla pagina Pagamenti: resta valido il periodo già pagato.</li>
+          <li>Se un pagamento manca, il professionista può sospendere l'accesso alle schede e ai piani che ha scritto. I dati inseriti dall'atleta restano sempre accessibili.</li>
         </ul>
       </section>
 

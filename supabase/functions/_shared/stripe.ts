@@ -75,7 +75,8 @@ export function readConfig(env: (name: string) => string | undefined): Config {
   return config as Config;
 }
 
-export function billing(config: Config, http: Http = fetch) {
+/** Chiamate al database e a Stripe. Con `connected` si lavora sul conto di un professionista. */
+export function clients(config: Config, http: Http = fetch) {
   const db = async (path: string, init: { method?: string; body?: unknown } = {}) => {
     const res = await http(`${config.supabaseUrl}/rest/v1/${path}`, {
       method: init.method ?? "GET",
@@ -92,7 +93,7 @@ export function billing(config: Config, http: Http = fetch) {
     return res.json();
   };
 
-  const stripe = async (method: string, path: string, data?: unknown, idempotencyKey?: string) => {
+  const stripe = async (method: string, path: string, data?: unknown, idempotencyKey?: string, connected?: string) => {
     const query = method === "GET" && data ? `?${form(data)}` : "";
     const res = await http(`https://api.stripe.com/v1/${path}${query}`, {
       method,
@@ -101,6 +102,7 @@ export function billing(config: Config, http: Http = fetch) {
         "Stripe-Version": STRIPE_VERSION,
         "Content-Type": "application/x-www-form-urlencoded",
         ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+        ...(connected ? { "Stripe-Account": connected } : {}),
       },
       body: method === "POST" ? form(data ?? {}).toString() : undefined,
       signal: AbortSignal.timeout(20_000),
@@ -112,6 +114,11 @@ export function billing(config: Config, http: Http = fetch) {
     }
     return body;
   };
+  return { db, stripe };
+}
+
+export function billing(config: Config, http: Http = fetch) {
+  const { db, stripe } = clients(config, http);
 
   const account = async (userId: string): Promise<Account> => {
     const [row] = await db(`billing_accounts?user_id=eq.${encodeURIComponent(userId)}`);
