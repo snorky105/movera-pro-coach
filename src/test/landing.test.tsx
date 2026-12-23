@@ -28,11 +28,19 @@ describe("pagina iniziale", () => {
 
   it("passa da ON a OFF nei giorni di riposo e mostra la spesa", () => {
     show();
-    expect(screen.getByRole("heading", { name: "Giornata ON" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Mercoledì, Giornata OFF" }));
-    expect(screen.getByRole("heading", { name: "Giornata OFF" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Lunedì, giornata ON" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Mercoledì/ }));
+    expect(screen.getByRole("heading", { name: "Mercoledì, giornata OFF" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Spesa" }));
     expect(screen.getByRole("heading", { name: "Spesa da lunedì a domenica" })).toBeTruthy();
+  });
+
+  it("descrive solo la schermata in primo piano", () => {
+    show();
+    expect(screen.getByRole("img", { name: /La giornata di Giulia/ })).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Dieta" })[0]);
+    expect(screen.queryByRole("img", { name: /La giornata di Giulia/ })).toBeNull();
+    expect(screen.getByRole("img", { name: /Il piano alimentare di Giulia/ })).toBeTruthy();
   });
 
   it("aggiorna le segnalazioni quando cambia il check-in", () => {

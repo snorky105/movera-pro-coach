@@ -26,40 +26,31 @@ export function CheckInExample() {
   );
 
   return (
-    <div className="grid gap-8 lg:grid-cols-2 lg:gap-0">
-      <fieldset className="lg:pr-12">
-        <legend className="wide text-xl">Il check-in di Giulia</legend>
-        <p className="text-muted-foreground">Sposta i valori, come farebbe lei al mattino.</p>
-        <div className="mt-6 space-y-5">
-          {FIELDS.map(({ key, label, text, ...range }) => (
-            <label key={key} className="block">
-              <span className="flex justify-between gap-4">
-                <span className="font-semibold">{label}</span>
-                <span className="tabular-nums">{text(values[key])}</span>
-              </span>
-              <input
-                type="range"
-                className="slider"
-                {...range}
-                value={values[key]}
-                aria-valuetext={text(values[key])}
-                onChange={(e) => setValues({ ...values, [key]: Number(e.target.value) })}
-              />
-            </label>
-          ))}
-        </div>
+    <div className="checkin">
+      <fieldset>
+        <legend className="sr-only">Check-in di Giulia</legend>
+        {FIELDS.map(({ key, label, text, ...range }) => (
+          <label key={key}>
+            <span>{label}</span>
+            <span className="tabular-nums">{text(values[key])}</span>
+            <input
+              type="range"
+              {...range}
+              value={values[key]}
+              aria-valuetext={text(values[key])}
+              onChange={(e) => setValues({ ...values, [key]: Number(e.target.value) })}
+            />
+          </label>
+        ))}
       </fieldset>
-      <div className="floor alerts rounded-lg p-6 md:p-8">
+      <div className="alerts">
         <h3>Da controllare ({alerts.length})</h3>
-        <p>La dashboard del coach. Dati d'esempio.</p>
-        <ul aria-live="polite" className="mt-5">
+        <ul aria-live="polite">
           {alerts.map((a) => (
-            <li key={a.name + a.message.split(":")[0]} className="alert-row">
-              <strong className="font-bold">{a.name}</strong>
-              <span>{a.message}</span>
-            </li>
+            <li key={a.name + a.message.split(":")[0]}><strong>{a.name}</strong> <span>{a.message}</span></li>
           ))}
         </ul>
+        <p>La dashboard del coach, dati d'esempio</p>
       </div>
     </div>
   );

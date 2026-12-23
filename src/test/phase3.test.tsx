@@ -1918,12 +1918,12 @@ describe("pagina iniziale", () => {
     open("/", []);
     within(await screen.findByRole("list", { name: "Settimana di Bodybuilding" })).getByText("Petto e tricipiti");
     screen.getByRole("table", { name: /Panca piana/ });
-    fireEvent.click(within(screen.getByRole("group", { name: "Settimana d'esempio" })).getByRole("button", { name: "Hyrox" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Sport della settimana d'esempio" })).getByRole("button", { name: "Hyrox" }));
     screen.getByRole("table", { name: /Slitta in spinta/ });
     const week = within(screen.getByRole("list", { name: "Settimana di Hyrox" }));
     expect(week.getAllByRole("listitem")).toHaveLength(7);
     week.getByText("Simulazione, 4 stazioni");
-    expect(screen.getByRole("link", { name: "Inizia la prova, piano Studio" })).toHaveAttribute("href", "/auth");
+    expect(screen.getByRole("link", { name: "Inizia la prova" })).toHaveAttribute("href", "/auth");
     screen.getByText("149 €");
   });
 });
