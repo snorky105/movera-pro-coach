@@ -9,7 +9,7 @@ export async function fetchNotifications(userId: string) {
   return unwrap(
     await supabase
       .from("notifications")
-      .select("id, kind, detail, event_at, created_at, read_at, actor:profiles!notifications_actor_id_fkey(full_name)")
+      .select("id, kind, actor_id, entity_id, detail, event_at, created_at, read_at, actor:profiles!notifications_actor_id_fkey(full_name)")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(MAX_NOTIFICATIONS),
@@ -36,6 +36,8 @@ const LABELS: Record<string, string> = {
   "appointment.created": "Nuovo appuntamento",
   "appointment.updated": "Appuntamento modificato",
   "appointment.cancelled": "Appuntamento annullato",
+  "questionnaire.sent": "Questionario da compilare",
+  "questionnaire.submitted": "Questionario compilato",
 };
 
 /** Testo e destinazione. Schede, piani e giorni di allenamento riguardano sempre l'area atleta. */
@@ -44,6 +46,8 @@ export function describeNotification(n: Notification, home: string) {
     n.kind === "workout.activated" ? "/app/atleta/schede"
     : n.kind === "nutrition.activated" ? "/app/atleta/nutrizione"
     : n.kind === "schedule.updated" ? "/app/atleta/calendario"
+    : n.kind === "questionnaire.sent" ? `/app/atleta/questionari/${n.entity_id}`
+    : n.kind === "questionnaire.submitted" ? `${home}/atleti/${n.actor_id}?scheda=questionari`
     : `${home}/calendario${n.event_at ? `?giorno=${toDay(new Date(n.event_at))}` : ""}`;
   return {
     label: LABELS[n.kind] ?? "Aggiornamento",

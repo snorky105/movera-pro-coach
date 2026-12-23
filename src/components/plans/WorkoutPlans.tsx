@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PdfButton } from "@/components/plans/PdfButton";
 import { PlanActions, PlanCard } from "@/components/plans/PlanCard";
 import { TemplatePicker } from "@/components/plans/TemplatePicker";
 import { WorkoutPlanEditor, type PlanSource } from "@/components/plans/WorkoutPlanEditor";
@@ -118,6 +119,15 @@ export function WorkoutPlans({ athleteId, editable = false, activeOnly = false }
                 </Button>
               )}
               {withTemplates && access.canEdit(p) && <SaveAsTemplate plan={p} />}
+              <PdfButton
+                plan={p}
+                athleteId={athleteId}
+                build={(pdf, info) => {
+                  const shown = planAt(p, week);
+                  const note = shown !== p && week && `Serie della settimana dal ${formatDate(week.monday, "d MMMM")}: ${week.meso.title}, ${week.inMeso} di ${week.meso.weeks.length}`;
+                  return pdf.buildWorkoutPdf(shown, { ...info, note: note || null });
+                }}
+              />
             </>
           }
         >

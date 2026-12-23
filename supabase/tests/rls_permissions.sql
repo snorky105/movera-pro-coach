@@ -1325,6 +1325,86 @@ update billing_accounts set trial_ends_at = now() - interval '1 day' where user_
 select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000035a1', $q$update macrocycles set title = 'x'$q$)
               and pg_temp.rows('c0000000-0000-0000-0000-0000000035a1', 'select 1 from macrocycles') = 1, 'macrocicli: abbonamento scaduto, sola lettura');
 
+-- -----------------------------------------------------------------------------
+-- 36. Questionari: li prepara il professionista, li compila l'atleta
+-- -----------------------------------------------------------------------------
+select pg_temp.as_backend();
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
+  ('c0000000-0000-0000-0000-0000000036a1', 'c36@x', now(), '{"role":"coach","full_name":"Carla"}'),
+  ('c0000000-0000-0000-0000-0000000036a2', 'c36b@x', now(), '{"role":"coach"}'),
+  ('d0000000-0000-0000-0000-0000000036a1', 'd36@x', now(), '{"role":"nutrizionista"}'),
+  ('a0000000-0000-0000-0000-0000000036a1', 'a36@x', now(), '{"role":"atleta"}'),
+  ('a0000000-0000-0000-0000-0000000036a2', 'a36b@x', now(), '{"role":"atleta"}');
+insert into health_consents (user_id, version) values ('a0000000-0000-0000-0000-0000000036a1', health_consent_version());
+insert into athlete_assignments (professional_id, athlete_id, assignment_type, status) values
+  ('c0000000-0000-0000-0000-0000000036a1', 'a0000000-0000-0000-0000-0000000036a1', 'coaching', 'active'), ('d0000000-0000-0000-0000-0000000036a1', 'a0000000-0000-0000-0000-0000000036a1', 'nutrition', 'active');
+create function pg_temp.q36() returns text language sql as $$ select '[
+  {"id":"s","kind":"section","label":"Salute"},
+  {"id":"inf","kind":"yesno","label":"Infortuni?","required":true,"detail":"Quali?"},
+  {"id":"ore","kind":"number","label":"Ore di sonno"},
+  {"id":"obi","kind":"choice","label":"Obiettivo","options":["Forza","Massa"]},
+  {"id":"gio","kind":"multi","label":"Giorni","options":["Lun","Mar"]},
+  {"id":"str","kind":"scale","label":"Stress"},
+  {"id":"nas","kind":"date","label":"Ultima visita"}]' $$;
+create function pg_temp.send36(_type text, _athlete text, _q text default pg_temp.q36(), _title text default 'Ingresso') returns text language sql as $$
+  select format('insert into questionnaires (athlete_id, type, title, questions) values (%L, %L, %L, %L)', _athlete, _type, _title, _q) $$;
+create function pg_temp.fill36(_id text, _a text) returns text language sql as $$ select format('select submit_questionnaire(%L, %L)', _id, _a) $$;
+
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000036a1', format('insert into questionnaire_templates (type, title, questions) values (''coaching'', ''Mio'', %L)', pg_temp.q36())) = 1
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', format('insert into questionnaire_templates (type, title, questions) values (''nutrition'', ''Mio'', %L)', pg_temp.q36()))
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000036a1', format('insert into questionnaire_templates (type, title, questions) values (''coaching'', ''Mio'', %L)', pg_temp.q36()))
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000036a2', 'select 1 from questionnaire_templates') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000036a1', 'select 1 from questionnaire_templates') = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000036a1', $q$update questionnaire_templates set title = 'Mio 2'$q$) = 1, 'questionari: modelli privati, ognuno nel proprio ruolo');
+select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', pg_temp.send36('coaching', 'a0000000-0000-0000-0000-0000000036a1', '[]'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', pg_temp.send36('coaching', 'a0000000-0000-0000-0000-0000000036a1', '[{"id":"s","kind":"section","label":"Solo titolo"}]'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', pg_temp.send36('coaching', 'a0000000-0000-0000-0000-0000000036a1', '[{"id":"x","kind":"text","label":"A"},{"id":"x","kind":"text","label":"B"}]'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', pg_temp.send36('coaching', 'a0000000-0000-0000-0000-0000000036a1', '[{"id":"x","kind":"choice","label":"A","options":["uno"]}]'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', pg_temp.send36('coaching', 'a0000000-0000-0000-0000-0000000036a1', '[{"id":"x","kind":"file","label":"A"}]')), 'questionari: domande malfatte rifiutate');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000036a1', pg_temp.send36('coaching', 'a0000000-0000-0000-0000-0000000036a1')) = 1
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000036a1', pg_temp.send36('nutrition', 'a0000000-0000-0000-0000-0000000036a1')) = 1
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', pg_temp.send36('coaching', 'a0000000-0000-0000-0000-0000000036a1'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', pg_temp.send36('nutrition', 'a0000000-0000-0000-0000-0000000036a1'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', pg_temp.send36('coaching', 'a0000000-0000-0000-0000-0000000036a2'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000036a2', pg_temp.send36('coaching', 'a0000000-0000-0000-0000-0000000036a1'))
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000036a1', pg_temp.send36('coaching', 'a0000000-0000-0000-0000-0000000036a1'))
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000036a1', $q$select 1 from notifications where kind = 'questionnaire.sent'$q$) = 2, 'questionari: si mandano solo ai propri atleti, uno alla volta, e l''atleta è avvisato');
+select pg_temp.as_backend();
+select id as q36c from questionnaires where professional_id = 'c0000000-0000-0000-0000-0000000036a1' \gset
+select pg_temp.ok(pg_temp.denied('a0000000-0000-0000-0000-0000000036a1', pg_temp.fill36(:'q36c', '{}'))
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000036a1', pg_temp.fill36(:'q36c', '{"inf":"si"}'))
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000036a1', pg_temp.fill36(:'q36c', '{"inf":{"yes":false},"obi":"Altro"}'))
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000036a1', pg_temp.fill36(:'q36c', '{"inf":{"yes":false},"gio":["Dom"]}'))
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000036a1', pg_temp.fill36(:'q36c', '{"inf":{"yes":false},"str":11}'))
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000036a1', pg_temp.fill36(:'q36c', '{"inf":{"yes":false},"ore":"otto"}'))
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000036a1', pg_temp.fill36(:'q36c', '{"inf":{"yes":false},"nas":"2026-13-40"}')), 'questionari: risposte mancanti o sbagliate rifiutate');
+select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', pg_temp.fill36(:'q36c', '{"inf":{"yes":false}}'))
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000036a2', pg_temp.fill36(:'q36c', '{"inf":{"yes":false}}'))
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000036a1', $q$update questionnaires set answers = '{"x":1}'$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', $q$update questionnaires set answers = '{"x":1}'$q$), 'questionari: risponde solo l''atleta, e solo dalla funzione');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000036a1', pg_temp.fill36(:'q36c', '{"inf":{"yes":true,"detail":" Ginocchio "},"ore":7.5,"obi":"Massa","gio":["Mar"],"str":4,"nas":"2026-10-02","altro":"x"}')) = 1
+              and pg_temp.chk($q$select answers = '{"inf":{"yes":true,"detail":"Ginocchio"},"ore":7.5,"obi":"Massa","gio":["Mar"],"str":4,"nas":"2026-10-02"}' and submitted_at is not null from questionnaires where professional_id = 'c0000000-0000-0000-0000-0000000036a1'$q$)
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000036a1', $q$select 1 from notifications where kind = 'questionnaire.submitted'$q$) = 1, 'questionari: risposte salvate, chiavi estranee scartate, professionista avvisato');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000036a1', 'select 1 from questionnaires') = 1
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000036a1', 'select 1 from questionnaires') = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000036a2', 'select 1 from questionnaires') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000036a2', 'select 1 from questionnaires') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000036a1', 'select 1 from questionnaires') = 2, 'questionari: coach e nutrizionista leggono ognuno solo i propri');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000036a1', 'delete from questionnaires') = 0
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000036a1', 'delete from questionnaires') = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000036a1', pg_temp.send36('coaching', 'a0000000-0000-0000-0000-0000000036a1')) = 1, 'questionari: si ritira solo ciò che non è compilato; dopo le risposte si può rimandare');
+select pg_temp.as_backend();
+update health_consents set withdrawn_at = now() where user_id = 'a0000000-0000-0000-0000-0000000036a1';
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000036a1', 'select 1 from questionnaires') = 0
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000036a1', pg_temp.fill36(:'q36c', '{"inf":{"yes":false}}')), 'questionari: senza consenso il coach non legge e non si risponde');
+select pg_temp.as_backend();
+insert into health_consents (user_id, version) values ('a0000000-0000-0000-0000-0000000036a1', public.health_consent_version());
+update billing_accounts set trial_ends_at = now() - interval '1 day' where user_id = 'c0000000-0000-0000-0000-0000000036a1';
+select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000036a1', pg_temp.send36('coaching', 'a0000000-0000-0000-0000-0000000036a1', pg_temp.q36(), 'Altro'))
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000036a1', 'select 1 from questionnaires') = 2
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000036a1', $q$select 1 from (select export_my_data() as d) x where jsonb_array_length(d -> 'questionnaires') = 2$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000036a1', 'delete from questionnaires where submitted_at is not null') = 1, 'questionari: abbonamento scaduto, sola lettura; l''atleta esporta ed elimina i suoi');
+
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='
 rollback;

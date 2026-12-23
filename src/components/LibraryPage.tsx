@@ -26,11 +26,14 @@ type Props<T> = {
   /** Senza `item` se ne crea uno nuovo. */
   editor: (item: T | undefined, close: () => void) => React.ReactNode;
   assign?: (item: T, close: () => void) => React.ReactNode;
+  assignLabel?: string;
+  /** Prima dell'elenco, sempre visibile. */
+  top?: React.ReactNode;
 };
 
 /** Pagina del materiale riutilizzabile di un professionista: modelli, ricette, alimenti. */
 export function LibraryPage<T extends { id: string }>({
-  title, description, newLabel, empty, query, nameOf, subtitle, badge, summary, content, remove, editor, assign,
+  title, description, newLabel, empty, query, nameOf, subtitle, badge, summary, content, remove, editor, assign, assignLabel = "Assegna", top,
 }: Props<T>) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<{ item?: T } | null>(null);
@@ -49,6 +52,7 @@ export function LibraryPage<T extends { id: string }>({
           <Plus className="h-4 w-4" /> {newLabel}
         </Button>
       </PageHeader>
+      {top}
       {query.error ? (
         <LoadError error={query.error} />
       ) : query.isPending || !query.data ? (
@@ -71,7 +75,7 @@ export function LibraryPage<T extends { id: string }>({
                     <p className="text-xs text-muted-foreground mt-1">{summary(item)}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {assign && <Button size="sm" onClick={() => setAssigning(item)}>Assegna</Button>}
+                    {assign && <Button size="sm" onClick={() => setAssigning(item)}>{assignLabel}</Button>}
                     <Button size="sm" variant="outline" onClick={() => setEditing({ item })}>Modifica</Button>
                     <ConfirmButton
                       size="sm"

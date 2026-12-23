@@ -40,7 +40,7 @@ export async function fetchWorkoutPlans(athleteId: string) {
     await supabase
       .from("workout_plans")
       .select(
-        "id, title, description, status, owner, sport, start_date, end_date, blocks:workout_blocks(id, position, title, notes, exercises:workout_exercises(id, position, exercise_name, kind, sets, reps, load_kg, distance_m, duration_s, rest, rest_seconds, rpe, techniques, technique_note, continues, video_url, video_path, notes, muscle, secondary_muscles))",
+        "id, title, description, status, owner, created_by, sport, start_date, end_date, blocks:workout_blocks(id, position, title, notes, exercises:workout_exercises(id, position, exercise_name, kind, sets, reps, load_kg, distance_m, duration_s, rest, rest_seconds, rpe, techniques, technique_note, continues, video_url, video_path, notes, muscle, secondary_muscles))",
       )
       .eq("athlete_id", athleteId)
       .order("updated_at", { ascending: false }),
@@ -66,7 +66,7 @@ export async function fetchNutritionPlans(athleteId: string) {
     await supabase
       .from("nutrition_plans")
       .select(
-        `id, title, description, status, owner, start_date, end_date, kcal_target, ${TARGETS},
+        `id, title, description, status, owner, created_by, start_date, end_date, kcal_target, ${TARGETS},
          days:nutrition_days!nutrition_days_plan_fk(id, position, name, kind, weekdays, workout_block_id, kcal_target, ${TARGETS}, fiber_g, micro_targets),
          meals:nutrition_meals!nutrition_meals_plan_fk(id, day_id, alternative_to, position, day_of_week, meal_type, name, description, notes, is_flexible, time_of_day, kcal, ${TARGETS}, fiber_g,
            items:nutrition_meal_items!nutrition_meal_items_meal_fk(id, position, alternative_to, food_id, recipe_id, name, category, swap_group, grams, portion_label, per_100, ingredients, swap_basis, free_swap, notes))`,

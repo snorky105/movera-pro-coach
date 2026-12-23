@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { AthletePlan } from "@/components/nutrition/AthletePlan";
 import { NutritionPlanEditor, type MealPlanSource } from "@/components/plans/NutritionPlanEditor";
 import { NutritionPlanView } from "@/components/plans/NutritionPlanView";
+import { PdfButton } from "@/components/plans/PdfButton";
 import { PlanActions, PlanCard } from "@/components/plans/PlanCard";
 import { TemplatePicker } from "@/components/plans/TemplatePicker";
 import { Button } from "@/components/ui/button";
@@ -84,6 +85,7 @@ export function NutritionPlans({ athleteId, editable = false }: { athleteId: str
                   <SaveAsTemplate plan={p} />
                 </>
               )}
+              <PdfButton plan={p} athleteId={athleteId} build={(pdf, info) => pdf.buildNutritionPdf(p, daysOf(p), info)} />
             </>
           }
         >

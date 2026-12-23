@@ -407,7 +407,7 @@ describe("scheda atleta", () => {
     workout_plans: [workout("active"), workout("draft")],
     nutrition_plans: [diet("active"), diet("draft")],
   };
-  it("coach: modifica le schede, vede solo il piano alimentare attivo senza pulsanti", async () => {
+  it("coach: modifica le schede, vede solo il piano alimentare attivo, da scaricare ma non da cambiare", async () => {
     open("/app/coach/atleti/ath", ["coach"], { ...plans, athlete_assignments: [linked("coaching")] });
     await openTab(/^Allenamento$/);
     await screen.findByText("Scheda draft");
@@ -418,7 +418,7 @@ describe("scheda atleta", () => {
     await screen.findByText("Dieta active");
     expect(screen.queryByText("Dieta draft")).toBeNull();
     screen.getByText("2200 kcal");
-    expect(within(screen.getByRole("tabpanel")).queryAllByRole("button")).toHaveLength(0);
+    expect(within(screen.getByRole("tabpanel")).getAllByRole("button").map((b) => b.textContent?.trim())).toEqual(["Scarica PDF"]);
     expect(screen.queryByRole("tab", { name: "Anamnesi" })).toBeNull();
   });
 
@@ -653,12 +653,12 @@ describe("scheda atleta", () => {
     expect(writes("rpc")[0].args).toMatchObject([{ _plan: { blocks: [{ exercises: [{ id: "e1", load_kg: null }] }] } }]);
   });
 
-  it("nutrizionista: modifica i piani, vede solo le schede attive senza pulsanti", async () => {
+  it("nutrizionista: modifica i piani, vede solo le schede attive, da scaricare ma non da cambiare", async () => {
     open("/app/nutrizione/atleti/ath", ["nutrizionista"], { ...plans, athlete_assignments: [linked("nutrition")] });
     await openTab(/Allenamento \(sola lettura\)/);
     await screen.findByText("Scheda active");
     expect(screen.queryByText("Scheda draft")).toBeNull();
-    expect(within(screen.getByRole("tabpanel")).queryAllByRole("button")).toHaveLength(0);
+    expect(within(screen.getByRole("tabpanel")).getAllByRole("button").map((b) => b.textContent?.trim())).toEqual(["Scarica PDF"]);
 
     await openTab(/^Nutrizione$/);
     fireEvent.click((await screen.findAllByRole("button", { name: "Modifica" }))[0]);
@@ -2142,5 +2142,112 @@ describe("programma e marchio", () => {
     await waitFor(() => expect(writes("upsert", "professional_brands")[0]?.args[0]).toEqual({ user_id: "me", name: "Studio Forza", color: "#ffee00" }));
     fireEvent.change(screen.getByLabelText("Scegli il logo"), { target: { files: [new File(["x"], "l.png", { type: "image/png" })] } });
     await waitFor(() => expect(writes("upsert", "professional_brands")[1]?.args[0]).toEqual({ user_id: "me", logo_path: expect.stringMatching(/^me\/logo-\d+$/) }));
+  }, 30000);
+});
+
+describe("PDF di schede e piani", () => {
+  afterEach(() => vi.restoreAllMocks());
+  it("l'atleta scarica la scheda del coach con un clic", async () => {
+    const make = vi.fn((_: Blob) => "blob:x");
+    Object.assign(URL, { createObjectURL: make, revokeObjectURL: () => {} });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    open("/app/atleta/schede", ["atleta"], {
+      profiles: [{ id: "me", full_name: "Giulia Prova" }],
+      workout_plans: [{ id: "p1", athlete_id: "me", created_by: "co", title: "Spinta", description: null, status: "active", owner: "professional", sport: null, start_date: null, end_date: null, blocks: [{ id: "b1", position: 0, title: "Giorno A", notes: null, exercises: [] }] }],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Scarica PDF" }, { timeout: 15000 }));
+    await waitFor(() => expect(make).toHaveBeenCalledTimes(1));
+    expect(make.mock.calls[0][0].type).toBe("application/pdf");
+  }, 30000);
+});
+
+describe("questionari", () => {
+  const link = { id: "l1", status: "active", assignment_type: "coaching", athlete_id: "a1", professional_id: "me", athlete: { full_name: "Giulia Prova" } };
+  const item = (over: object = {}) => ({
+    id: "q1", athlete_id: "a1", professional_id: "me", type: "coaching", title: "Ingresso", intro: null, created_at: "2026-12-20T10:00:00Z", submitted_at: null, answers: {},
+    professional: { full_name: "Carla Coach" },
+    questions: [
+      { id: "s", kind: "section", label: "Salute", help: null, required: false, options: [], unit: null, detail: null },
+      { id: "inf", kind: "yesno", label: "Hai infortuni?", help: null, required: true, options: [], unit: null, detail: "Quali?" },
+      { id: "obi", kind: "choice", label: "Obiettivo", help: null, required: false, options: ["Forza", "Massa"], unit: null, detail: null },
+    ],
+    ...over,
+  });
+  const radio = async (group: RegExp, name: string) => fireEvent.click(within(await screen.findByRole("radiogroup", { name: group }, { timeout: 15000 })).getByRole("radio", { name }));
+
+  it("il coach manda l'anamnesi pronta a un atleta", async () => {
+    open("/app/coach/questionari", ["coach"], { athlete_assignments: [link] });
+    fireEvent.click(await screen.findByRole("button", { name: "Invia" }, { timeout: 15000 }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Giulia Prova" }));
+    click("Invia questionario");
+    await waitFor(() => expect(writes("insert", "questionnaires")).toHaveLength(1));
+    expect(writes("insert", "questionnaires")[0].args[0]).toMatchObject({ athlete_id: "a1", type: "coaching", title: "Anamnesi sportiva" });
+  }, 30000);
+
+  it("il nutrizionista personalizza quella pronta e la salva come propria", async () => {
+    open("/app/nutrizione/questionari", ["nutrizionista"], {});
+    fireEvent.click(await screen.findByRole("button", { name: "Personalizza" }, { timeout: 15000 }));
+    click(/Hai allergie alimentari/);
+    type("Domanda", "Sei allergico a qualcosa?");
+    click("Aggiungi domanda");
+    click("Salva questionario");
+    expect(screen.getByRole("alert")).toHaveTextContent("Scrivi il testo");
+    type("Domanda", "Fai colazione?");
+    click("Salva questionario");
+    await waitFor(() => expect(writes("insert", "questionnaire_templates")).toHaveLength(1));
+    const saved = writes("insert", "questionnaire_templates")[0].args[0] as { type: string; questions: { label: string }[] };
+    expect(saved.type).toBe("nutrition");
+    expect(saved.questions.map((x) => x.label)).toEqual(expect.arrayContaining(["Sei allergico a qualcosa?", "Fai colazione?"]));
+  }, 30000);
+
+  it("l'atleta compila: prima l'obbligatoria, poi l'invio", async () => {
+    open("/app/atleta/questionari/q1", ["atleta"], { questionnaires: [item({ athlete_id: "me", professional_id: "co" })] });
+    await radio(/Obiettivo/, "Massa");
+    click("Invia risposte");
+    expect(screen.getByRole("alert")).toHaveTextContent("Una risposta da completare");
+    expect(writes("rpc", "submit_questionnaire")).toHaveLength(0);
+    await radio(/Hai infortuni/, "Sì");
+    type("Quali?", "Ginocchio destro");
+    click("Invia risposte");
+    await waitFor(() => expect(writes("rpc", "submit_questionnaire")).toHaveLength(1));
+    expect(writes("rpc", "submit_questionnaire")[0].args[0]).toEqual({ _id: "q1", _answers: { obi: "Massa", inf: { yes: true, detail: "Ginocchio destro" } } });
+  }, 30000);
+
+  it("uscendo a metà le risposte si ritrovano", async () => {
+    const tables = { questionnaires: [item({ athlete_id: "me", professional_id: "co" })] };
+    open("/app/atleta/questionari/q1", ["atleta"], tables);
+    await radio(/Obiettivo/, "Forza");
+    cleanup();
+    open("/app/atleta/questionari/q1", ["atleta"], tables);
+    expect(await screen.findByText(/da dove eri rimasto/, {}, { timeout: 15000 })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Forza" })).toBeChecked();
+  }, 30000);
+
+  it("riporta le risposte già date solo tra questionari dello stesso ruolo", async () => {
+    const done = { athlete_id: "me", submitted_at: "2026-12-01T10:00:00Z" };
+    open("/app/atleta/questionari/q1", ["atleta"], {
+      questionnaires: [
+        item({ athlete_id: "me" }),
+        item({ ...done, id: "q2", answers: { obi: "Massa" } }),
+        item({ ...done, id: "q3", type: "nutrition", answers: { inf: { yes: true, detail: "Ginocchio" } } }),
+      ],
+    });
+    expect(await screen.findByRole("radio", { name: "Massa" }, { timeout: 15000 })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Sì" })).not.toBeChecked();
+  }, 30000);
+
+  it("nella home l'atleta vede cosa gli manca da compilare", async () => {
+    open("/app/atleta", ["atleta"], { questionnaires: [item({ athlete_id: "me", professional_id: "co" })] });
+    expect(await screen.findByRole("link", { name: "Compila Ingresso" }, { timeout: 15000 })).toHaveAttribute("href", expect.stringContaining("/app/atleta/questionari/q1"));
+  }, 30000);
+
+  it("il coach legge le risposte nella scheda dell'atleta e ritira solo quelli in attesa", async () => {
+    open("/app/coach/atleti/a1?scheda=questionari", ["coach"], {
+      athlete_assignments: [link],
+      questionnaires: [item({ submitted_at: "2026-12-21T10:00:00Z", answers: { inf: { yes: true, detail: "Ginocchio" } } }), item({ id: "q2", title: "Secondo" })],
+    });
+    expect(await screen.findByText("Sì. Ginocchio", {}, { timeout: 15000 })).toBeInTheDocument();
+    expect(screen.getByText("Nessuna risposta")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Ritira" })).toHaveLength(1);
   }, 30000);
 });

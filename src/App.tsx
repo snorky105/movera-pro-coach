@@ -34,6 +34,8 @@ const AthleteTeam = lazy(() => import("./pages/AthleteTeam"));
 const AthleteWorkouts = lazy(() => import("./pages/AthleteWorkouts"));
 const Explore = lazy(() => import("./pages/Explore"));
 const Showcase = lazy(() => import("./pages/Showcase"));
+const Questionari = lazy(() => import("./pages/Questionari"));
+const AthleteQuestionnaires = lazy(() => import("./pages/AthleteQuestionnaires"));
 const Marchio = lazy(() => import("./pages/Marchio"));
 const Progressi = lazy(() => import("./pages/Progressi"));
 const Calendario = lazy(() => import("./pages/Calendario"));
@@ -90,6 +92,7 @@ const App = () => (
                 <Route path="attivita" element={<Activity />} />
                 <Route path="schede" element={<Schede />} />
                 <Route path="modelli" element={<Modelli />} />
+                <Route path="questionari" element={<Questionari />} />
                 <Route path="nutrizione" element={<Nutrizione />} />
                 <Route path="progressi" element={<Progressi />} />
                 <Route path="calendario" element={<Calendario />} />
@@ -103,6 +106,7 @@ const App = () => (
                 <Route path="attivita" element={<Activity />} />
                 <Route path="piani" element={<Nutrizione />} />
                 <Route path="modelli" element={<ModelliPiano />} />
+                <Route path="questionari" element={<Questionari />} />
                 <Route path="ricette" element={<Ricette />} />
                 <Route path="alimenti" element={<Alimenti />} />
                 <Route path="progressi" element={<Progressi />} />
@@ -118,6 +122,8 @@ const App = () => (
                 <Route path="diario" element={<AthleteDiary />} />
                 <Route path="progressi" element={<AthleteProgress />} />
                 <Route path="sport" element={<AthleteSport />} />
+                <Route path="questionari" element={<AthleteQuestionnaires />} />
+                <Route path="questionari/:id" element={<AthleteQuestionnaires />} />
                 <Route path="calendario" element={<Calendario />} />
               </Route>
               <Route path="admin" element={roleArea("admin")}>

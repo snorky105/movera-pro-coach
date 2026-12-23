@@ -45,7 +45,7 @@ export function AnamnesisForm({ athleteId }: { athleteId: string }) {
     <Card className="p-4 sm:p-6">
       <h2 className="font-display text-xl font-bold">Anamnesi</h2>
       <p className="text-sm text-muted-foreground mt-0.5 mb-5">
-        {data ? `Aggiornata il ${formatDate(data.updated_at)}. ` : ""}Il coach non può vederla.
+        {data ? `Aggiornata il ${formatDate(data.updated_at)}. ` : ""}La compili tu e il coach non può vederla. Le risposte dell'atleta sono in Questionari.
       </p>
       {error ? (
         <LoadError error={error} />

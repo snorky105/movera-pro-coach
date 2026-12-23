@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, Users } from "lucide-react";
+import { ClipboardList, Search, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { TodayCard } from "@/components/agenda/TodayCard";
 import { GettingStarted } from "@/components/GettingStarted";
@@ -14,6 +14,7 @@ import { dayTitle } from "@/lib/dates";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { setAssignmentStatus } from "@/lib/assignments";
+import { fetchQuestionnaires, questionnairesKey } from "@/lib/questionnaires";
 import { athleteTeamKey, fetchAthleteTeam } from "@/pages/AthleteTeam";
 import { Page } from "@/components/Page";
 
@@ -23,6 +24,11 @@ export function AthleteDashboard({ greetingName }: { greetingName: string }) {
   const team = useQuery({
     queryKey: athleteTeamKey(user?.id),
     queryFn: () => fetchAthleteTeam(user!.id),
+    enabled: !!user,
+  });
+  const questionnaires = useQuery({
+    queryKey: questionnairesKey(user?.id),
+    queryFn: () => fetchQuestionnaires(user!.id),
     enabled: !!user,
   });
   const queryClient = useQueryClient();
@@ -48,6 +54,16 @@ export function AthleteDashboard({ greetingName }: { greetingName: string }) {
           </p>
           <Button size="sm" disabled={accept.isPending} onClick={() => accept.mutate(a.id)}>Accetta</Button>
           <Button size="sm" variant="outline" asChild><Link to="/app/atleta/team">Cosa vedrà</Link></Button>
+        </Card>
+      ))}
+
+      {questionnaires.data?.filter((x) => !x.submitted_at).map((x) => (
+        <Card key={x.id} className="p-4 mb-6 flex flex-wrap items-center gap-3 border-primary/40 bg-primary-soft">
+          <ClipboardList className="h-5 w-5 text-primary" />
+          <p className="text-sm flex-1 basis-52">
+            <strong>{x.professional?.full_name || (x.type === "coaching" ? "Il tuo coach" : "Il tuo nutrizionista")}</strong> ti chiede di compilare "{x.title}".
+          </p>
+          <Button size="sm" asChild><Link to={`/app/atleta/questionari/${x.id}`} aria-label={`Compila ${x.title}`}>Compila</Link></Button>
         </Card>
       ))}
 

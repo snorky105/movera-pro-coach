@@ -11,16 +11,16 @@ import {
   type CoachDailyLog,
 } from "./coachExport";
 
-const INK: Rgb = [27, 30, 32];
-const MUTED: Rgb = [103, 110, 114];
+export const INK: Rgb = [27, 30, 32];
+export const MUTED: Rgb = [103, 110, 114];
 const LIME: Rgb = [190, 242, 69];
 const PURPLE: Rgb = [165, 110, 245];
-const LIGHT: Rgb = [244, 246, 242];
-const BORDER: Rgb = [220, 224, 218];
+export const LIGHT: Rgb = [244, 246, 242];
+export const BORDER: Rgb = [220, 224, 218];
 const WHITE: Rgb = [255, 255, 255];
 
 /** Fascia in alto: con il marchio del professionista, se l'ha scelto, altrimenti quella di Movera. */
-export function addHeader(doc: jsPDF, title: string, subtitle: string, brand?: PdfBrand | null) {
+export function addHeader(doc: jsPDF, title: string, subtitle: string, brand?: PdfBrand | null, own = "MOVERA / COACH REPORT") {
   const width = doc.internal.pageSize.getWidth();
   doc.setFillColor(...(brand?.color ?? INK));
   doc.rect(0, 0, width, 28, "F");
@@ -31,7 +31,7 @@ export function addHeader(doc: jsPDF, title: string, subtitle: string, brand?: P
   doc.setTextColor(...(brand ? WHITE : LIME));
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
-  doc.text(brand ? (brand.name ?? "") : "MOVERA / COACH REPORT", 14, 10);
+  doc.text(brand ? (brand.name ?? "") : own, 14, 10);
   doc.setTextColor(...WHITE);
   doc.setFontSize(16);
   doc.text(title, 14, 20);
@@ -48,7 +48,7 @@ export function addHeader(doc: jsPDF, title: string, subtitle: string, brand?: P
   }
 }
 
-function addFooters(doc: jsPDF, brand?: PdfBrand | null) {
+export function addFooters(doc: jsPDF, brand?: PdfBrand | null) {
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page += 1) {
     doc.setPage(page);

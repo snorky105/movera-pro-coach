@@ -10,6 +10,7 @@ import { PrivateNotes } from "@/components/PrivateNotes";
 import { NutritionPlans } from "@/components/plans/NutritionPlans";
 import { CyclePanel } from "@/components/cycles/CyclePanel";
 import { WorkoutPlans } from "@/components/plans/WorkoutPlans";
+import { QuestionnairePanel } from "@/components/questionnaires/QuestionnairePanel";
 import { SportPanel } from "@/components/sport/SportPanel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -102,7 +103,7 @@ const ReadOnly = () => (
 function ProfileTabs({ athleteId, isCoach }: { athleteId: string; isCoach: boolean }) {
   const [params, setParams] = useSearchParams();
   const first = isCoach ? "panoramica" : "andamento";
-  const tabs = ["panoramica", "andamento", "allenamento", "programma", "sport", "nutrizione", "diario", "anamnesi", "note"]
+  const tabs = ["panoramica", "andamento", "allenamento", "programma", "sport", "nutrizione", "diario", "questionari", "anamnesi", "note"]
     .filter((t) => t !== (isCoach ? "anamnesi" : "panoramica"));
   const wanted = params.get("scheda") ?? first;
   const tab = tabs.includes(wanted) ? wanted : first;
@@ -124,6 +125,7 @@ function ProfileTabs({ athleteId, isCoach }: { athleteId: string; isCoach: boole
         <ScrollTabsTrigger value="sport">Sport{!isCoach && <ReadOnly />}</ScrollTabsTrigger>
         <ScrollTabsTrigger value="nutrizione">Nutrizione{isCoach && <ReadOnly />}</ScrollTabsTrigger>
         <ScrollTabsTrigger value="diario">Diario alimentare</ScrollTabsTrigger>
+        <ScrollTabsTrigger value="questionari">Questionari</ScrollTabsTrigger>
         {!isCoach && <ScrollTabsTrigger value="anamnesi">Anamnesi</ScrollTabsTrigger>}
         <ScrollTabsTrigger value="note">Note private</ScrollTabsTrigger>
       </ScrollTabsList>
@@ -143,6 +145,7 @@ function ProfileTabs({ athleteId, isCoach }: { athleteId: string; isCoach: boole
       <TabsContent value="sport"><SportPanel athleteId={athleteId} canTest={isCoach} /></TabsContent>
       <TabsContent value="nutrizione"><NutritionPlans athleteId={athleteId} editable={!isCoach} /></TabsContent>
       <TabsContent value="diario"><FoodDiary athleteId={athleteId} /></TabsContent>
+      <TabsContent value="questionari"><QuestionnairePanel athleteId={athleteId} home={ROLE_HOME[isCoach ? "coach" : "nutrizionista"]} /></TabsContent>
       {!isCoach && <TabsContent value="anamnesi"><AnamnesisForm athleteId={athleteId} /></TabsContent>}
       <TabsContent value="note"><PrivateNotes athleteId={athleteId} type={isCoach ? "coaching" : "nutrition"} /></TabsContent>
     </Tabs>

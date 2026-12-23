@@ -1883,6 +1883,103 @@ export type Database = {
         }
         Relationships: []
       }
+      questionnaire_templates: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          intro: string | null
+          questions: Json
+          title: string
+          type: Database["public"]["Enums"]["assignment_type"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          intro?: string | null
+          questions: Json
+          title: string
+          type: Database["public"]["Enums"]["assignment_type"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          intro?: string | null
+          questions?: Json
+          title?: string
+          type?: Database["public"]["Enums"]["assignment_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "questionnaire_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      questionnaires: {
+        Row: {
+          answers: Json
+          athlete_id: string
+          created_at: string
+          id: string
+          intro: string | null
+          professional_id: string | null
+          questions: Json
+          submitted_at: string | null
+          title: string
+          type: Database["public"]["Enums"]["assignment_type"]
+        }
+        ComputedFields: never
+        Insert: {
+          answers?: Json
+          athlete_id: string
+          created_at?: string
+          id?: string
+          intro?: string | null
+          professional_id?: string | null
+          questions: Json
+          submitted_at?: string | null
+          title: string
+          type: Database["public"]["Enums"]["assignment_type"]
+        }
+        Update: {
+          answers?: Json
+          athlete_id?: string
+          created_at?: string
+          id?: string
+          intro?: string | null
+          professional_id?: string | null
+          questions?: Json
+          submitted_at?: string | null
+          title?: string
+          type?: Database["public"]["Enums"]["assignment_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "questionnaires_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "questionnaires_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       volume_settings: {
         Row: {
           muscles: Json
@@ -2410,6 +2507,7 @@ export type Database = {
         Args: { _role: Database["public"]["Enums"]["app_role"] }
         Returns: undefined
       }
+      submit_questionnaire: { Args: { _answers: Json; _id: string }; Returns: undefined }
       submit_contact_message: {
         Args: {
           _email: string
