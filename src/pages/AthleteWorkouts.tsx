@@ -1,16 +1,16 @@
 import { PageHeader } from "@/components/PageHeader";
 import { WorkoutPlans } from "@/components/plans/WorkoutPlans";
 import { useAuth } from "@/hooks/useAuth";
+import { Page } from "@/components/Page";
 
 export default function AthleteWorkouts() {
   const { user } = useAuth();
   return (
-    <div className="p-6 md:p-10 max-w-5xl mx-auto">
+    <Page width="narrow">
       <PageHeader
         title="Le mie schede"
-        description="Crea le tue schede o segui quelle del coach, e registra l'allenamento di oggi."
       />
       {user && <WorkoutPlans athleteId={user.id} />}
-    </div>
+    </Page>
   );
 }

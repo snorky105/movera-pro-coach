@@ -26,6 +26,8 @@ import {
 } from "@/lib/directory";
 import { unwrap } from "@/lib/query";
 import { ROLE_LABELS } from "@/lib/roles";
+import { Page } from "@/components/Page";
+import { LoadError } from "@/components/LoadError";
 
 const SUGGESTIONS: Record<ProfessionalRole, string[]> = {
   coach: ["Forza", "Ipertrofia", "Dimagrimento", "Preparazione atletica", "Mobilità"],
@@ -43,7 +45,7 @@ export default function Showcase() {
   });
 
   return (
-    <div className="p-6 md:p-10 max-w-4xl mx-auto">
+    <Page width="narrow">
       <PageHeader
         title="Profilo Vetrina"
         description={`Come ti vedono gli atleti che cercano un ${ROLE_LABELS[role].toLowerCase()}.`}
@@ -51,14 +53,14 @@ export default function Showcase() {
       <div className="space-y-8">
         <AthleteRequests type={typeOfRole(role)} />
         {error ? (
-          <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+          <LoadError error={error} />
         ) : isPending || !user ? (
           <Skeleton className="h-96" />
         ) : (
           <ShowcaseForm key={role} userId={user.id} role={role} profile={data} defaultName={fullName ?? ""} />
         )}
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -140,7 +142,7 @@ function ShowcaseForm({ userId, role, profile, defaultName }: {
   };
 
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <form onSubmit={submit} noValidate className="space-y-5">
         {profile && isSponsored(profile) && (
           <p className="text-sm rounded-lg bg-primary-soft text-primary px-4 py-3">

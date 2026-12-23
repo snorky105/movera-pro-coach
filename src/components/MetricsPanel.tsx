@@ -10,6 +10,7 @@ import { useToday } from "@/hooks/useToday";
 import { checkInsKey, fetchCheckIns } from "@/lib/checkins";
 import { addDays, formatDate } from "@/lib/dates";
 import { formatNumber } from "@/lib/numbers";
+import { LoadError } from "@/components/LoadError";
 
 const METRICS = [
   ["weight_kg", "Peso (kg)"],
@@ -40,10 +41,10 @@ export function MetricsPanel({ athleteId, own = false }: { athleteId: string; ow
     <div className="space-y-6">
       <WeightTrend athleteId={athleteId} />
       <TrainingProgress key={athleteId} athleteId={athleteId} />
-      <Card className="p-6 border-border/60">
+      <Card className="p-4 sm:p-6">
         <h2 className="font-display text-xl font-bold mb-4">Check-in degli ultimi 30 giorni</h2>
         {checkIns.error ? (
-          <p className="text-sm text-destructive">Errore caricamento: {checkIns.error.message}</p>
+          <LoadError error={checkIns.error} />
         ) : checkIns.isPending ? (
           <Skeleton className="h-40" />
         ) : checkIns.data.length === 0 ? (

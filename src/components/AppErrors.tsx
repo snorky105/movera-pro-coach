@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/dates";
 import { unwrap } from "@/lib/query";
 import type { ErrorSource } from "@/lib/reportError";
+import { LoadError } from "@/components/LoadError";
 
 const LIMIT = 100;
 const KEY = ["app-errors"];
@@ -56,7 +57,7 @@ export function AppErrors() {
       </CardHeader>
       <CardContent>
         {error ? (
-          <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+          <LoadError error={error} />
         ) : isPending ? (
           <Skeleton className="h-40" />
         ) : data.length === 0 ? (

@@ -19,21 +19,23 @@ import {
   CALENDAR_KEY, fetchAppointments, fetchHasCoach, fetchPlanned, isCurrent, plannedTitle, type Appointment,
 } from "@/lib/agenda";
 import { fetchEvents, monthGrid, shiftMonth, type CalendarEvent, type EventKind } from "@/lib/calendar";
-import { formatDate, toDay } from "@/lib/dates";
+import { dayTitle, formatDate, toDay } from "@/lib/dates";
+import { count } from "@/lib/numbers";
 import { ROLE_HOME } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { Page } from "@/components/Page";
 
 const WEEKDAYS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 /** Stessi colori della pagina iniziale; il testo è sempre scuro su chiaro o bianco sul verde. */
-const KINDS: Record<EventKind, { label: string; fill: string }> = {
-  planned: { label: "Allenamenti in programma", fill: "bg-lane-yellow text-foreground" },
-  appointment: { label: "Appuntamenti", fill: "bg-lane-pink text-foreground" },
-  workout: { label: "Allenamenti svolti", fill: "bg-primary text-primary-foreground" },
-  "check-in": { label: "Check-in", fill: "bg-lane-sky text-foreground" },
-  measure: { label: "Misure", fill: "bg-secondary text-foreground" },
-  plan: { label: "Inizio e fine piani", fill: "bg-card text-foreground ring-1 ring-inset ring-input" },
+const KINDS: Record<EventKind, { label: string; fill: string; count: [one: string, many: string] }> = {
+  planned: { label: "Allenamenti in programma", fill: "bg-lane-yellow text-foreground", count: ["allenamento", "allenamenti"] },
+  appointment: { label: "Appuntamenti", fill: "bg-lane-pink text-foreground", count: ["appuntamento", "appuntamenti"] },
+  workout: { label: "Allenamenti svolti", fill: "bg-primary text-primary-foreground", count: ["svolto", "svolti"] },
+  "check-in": { label: "Check-in", fill: "bg-lane-sky text-foreground", count: ["check-in", "check-in"] },
+  measure: { label: "Misure", fill: "bg-secondary text-foreground", count: ["misura", "misure"] },
+  plan: { label: "Inizio e fine piani", fill: "bg-card text-foreground ring-1 ring-inset ring-input", count: ["piano", "piani"] },
 };
-const MAX_IN_CELL = 2;
+const MAX_IN_CELL = 3;
 
 /** L'atleta vede i propri eventi, il professionista quelli degli atleti collegati. */
 export default function Calendario() {
@@ -101,12 +103,26 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
 
   const dayAppointments = appointments.filter((a) => dayOf(a) === selected);
   const dayPlanned = planned.filter((p) => p.day === selected);
-  const dayEvents = events.data?.filter((e) => e.day === selected) ?? [];
+  // Lo stesso tipo di evento si scrive una volta, con accanto gli atleti.
+  const dayEvents = Object.values(
+    (events.data ?? []).filter((e) => e.day === selected).reduce<Record<string, CalendarEvent[]>>((groups, e) => {
+      (groups[`${e.kind}-${e.label}`] ??= []).push(e);
+      return groups;
+    }, {}),
+  );
   const loading = [events, plannedQuery, appointmentsQuery].some((q) => q.isLoading);
   const base = ROLE_HOME[activeRole === "nutrizionista" ? "nutrizionista" : "coach"];
   const forWhom = { athleteId: isAthlete ? (user?.id ?? "") : (athlete?.id ?? ""), athletes: isAthlete ? undefined : athletes };
-  const describe = (e: CalendarEvent) =>
-    isAthlete || athlete ? e.label : `${nameOf(e.athleteId)}: ${e.label}`;
+  const many = !isAthlete && !athlete;
+  /** Nella casella: con tanti atleti contano gli appuntamenti e quanti si allenano, non ogni singolo check-in. */
+  const cellOf = (list: CalendarEvent[]) =>
+    many
+      ? (Object.keys(KINDS) as EventKind[]).flatMap((kind): { kind: EventKind; text: string }[] => {
+          const own = list.filter((e) => e.kind === kind);
+          if (kind === "appointment") return own.map((e) => ({ kind, text: `${e.label}, ${nameOf(e.athleteId)}` }));
+          return own.length ? [{ kind, text: count(own.length, ...KINDS[kind].count) }] : [];
+        }).sort((a, b) => Number(b.kind === "appointment") - Number(a.kind === "appointment"))
+      : list.map((e) => ({ kind: e.kind, text: e.label }));
 
   const goTo = (next: string) => {
     setMonth(next);
@@ -114,7 +130,7 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
   };
 
   return (
-    <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
+    <Page>
       <PageHeader
         title="Calendario"
         description={
@@ -140,7 +156,7 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-6 items-start">
-        <Card className="border-border/60 overflow-hidden">
+        <Card className="overflow-hidden">
           <div className="p-4 flex items-center gap-2 border-b border-border">
             <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Mese precedente" onClick={() => goTo(shiftMonth(month, -1))}>
               <ChevronLeft className="h-4 w-4" />
@@ -159,6 +175,7 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
             ))}
             {days.map((day) => {
               const list = on(day);
+              const cell = cellOf(list);
               return (
                 <button
                   key={day}
@@ -176,24 +193,29 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
                     {Number(day.slice(8))}
                   </span>
                   <span className="flex md:hidden flex-wrap gap-1">
-                    {list.slice(0, 4).map((e, i) => <Dot key={i} kind={e.kind} />)}
+                    {[...new Set(list.map((e) => e.kind))].map((kind) => <Dot key={kind} kind={kind} />)}
                   </span>
-                  {list.slice(0, MAX_IN_CELL).map((e, i) => (
-                    <span key={i} className={cn("hidden md:line-clamp-2 break-words w-full rounded-sm leading-snug px-1.5 py-0.5 text-xs font-medium", KINDS[e.kind].fill)}>
-                      {describe(e)}
+                  {cell.slice(0, MAX_IN_CELL).map((e, i) => (
+                    <span key={i} className={cn("hidden w-full truncate rounded-sm px-1.5 py-0.5 text-xs font-medium leading-snug md:block", KINDS[e.kind].fill)}>
+                      {e.text}
                     </span>
                   ))}
-                  {list.length > MAX_IN_CELL && (
-                    <span className="hidden md:block text-xs text-muted-foreground">altri {list.length - MAX_IN_CELL}</span>
+                  {cell.length > MAX_IN_CELL && (
+                    <span className="hidden md:block text-xs text-muted-foreground">altri {cell.length - MAX_IN_CELL}</span>
                   )}
                 </button>
               );
             })}
           </div>
+          <ul aria-label="Legenda" className="flex flex-wrap gap-x-4 gap-y-1.5 px-4 py-3 text-xs text-muted-foreground">
+            {Object.entries(KINDS).map(([kind, k]) => (
+              <li key={kind} className="flex items-center gap-1.5"><Dot kind={kind as EventKind} /> {k.label}</li>
+            ))}
+          </ul>
         </Card>
 
-        <Card className="p-5 border-border/60" role="region" aria-label="Eventi del giorno">
-          <h2 className="font-display text-lg font-bold mb-3">{formatDate(selected, "d MMMM yyyy")}</h2>
+        <Card className="p-5" role="region" aria-label="Eventi del giorno">
+          <h2 className="mb-3 font-display text-lg font-bold">{dayTitle(selected)}</h2>
           {loading ? (
             <p className="text-sm text-muted-foreground">Caricamento...</p>
           ) : (
@@ -225,19 +247,21 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
           )}
           {dayEvents.length > 0 && (
             <ul className="space-y-2.5">
-              {dayEvents.map((e) => (
-                <li key={`${e.athleteId}-${e.label}`} className="flex items-start gap-2.5 text-sm">
-                  <span className="pt-1.5"><Dot kind={e.kind} /></span>
-                  {isAthlete ? (
-                    describe(e)
-                  ) : (
-                    <Link
-                      className="hover:underline"
-                      to={`${base}/atleti/${e.athleteId}`}
-                    >
-                      {describe(e)}
-                    </Link>
-                  )}
+              {dayEvents.map(([first, ...rest]) => (
+                <li key={`${first.kind}-${first.label}`} className="flex items-start gap-2.5 text-sm">
+                  <span className="pt-1.5"><Dot kind={first.kind} /></span>
+                  <span className="min-w-0">
+                    <span className={isAthlete ? undefined : "font-semibold"}>{first.label}</span>
+                    {!isAthlete && (
+                      <span className="flex flex-wrap gap-x-3">
+                        {[...new Set([first, ...rest].map((e) => e.athleteId))].map((id) => (
+                          <Link key={id} className="text-muted-foreground hover:text-foreground hover:underline" to={`${base}/atleti/${id}`}>
+                            {nameOf(id)}
+                          </Link>
+                        ))}
+                      </span>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -245,11 +269,6 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
           {managesPlan && selected >= today && (
             <Button size="sm" variant="outline" className="mt-4" onClick={() => setDialog("planned")}>Aggiungi allenamento</Button>
           )}
-          <ul className="mt-6 pt-4 border-t border-border/60 space-y-1.5 text-xs text-muted-foreground">
-            {Object.entries(KINDS).map(([kind, k]) => (
-              <li key={kind} className="flex items-center gap-2"><Dot kind={kind as EventKind} /> {k.label}</li>
-            ))}
-          </ul>
         </Card>
       </div>
       {dialog === "sync" ? (
@@ -267,10 +286,10 @@ function CalendarView({ initialDay }: { initialDay: string | null }) {
           onClose={() => setDialog(null)}
         />
       )}
-    </div>
+    </Page>
   );
 }
 
 function Dot({ kind }: { kind: EventKind }) {
-  return <span className={cn("block h-2.5 w-2.5 rounded-[2px] shrink-0 ring-1 ring-foreground/60", KINDS[kind].fill)} />;
+  return <span className={cn("block h-2.5 w-2.5 rounded-[2px] shrink-0 ring-1 ring-foreground/50", KINDS[kind].fill)} />;
 }

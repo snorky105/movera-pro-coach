@@ -2,68 +2,52 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { WeekLanes, type LaneEvent } from "@/components/agenda/WeekLanes";
 import { useAuth } from "@/hooks/useAuth";
 import { useToday } from "@/hooks/useToday";
-import { CALENDAR_KEY, fetchAppointments, fetchPlanned, isCurrent, plannedTitle } from "@/lib/agenda";
+import { CALENDAR_KEY, fetchAppointments } from "@/lib/agenda";
 import { addDays, formatDate, toDay } from "@/lib/dates";
 import { ROLE_HOME } from "@/lib/roles";
 
 const MAX = 6;
 
-/** Da oggi ai prossimi 7 giorni: corsie per l'atleta, elenco degli appuntamenti per il professionista. */
+/** Appuntamenti del professionista, da oggi ai prossimi 7 giorni. Per l'atleta c'è TodayCard. */
 export function Upcoming() {
   const { user, activeRole } = useAuth();
   const today = useToday();
-  const isAthlete = activeRole === "atleta";
   const to = addDays(today, 6);
-  const { data = [], error, isSuccess } = useQuery({
-    queryKey: [...CALENDAR_KEY, "upcoming", user?.id, isAthlete, today],
-    queryFn: async (): Promise<LaneEvent[]> => {
-      const [planned, appointments] = await Promise.all([
-        isAthlete ? fetchPlanned([user!.id], today, to) : [],
-        fetchAppointments(isAthlete ? "athlete_id" : "professional_id", user!.id, today, to),
-      ]);
-      return [
-        ...planned.filter((p) => isCurrent(p, today)).map((p) => ({ id: p.id, day: p.day, time: "", label: plannedTitle(p), kind: "planned" as const })),
-        ...appointments
-          .filter((a) => !a.cancelled_at)
-          .map((a) => ({
-            id: a.id,
-            kind: "appointment" as const,
-            day: toDay(new Date(a.starts_at)),
-            time: formatDate(a.starts_at, "HH:mm"),
-            label: [a.title, (isAthlete ? a.professional : a.athlete)?.full_name].filter(Boolean).join(", con "),
-          })),
-      ].sort((a, b) => `${a.day}${a.time}`.localeCompare(`${b.day}${b.time}`));
-    },
+  const { data = [], error } = useQuery({
+    queryKey: [...CALENDAR_KEY, "upcoming", user?.id, today],
+    queryFn: async () => (await fetchAppointments("professional_id", user!.id, today, to)).filter((a) => !a.cancelled_at),
     enabled: !!user && !!activeRole,
   });
-  if (error) return <p className="text-sm text-destructive mb-6">Agenda non disponibile: {error.message}</p>;
-  if (!isSuccess || !activeRole) return null;
+  if (error) return <p className="mb-6 text-sm text-destructive">Agenda non disponibile: {error.message}</p>;
+  if (!data.length || !activeRole) return null;
   const base = `${ROLE_HOME[activeRole]}/calendario`;
-  if (isAthlete) return <WeekLanes today={today} events={data} calendar={base} />;
-  if (!data.length) return null;
 
   return (
-    <Card className="p-6 mb-6 border-border/60" role="region" aria-label="Prossimi 7 giorni">
-      <div className="flex items-center justify-between gap-3 mb-3">
+    <section className="mb-6" aria-label="Prossimi 7 giorni">
+      <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="font-display text-lg font-bold">Prossimi 7 giorni</h2>
-        <Button size="sm" variant="outline" asChild><Link to={base}>Calendario</Link></Button>
+        <Button size="sm" variant="link" className="h-auto p-0" asChild><Link to={base}>Calendario</Link></Button>
       </div>
-      <ul className="divide-y divide-border/60">
-        {data.slice(0, MAX).map((e) => (
-          <li key={e.id}>
-            <Link to={`${base}?giorno=${e.day}`} className="flex gap-4 py-2.5 text-sm hover:underline">
-              <span className="w-28 shrink-0 text-muted-foreground">
-                {e.day === today ? "Oggi" : formatDate(e.day, "EEE d MMM")}{e.time && `, ${e.time}`}
+      <Card className="divide-y divide-border/60 overflow-hidden">
+        {data.slice(0, MAX).map((a) => {
+          const day = toDay(new Date(a.starts_at));
+          return (
+            <Link key={a.id} to={`${base}?giorno=${day}`} className="flex gap-4 px-4 py-3 text-sm transition-base hover:bg-muted/40 sm:px-5">
+              <span className="w-16 shrink-0">
+                <span className="block font-semibold tabular-nums">{formatDate(a.starts_at, "HH:mm")}</span>
+                <span className="block text-xs text-muted-foreground">{day === today ? "Oggi" : formatDate(day, "EEE d MMM")}</span>
               </span>
-              <span className="min-w-0 break-words">{e.label}</span>
+              <span className="min-w-0 break-words">
+                <span className="block">{a.title}</span>
+                <span className="block text-xs text-muted-foreground">{a.athlete?.full_name}</span>
+              </span>
             </Link>
-          </li>
-        ))}
-      </ul>
-      {data.length > MAX && <p className="text-xs text-muted-foreground mt-2">Altri {data.length - MAX} nel calendario.</p>}
-    </Card>
+          );
+        })}
+      </Card>
+      {data.length > MAX && <p className="mt-2 text-xs text-muted-foreground">Altri {data.length - MAX} nel calendario.</p>}
+    </section>
   );
 }

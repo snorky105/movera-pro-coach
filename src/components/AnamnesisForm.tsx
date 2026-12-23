@@ -9,6 +9,7 @@ import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/dates";
 import { unwrap } from "@/lib/query";
+import { LoadError } from "@/components/LoadError";
 
 const FIELDS = [
   ["allergies", "Allergie"],
@@ -41,13 +42,13 @@ export function AnamnesisForm({ athleteId }: { athleteId: string }) {
     queryFn: () => fetchAnamnesis(athleteId),
   });
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <h2 className="font-display text-xl font-bold">Anamnesi</h2>
       <p className="text-sm text-muted-foreground mt-0.5 mb-5">
         {data ? `Aggiornata il ${formatDate(data.updated_at)}. ` : ""}Il coach non può vederla.
       </p>
       {error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+        <LoadError error={error} />
       ) : isPending ? (
         <Skeleton className="h-60" />
       ) : (

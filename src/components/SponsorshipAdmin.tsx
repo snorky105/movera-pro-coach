@@ -18,6 +18,7 @@ import {
 } from "@/lib/directory";
 import { fetchAll, unwrap } from "@/lib/query";
 import { ROLE_LABELS } from "@/lib/roles";
+import { LoadError } from "@/components/LoadError";
 
 /** Profili professionali e sponsorizzazioni. Il trigger del database riserva la modifica all'admin. */
 export function SponsorshipAdmin() {
@@ -49,7 +50,7 @@ export function SponsorshipAdmin() {
       </CardHeader>
       <CardContent>
         {error ? (
-          <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+          <LoadError error={error} />
         ) : isPending ? (
           <Skeleton className="h-40" />
         ) : data.length === 0 ? (

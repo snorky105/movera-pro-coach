@@ -18,6 +18,7 @@ import { deleteFoodEntry, fetchFoodDiary, foodDiaryKey, saveFoodEntry, type Food
 import { macroForm, macroText, parseMacros, sumMacros } from "@/lib/macros";
 import type { PlanDay } from "@/lib/nutrition";
 import { fetchNutritionPlans, MEAL_LABELS, plansKey, type MealType } from "@/lib/plans";
+import { LoadError } from "@/components/LoadError";
 
 const NO_DAYS: PlanDay[] = [];
 
@@ -76,7 +77,7 @@ export function FoodDiary({ athleteId, editable = false }: { athleteId: string; 
       </div>
 
       {error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+        <LoadError error={error} />
       ) : isPending ? (
         <Skeleton className="h-60" />
       ) : data.length === 0 ? (
@@ -90,7 +91,7 @@ export function FoodDiary({ athleteId, editable = false }: { athleteId: string; 
           const uncounted = entries.filter((e) => e.kcal === null).length;
           return (
             <section key={day} aria-label={formatDate(day)}>
-              <Card className="p-6 border-border/60">
+              <Card className="p-4 sm:p-6">
                 <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 mb-3">
                   <h3 className="font-display font-bold first-letter:uppercase">{formatDate(day, "EEEE d MMMM")}</h3>
                   <div className="text-sm tabular-nums sm:text-right">

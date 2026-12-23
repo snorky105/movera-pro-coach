@@ -12,7 +12,7 @@ import { parseNumber, rangeError, toInput } from "@/lib/numbers";
 import { saveSession, sessionsKey, type SportSession } from "@/lib/sportData";
 import { DISCIPLINES } from "@/lib/sports";
 
-const SELECT = "block h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
+const SELECT = "block h-10 w-full rounded-md border border-input bg-background px-3 text-base md:text-sm";
 const EFFORT = ["Leggerissima", "Molto leggera", "Leggera", "Moderata", "Un po' dura", "Dura", "Molto dura", "Durissima", "Quasi massima", "Massima"];
 
 export function SessionDialog({ athleteId, sport: initial, session, onClose }: {

@@ -99,7 +99,7 @@ export function ExercisePickerDialog({ trigger, onPick, sport = null }: Props) {
         </DialogHeader>
 
         {creating ? (
-          <Card className="p-4 border-border/60 bg-muted/30">
+          <Card className="p-4 bg-muted/30">
             <h3 className="mb-3 text-sm font-semibold">Nuovo esercizio</h3>
             <CustomExerciseForm
               initialName={query.trim()}

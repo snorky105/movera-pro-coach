@@ -1,7 +1,6 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, CalendarDays, Lock } from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AnamnesisForm } from "@/components/AnamnesisForm";
 import { AthleteMetrics } from "@/components/AthleteMetrics";
 import { FoodDiary } from "@/components/FoodDiary";
@@ -13,12 +12,14 @@ import { WorkoutPlans } from "@/components/plans/WorkoutPlans";
 import { SportPanel } from "@/components/sport/SportPanel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollTabsList, ScrollTabsTrigger, Tabs, TabsContent } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAthletesWithoutConsent } from "@/lib/consent";
 import { unwrap } from "@/lib/query";
 import { ROLE_HOME } from "@/lib/roles";
+import { Page } from "@/components/Page";
+import { LoadError } from "@/components/LoadError";
 
 /**
  * Scheda di un atleta collegato. Ognuno modifica solo il proprio dominio e vede
@@ -49,15 +50,15 @@ export default function AthleteProfile() {
   });
 
   return (
-    <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
+    <Page>
       <Link
         to={`${ROLE_HOME[isCoach ? "coach" : "nutrizionista"]}/atleti`}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-5"
+        className="inline-flex items-center mb-2 min-h-9 gap-1.5 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" /> I tuoi atleti
       </Link>
       {link.error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {link.error.message}</p>
+        <LoadError error={link.error} />
       ) : link.isPending ? (
         <Skeleton className="h-60" />
       ) : !link.data ? (
@@ -71,7 +72,7 @@ export default function AthleteProfile() {
             description={link.data.athlete?.full_name ? link.data.invited_email ?? undefined : undefined}
           >
             <Button variant="outline" asChild>
-              <Link to={`${ROLE_HOME[isCoach ? "coach" : "nutrizionista"]}/calendario?atleta=${athleteId}`}>Calendario</Link>
+              <Link to={`${ROLE_HOME[isCoach ? "coach" : "nutrizionista"]}/calendario?atleta=${athleteId}`}><CalendarDays /> Calendario</Link>
             </Button>
           </PageHeader>
           {link.data.blocked ? (
@@ -84,25 +85,46 @@ export default function AthleteProfile() {
           )}
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
+/** Si vede ma non si modifica: è il lavoro dell'altro professionista. */
+const ReadOnly = () => (
+  <>
+    <span className="sr-only"> (sola lettura)</span>
+    <Lock aria-hidden className="ml-1.5 h-3 w-3" />
+  </>
+);
+
 /** Il coach parte dalla panoramica: scheda attiva e metriche nella stessa schermata. */
 function ProfileTabs({ athleteId, isCoach }: { athleteId: string; isCoach: boolean }) {
-  const [tab, setTab] = useState(isCoach ? "panoramica" : "andamento");
+  const [params, setParams] = useSearchParams();
+  const first = isCoach ? "panoramica" : "andamento";
+  const tabs = ["panoramica", "andamento", "allenamento", "sport", "nutrizione", "diario", "anamnesi", "note"]
+    .filter((t) => t !== (isCoach ? "anamnesi" : "panoramica"));
+  const wanted = params.get("scheda") ?? first;
+  const tab = tabs.includes(wanted) ? wanted : first;
+  // Nell'indirizzo: ricaricando o tornando indietro si ritrova la stessa scheda.
+  const setTab = (next: string) =>
+    setParams((prev) => {
+      const p = new URLSearchParams(prev);
+      if (next === first) p.delete("scheda");
+      else p.set("scheda", next);
+      return p;
+    }, { replace: true });
   return (
     <Tabs value={tab} onValueChange={setTab}>
-      <TabsList className="mb-6 h-auto flex-wrap">
-        {isCoach && <TabsTrigger value="panoramica">Panoramica</TabsTrigger>}
-        <TabsTrigger value="andamento">Andamento</TabsTrigger>
-        <TabsTrigger value="allenamento">Allenamento{!isCoach && " (sola lettura)"}</TabsTrigger>
-        <TabsTrigger value="sport">Sport{!isCoach && " (sola lettura)"}</TabsTrigger>
-        <TabsTrigger value="nutrizione">Nutrizione{isCoach && " (sola lettura)"}</TabsTrigger>
-        <TabsTrigger value="diario">Diario alimentare</TabsTrigger>
-        {!isCoach && <TabsTrigger value="anamnesi">Anamnesi</TabsTrigger>}
-        <TabsTrigger value="note">Note private</TabsTrigger>
-      </TabsList>
+      <ScrollTabsList aria-label="Dati dell'atleta">
+        {isCoach && <ScrollTabsTrigger value="panoramica">Panoramica</ScrollTabsTrigger>}
+        <ScrollTabsTrigger value="andamento">Andamento</ScrollTabsTrigger>
+        <ScrollTabsTrigger value="allenamento">Allenamento{!isCoach && <ReadOnly />}</ScrollTabsTrigger>
+        <ScrollTabsTrigger value="sport">Sport{!isCoach && <ReadOnly />}</ScrollTabsTrigger>
+        <ScrollTabsTrigger value="nutrizione">Nutrizione{isCoach && <ReadOnly />}</ScrollTabsTrigger>
+        <ScrollTabsTrigger value="diario">Diario alimentare</ScrollTabsTrigger>
+        {!isCoach && <ScrollTabsTrigger value="anamnesi">Anamnesi</ScrollTabsTrigger>}
+        <ScrollTabsTrigger value="note">Note private</ScrollTabsTrigger>
+      </ScrollTabsList>
       {isCoach && (
         <TabsContent value="panoramica">
           <div className="grid gap-6 items-start xl:grid-cols-[minmax(0,1fr)_340px]">

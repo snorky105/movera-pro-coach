@@ -95,7 +95,7 @@ export default function Contatti() {
           { icon: MessageCircle, label: "Supporto", value: "support@fitnessbymovera.com", href: "mailto:support@fitnessbymovera.com" },
           { icon: MapPin, label: "Sede", value: "Milano, Italia" },
         ].map((c) => (
-          <Card key={c.label} className="p-5 border-border/60 bg-card">
+          <Card key={c.label} className="p-5 bg-card">
             <div className="flex items-start gap-3">
               <div className="h-10 w-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
                 <c.icon className="h-5 w-5" />
@@ -117,7 +117,7 @@ export default function Contatti() {
         ))}
       </div>
 
-      <Card className="p-6 md:p-8 border-border/60 bg-card">
+      <Card className="p-4 sm:p-6 md:p-8 bg-card">
         <form onSubmit={handleSubmit} className="space-y-5" noValidate>
           <div className="grid md:grid-cols-2 gap-5">
             <div className="space-y-2">

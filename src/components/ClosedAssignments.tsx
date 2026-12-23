@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ASSIGNMENT_LABELS, setAssignmentStatus } from "@/lib/assignments";
 import { formatDate } from "@/lib/dates";
 import { fetchAll } from "@/lib/query";
+import { LoadError } from "@/components/LoadError";
 
 const queryKey = ["closed-assignments"];
 
@@ -46,7 +47,7 @@ export function ClosedAssignments() {
       </CardHeader>
       <CardContent>
         {error ? (
-          <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+          <LoadError error={error} />
         ) : isPending ? (
           <Skeleton className="h-40" />
         ) : data.length === 0 ? (

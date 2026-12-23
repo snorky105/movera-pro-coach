@@ -50,4 +50,23 @@ const TabsContent = React.forwardRef<
 ));
 TabsContent.displayName = TabsPrimitive.Content.displayName;
 
-export { Tabs, TabsList, TabsTrigger, TabsContent };
+/** Per molte schede: una riga sola, che sul telefono scorre di lato. */
+const SCROLL_LIST = "-mx-4 mb-5 flex h-auto justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent px-4 py-0 [scrollbar-width:none] sm:mx-0 sm:px-0";
+const SCROLL_TRIGGER =
+  "h-11 shrink-0 rounded-none border-b-[3px] border-transparent px-3 transition-colors focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-none";
+
+const ScrollTabsList = ({ className, ...props }: React.ComponentPropsWithoutRef<typeof TabsList>) => (
+  <TabsList className={cn(SCROLL_LIST, className)} {...props} />
+);
+const ScrollTabsTrigger = ({ className, onFocus, ...props }: React.ComponentPropsWithoutRef<typeof TabsTrigger>) => (
+  <TabsTrigger
+    className={cn(SCROLL_TRIGGER, className)}
+    onFocus={(e) => {
+      onFocus?.(e);
+      e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "center" });
+    }}
+    {...props}
+  />
+);
+
+export { ScrollTabsList, ScrollTabsTrigger, Tabs, TabsList, TabsTrigger, TabsContent };

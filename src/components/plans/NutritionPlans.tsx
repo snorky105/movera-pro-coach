@@ -15,6 +15,7 @@ import { toast } from "@/hooks/use-toast";
 import { count } from "@/lib/numbers";
 import { fetchNutritionTemplates, nutritionTemplatesKey, reuseDays, saveNutritionTemplate } from "@/lib/nutritionTemplates";
 import { activeFirst, daysOf, fetchNutritionPlans, plansKey, type NutritionPlan } from "@/lib/plans";
+import { LoadError } from "@/components/LoadError";
 
 /** Piani alimentari di un atleta. Li scrive solo il nutrizionista (`editable`); gli altri leggono quello attivo. */
 export function NutritionPlans({ athleteId, editable = false }: { athleteId: string; editable?: boolean }) {
@@ -26,7 +27,7 @@ export function NutritionPlans({ athleteId, editable = false }: { athleteId: str
     queryFn: () => fetchNutritionPlans(athleteId),
   });
 
-  if (error) return <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>;
+  if (error) return <LoadError error={error} />;
   if (isPending) return <Skeleton className="h-60" />;
   const plans = activeFirst(access.visible(data));
 

@@ -7,6 +7,7 @@ import { checkInsKey, fetchCheckIns } from "@/lib/checkins";
 import { addDays, formatDate } from "@/lib/dates";
 import { formatNumber } from "@/lib/numbers";
 import { weeklyChange, weightSeries } from "@/lib/weight";
+import { LoadError } from "@/components/LoadError";
 
 const DAYS = 90;
 
@@ -26,7 +27,7 @@ export function WeightTrend({ athleteId }: { athleteId: string }) {
   const change = weeklyChange(weighed, today);
 
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
         <div>
           <h2 className="font-display text-xl font-bold">Andamento peso</h2>
@@ -50,7 +51,7 @@ export function WeightTrend({ athleteId }: { athleteId: string }) {
         )}
       </div>
       {error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+        <LoadError error={error} />
       ) : isPending ? (
         <Skeleton className="h-[260px]" />
       ) : !latest ? (

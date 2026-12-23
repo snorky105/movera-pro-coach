@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/hooks/use-toast";
+import { Page } from "@/components/Page";
+import { LoadError } from "@/components/LoadError";
 
 type Props<T> = {
   title: string;
@@ -41,14 +43,14 @@ export function LibraryPage<T extends { id: string }>({
   });
 
   return (
-    <div className="p-6 md:p-10 max-w-5xl mx-auto">
+    <Page width="narrow">
       <PageHeader title={title} description={description}>
         <Button className="gap-1.5" onClick={() => setEditing({})}>
           <Plus className="h-4 w-4" /> {newLabel}
         </Button>
       </PageHeader>
       {query.error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {query.error.message}</p>
+        <LoadError error={query.error} />
       ) : query.isPending || !query.data ? (
         <Skeleton className="h-60" />
       ) : query.data.length === 0 ? (
@@ -58,7 +60,7 @@ export function LibraryPage<T extends { id: string }>({
           {query.data.map((item) => {
             const text = subtitle?.(item);
             return (
-              <Card key={item.id} role="article" aria-label={nameOf(item)} className="p-6 border-border/60">
+              <Card key={item.id} role="article" aria-label={nameOf(item)} className="p-4 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="font-display text-xl font-bold flex flex-wrap items-center gap-2.5">
@@ -97,6 +99,6 @@ export function LibraryPage<T extends { id: string }>({
       )}
       {editing && editor(editing.item, () => setEditing(null))}
       {assign && assigning && assign(assigning, () => setAssigning(null))}
-    </div>
+    </Page>
   );
 }

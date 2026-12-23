@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PlannedDialog } from "@/components/agenda/PlannedDialog";
 import { useActivePlans } from "@/components/agenda/PlanSelect";
@@ -29,42 +30,56 @@ export function PlannedItem({ planned, athleteName, state, canManage, to }: {
   });
   const note = { done: "Serie registrate in questo giorno", missed: "Nessuna serie registrata", today: "Da fare oggi", future: null }[state];
 
+  const manage = canManage && (
+    <span className="flex shrink-0">
+      <Button size="icon" variant="ghost" className="h-9 w-9" aria-label={athleteName ? `Modifica: ${athleteName}` : "Modifica"} title="Modifica" onClick={() => setEditing(true)}>
+        <Pencil />
+      </Button>
+      <ConfirmButton
+        size="icon"
+        variant="ghost"
+        className="h-9 w-9"
+        aria-label={athleteName ? `Togli: ${athleteName}` : "Togli"}
+        disabled={remove.isPending}
+        title="Togliere l'allenamento?"
+        description="Verrà tolto solo da questo giorno. La scheda e le serie registrate restano."
+        confirmLabel="Togli"
+        onConfirm={() => remove.mutate()}
+      >
+        <Trash2 />
+      </ConfirmButton>
+    </span>
+  );
+
   return (
-    <div className="space-y-3">
-      <div>
-        <p className="text-sm font-medium break-words">{athleteName && `${athleteName}: `}{plannedTitle(planned)}</p>
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
-        {planned.notes && <p className="text-sm text-muted-foreground mt-1 break-words">{planned.notes}</p>}
+    <div className="space-y-2">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          {athleteName ? (
+            <p className="break-words text-sm">
+              <Link to={to} className="font-semibold hover:underline">{athleteName}</Link>: {plannedTitle(planned)}
+            </p>
+          ) : (
+            <p className="break-words text-sm font-semibold">{plannedTitle(planned)}</p>
+          )}
+          {note && <p className="text-xs text-muted-foreground">{note}</p>}
+          {planned.notes && <p className="mt-1 break-words text-sm text-muted-foreground">{planned.notes}</p>}
+        </div>
+        {manage}
       </div>
+      {!athleteName && (
+        <Button size="sm" variant={state === "today" ? "default" : "outline"} asChild>
+          <Link to={to}>{state === "today" ? "Registra allenamento" : "Apri scheda"}</Link>
+        </Button>
+      )}
       {plan && (
         <details className="group" open={!athleteName}>
-          <summary className="text-sm text-primary cursor-pointer">Esercizi</summary>
+          <summary className="cursor-pointer text-sm text-primary">Esercizi</summary>
           <div className="mt-3">
             <WorkoutPlanView plan={{ blocks: plan.blocks.filter((b) => !planned.block_id || b.id === planned.block_id) }} />
           </div>
         </details>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant={state === "today" && !athleteName ? "default" : "outline"} asChild>
-          <Link to={to}>{athleteName ? "Apri atleta" : state === "today" ? "Registra allenamento" : "Apri scheda"}</Link>
-        </Button>
-        {canManage && (
-          <>
-            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>Modifica</Button>
-            <ConfirmButton
-              size="sm"
-              variant="ghost"
-              disabled={remove.isPending}
-              title="Togliere l'allenamento?"
-              description="Verrà tolto solo da questo giorno. La scheda e le serie registrate restano."
-              confirmLabel="Togli"
-              onConfirm={() => remove.mutate()}
-            >
-              Togli
-            </ConfirmButton>
-          </>
-        )}
-      </div>
       {editing && (
         <PlannedDialog athleteId={planned.athlete_id} day={planned.day} planned={planned} onClose={() => setEditing(false)} />
       )}

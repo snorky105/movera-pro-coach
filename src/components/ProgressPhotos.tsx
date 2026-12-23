@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/dates";
 import { deletePhoto, fetchPhotos, PHOTO_ACCEPT, SIGNED_URL_SECONDS, uploadPhoto } from "@/lib/photos";
+import { LoadError } from "@/components/LoadError";
 
 /** `editable` solo per l'atleta proprietario; i professionisti attivi possono solo guardare. */
 export function ProgressPhotos({ athleteId, editable = false }: { athleteId: string; editable?: boolean }) {
@@ -39,7 +40,7 @@ export function ProgressPhotos({ athleteId, editable = false }: { athleteId: str
   });
 
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
           <h2 className="font-display text-xl font-bold">Foto progressi</h2>
@@ -70,7 +71,7 @@ export function ProgressPhotos({ athleteId, editable = false }: { athleteId: str
         )}
       </div>
       {error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+        <LoadError error={error} />
       ) : isPending ? (
         <Skeleton className="h-40" />
       ) : data.length === 0 ? (

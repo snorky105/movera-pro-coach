@@ -179,6 +179,8 @@ describe("distanza, durata e ritmo", () => {
     const set = { workout_exercise_id: "e", log_date: "2026-12-01", set_number: 1, reps: null, load_kg: null, distance_m: 5000, duration_s: 1500 };
     expect(describeSets([set])).toBe("5 km in 25:00");
     expect(describeSets([{ ...set, distance_m: null, duration_s: null, reps: 5, load_kg: 100 }])).toBe("5 rip. x 100 kg");
+    const lift = { ...set, distance_m: null, duration_s: null, reps: 5, load_kg: 100 };
+    expect(describeSets([lift, lift, { ...lift, reps: 4 }, lift])).toBe("2 serie da 5 rip. x 100 kg, 4 rip. x 100 kg, 5 rip. x 100 kg");
   });
 });
 

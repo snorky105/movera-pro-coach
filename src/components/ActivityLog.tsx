@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { ACTIVITY_PAGE, CATEGORIES, describeActivity, fetchActivity } from "@/lib/activity";
 import { formatDate } from "@/lib/dates";
+import { LoadError } from "@/components/LoadError";
 
 /** Registro attività: il proprio, oppure (`all`, solo admin) quello di tutta la piattaforma. */
 export function ActivityLog({ all = false }: { all?: boolean }) {
@@ -36,13 +37,13 @@ export function ActivityLog({ all = false }: { all?: boolean }) {
         ))}
       </div>
       {error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+        <LoadError error={error} />
       ) : isPending ? (
         <Skeleton className="h-60" />
       ) : rows.length === 0 ? (
-        <Card className="p-10 text-center border-border/60 text-muted-foreground">Nessuna attività registrata.</Card>
+        <Card className="p-10 text-center text-muted-foreground">Nessuna attività registrata.</Card>
       ) : (
-        <Card className="border-border/60">
+        <Card>
           <ul aria-label="Attività" className="divide-y divide-border/60">
             {rows.map((row) => {
               const a = describeActivity(row);

@@ -15,6 +15,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { PLANS, STUDIO, billingKey, callBilling, daysLeft, planName, studioEuro, type Billing as BillingData, type PlanId } from "@/lib/billing";
 import { formatDate } from "@/lib/dates";
 import { unwrap } from "@/lib/query";
+import { Page } from "@/components/Page";
+import { LoadError } from "@/components/LoadError";
 
 const onError = (e: Error) =>
   toast({ title: "Operazione non riuscita", description: e.message, variant: "destructive" });
@@ -25,12 +27,12 @@ export default function Billing() {
   const { data, isPending, error, isPro } = useBilling(paid);
 
   return (
-    <div className="p-6 md:p-10 max-w-5xl mx-auto">
+    <Page width="narrow">
       <PageHeader title="Abbonamento" description="Il tuo piano, i pagamenti e le fatture." />
       {!isPro ? (
         <p className="text-muted-foreground">Per gli atleti Movera è gratuito: non c'è nessun abbonamento da gestire.</p>
       ) : error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+        <LoadError error={error} />
       ) : isPending ? (
         <Skeleton className="h-96" />
       ) : (
@@ -44,7 +46,7 @@ export default function Billing() {
           </p>
         </div>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -102,7 +104,7 @@ function Status({ data, waiting }: { data: BillingData; waiting: boolean }) {
 
   return (
     <section aria-label="Situazione attuale">
-      <Card className="p-6 border-border/60 space-y-4">
+      <Card className="p-4 sm:p-6 space-y-4">
         {waiting ? (
           <p role="status">Pagamento ricevuto: stiamo attivando il piano, di solito bastano pochi secondi.</p>
         ) : (
@@ -280,14 +282,14 @@ function Team({ seats }: { seats: number }) {
 
   return (
     <section aria-label="Il tuo studio">
-      <Card className="p-6 border-border/60 space-y-5">
+      <Card className="p-4 sm:p-6 space-y-5">
         <div>
           <h2 className="font-display text-xl font-bold">Il tuo studio ({rows.length + 1} di {seats})</h2>
           <p className="text-sm text-muted-foreground mt-1">
             Il tuo piano copre anche i colleghi. Ognuno usa il proprio account e vede solo i propri atleti.
           </p>
         </div>
-        {members.error && <p className="text-sm text-destructive">Errore caricamento: {members.error.message}</p>}
+        {members.error && <LoadError error={members.error} />}
         {rows.length > 0 && (
           <ul className="divide-y divide-border/60">
             {rows.map((m) => (

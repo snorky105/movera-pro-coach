@@ -85,7 +85,7 @@ export function ExerciseLibraryDialog({ trigger }: Props) {
 
         <div className="space-y-6 py-2">
           {/* Add custom */}
-          <Card className="p-4 border-border/60 bg-muted/30">
+          <Card className="p-4 bg-muted/30">
             <Label className="text-sm font-semibold mb-3 block">Aggiungi esercizio personalizzato</Label>
             <CustomExerciseForm submitLabel="Aggiungi" onSaved={(created) => setCustom((prev) => [...prev, created])} />
           </Card>

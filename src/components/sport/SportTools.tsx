@@ -9,7 +9,7 @@ export function SportTools({ config, latest, weight }: { config: SportConfig; la
   if (!config.tools.length) return null;
   const results = config.tools.map((id) => ({ id, ...runTool(id, { tests: config.tests, latest, weight, sex }) }));
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <h2 className="font-display text-xl font-bold">Zone e calcoli</h2>
       <p className="text-sm text-muted-foreground mt-0.5 mb-5">Si aggiornano con l'ultimo risultato di ogni test. Sono stime, non prescrizioni.</p>
       <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">

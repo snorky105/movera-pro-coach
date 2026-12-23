@@ -24,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Page } from "@/components/Page";
 
 type ProfileRow = { id: string; full_name: string | null; created_at: string };
 type RoleRow = { id: string; user_id: string; role: AppRole };
@@ -90,7 +91,7 @@ export default function Admin() {
     new Set(roles.filter((r) => wanted.includes(r.role)).map((r) => r.user_id)).size;
 
   return (
-    <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
+    <Page>
       <PageHeader
         title="Pannello admin"
         description="Utenti e ruoli, vetrina, registro attività ed errori della piattaforma."
@@ -235,6 +236,6 @@ export default function Admin() {
           </Card>
         </TabsContent>
       </Tabs>
-    </div>
+    </Page>
   );
 }

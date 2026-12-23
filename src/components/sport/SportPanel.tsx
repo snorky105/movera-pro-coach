@@ -14,6 +14,7 @@ import { fetchSessions, fetchTests, sessionsKey, testsKey } from "@/lib/sportDat
 import { sportConfig } from "@/lib/sports";
 import { mondayOf } from "@/lib/training";
 import { latestOf } from "@/lib/zones";
+import { LoadError } from "@/components/LoadError";
 
 const storageKey = (athleteId: string) => `movera:sport:${athleteId}`;
 
@@ -34,7 +35,7 @@ export function SportPanel({ athleteId, own = false, canTest }: { athleteId: str
   });
 
   const error = sportsError ?? plans.error ?? tests.error ?? sessions.error ?? checkIns.error;
-  if (error) return <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>;
+  if (error) return <LoadError error={error} />;
   if (!sports.length || plans.isPending || tests.isPending || sessions.isPending || checkIns.isPending) return <Skeleton className="h-96" />;
 
   // Finché non si sceglie: lo sport della scheda attiva, poi quello dell'ultima seduta.

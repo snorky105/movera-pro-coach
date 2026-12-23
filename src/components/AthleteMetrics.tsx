@@ -7,6 +7,7 @@ import { checkInsKey, fetchCheckIns } from "@/lib/checkins";
 import { addDays, formatDate } from "@/lib/dates";
 import { METRIC_DAYS, summarize, type MetricSummary } from "@/lib/metrics";
 import { formatNumber } from "@/lib/numbers";
+import { LoadError } from "@/components/LoadError";
 
 const WIDTH = 120;
 const HEIGHT = 36;
@@ -63,7 +64,7 @@ export function AthleteMetrics({ athleteId, onDetails }: { athleteId: string; on
     queryFn: () => fetchCheckIns(athleteId, since),
   });
   return (
-    <Card role="region" aria-label="Metriche" className="p-5 border-border/60">
+    <Card role="region" aria-label="Metriche" className="p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-display text-xl font-bold">Metriche</h2>
         <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onDetails}>Vedi andamento</Button>
@@ -72,7 +73,7 @@ export function AthleteMetrics({ athleteId, onDetails }: { athleteId: string; on
         Ultimi {METRIC_DAYS} giorni. La tendenza confronta la media degli ultimi 7 giorni con quella dei 7 precedenti.
       </p>
       {error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+        <LoadError error={error} />
       ) : isPending ? (
         <Skeleton className="h-40" />
       ) : (

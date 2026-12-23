@@ -120,7 +120,7 @@ export function GettingStarted({ role }: { role: GuidedRole }) {
   };
 
   return (
-    <Card role="region" aria-label="Inizia in 5 minuti" className="mb-8 border-border/60 overflow-hidden">
+    <Card role="region" aria-label="Inizia in 5 minuti" className="mb-8 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div>
           <h2 className="font-display text-xl font-bold">Inizia in 5 minuti</h2>

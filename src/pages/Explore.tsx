@@ -29,6 +29,8 @@ import {
 import { ROLE_LABELS } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { athleteTeamKey, fetchAthleteTeam } from "@/pages/AthleteTeam";
+import { Page } from "@/components/Page";
+import { LoadError } from "@/components/LoadError";
 
 const NO_FILTERS: DirectoryFilters = { role: null, specialty: null, sport: null, online: false, city: null };
 const ROLES: [ProfessionalRole | null, string][] = [[null, "Tutti"], ["coach", "Coach"], ["nutrizionista", "Nutrizionista"]];
@@ -67,13 +69,13 @@ export default function Explore() {
   const set = (patch: Partial<DirectoryFilters>) => setFilters((f) => ({ ...f, ...patch }));
 
   return (
-    <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
+    <Page>
       <PageHeader
         title="Trova Coach o Nutrizionista"
         description="Scegli un professionista e chiedigli di seguirti. Vedrà i tuoi dati solo se accetta."
       />
       {error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+        <LoadError error={error} />
       ) : directory.isPending || team.isPending ? (
         <Skeleton className="h-80" />
       ) : (
@@ -132,7 +134,7 @@ export default function Explore() {
           </div>
 
           {shown.length === 0 ? (
-            <Card className="p-10 text-center border-border/60 text-muted-foreground">
+            <Card className="p-10 text-center text-muted-foreground">
               {all.length === 0 ? (
                 "Non c'è ancora nessun professionista in vetrina."
               ) : (
@@ -159,7 +161,7 @@ export default function Explore() {
           )}
         </>
       )}
-    </div>
+    </Page>
   );
 }
 

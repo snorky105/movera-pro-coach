@@ -11,9 +11,9 @@ import { toast } from "@/hooks/use-toast";
 import { useToday } from "@/hooks/useToday";
 import { supabase } from "@/integrations/supabase/client";
 import { checkInsKey } from "@/lib/checkins";
-import { formatDate } from "@/lib/dates";
 import { parseNumber, rangeError, toInput } from "@/lib/numbers";
 import { unwrap } from "@/lib/query";
+import { LoadError } from "@/components/LoadError";
 
 // Stessi limiti dei vincoli CHECK su check_ins.
 const FIELDS = [
@@ -49,15 +49,15 @@ export function MorningCheckIn({ athleteId }: { athleteId: string }) {
   });
 
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <div className="flex items-center gap-2 mb-5">
         <Sun className="h-5 w-5 text-primary" />
-        <h2 className="font-display text-xl font-bold">Check-in del mattino</h2>
-        <span className="text-sm text-muted-foreground ml-auto">{formatDate(today)}</span>
+        <h2 className="font-display text-lg font-bold">Check-in del mattino</h2>
+        {data?.row && <span className="ml-auto rounded bg-primary-soft px-2 py-0.5 text-xs font-medium">Fatto oggi</span>}
       </div>
       {error ? (
         // Niente form: salvando senza conoscere la riga di oggi la si svuoterebbe.
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+        <LoadError error={error} />
       ) : isPending ? (
         <Skeleton className="h-48" />
       ) : (
@@ -111,12 +111,13 @@ function CheckInForm({ athleteId, today, initial, initialShared }: {
 
   return (
     <form onSubmit={submit} noValidate>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 items-end gap-x-3 gap-y-4 md:grid-cols-3">
         {FIELDS.map((f) => (
           <div key={f.key} className="space-y-1.5">
             <Label htmlFor={f.key} className="text-xs">{f.label}</Label>
             <Input
               id={f.key}
+              className="h-11"
               inputMode={"integer" in f ? "numeric" : "decimal"}
               autoComplete="off"
               value={form[f.key]}
@@ -130,7 +131,7 @@ function CheckInForm({ athleteId, today, initial, initialShared }: {
           <Switch id="shared" checked={shared} onCheckedChange={setShared} />
           <Label htmlFor="shared" className="font-normal">Condividi con il mio team</Label>
         </div>
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" className="w-full sm:w-auto" disabled={save.isPending}>
           {save.isPending ? "Salvataggio..." : initial ? "Aggiorna check-in" : "Salva check-in"}
         </Button>
       </div>

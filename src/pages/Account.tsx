@@ -26,6 +26,7 @@ import { withdrawHealthConsent } from "@/lib/consent";
 import { formatDate, toDay } from "@/lib/dates";
 import { downloadBlob } from "@/lib/download";
 import { unwrap } from "@/lib/query";
+import { Page } from "@/components/Page";
 
 const DELETE_WORD = "ELIMINA";
 const onError = (e: Error) =>
@@ -34,7 +35,7 @@ const onError = (e: Error) =>
 export default function Account() {
   const { roles } = useAuth();
   return (
-    <div className="p-6 md:p-10 max-w-3xl mx-auto">
+    <Page width="narrow">
       <PageHeader title="Il mio account" description="I tuoi dati personali, l'accesso e la privacy." />
       <div className="space-y-6">
         <ProfileSection />
@@ -43,14 +44,14 @@ export default function Account() {
         <DataSection />
         <DeleteSection />
       </div>
-    </div>
+    </Page>
   );
 }
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
     <section aria-label={title}>
-      <Card className="p-6 border-border/60 space-y-5">
+      <Card className="p-4 sm:p-6 space-y-5">
         <div>
           <h2 className="font-display text-xl font-bold">{title}</h2>
           {description && <p className="text-sm text-muted-foreground mt-1 break-words">{description}</p>}

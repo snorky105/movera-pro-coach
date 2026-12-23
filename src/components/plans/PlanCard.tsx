@@ -45,7 +45,7 @@ export function PlanCard({ plan, own, actions, children }: Props) {
     plan.end_date && `al ${formatDate(plan.end_date)}`,
   ].filter(Boolean);
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
         <div>
           <h3 className="font-display text-xl font-bold flex flex-wrap items-center gap-2.5">

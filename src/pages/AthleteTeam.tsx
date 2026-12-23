@@ -12,6 +12,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { setAssignmentStatus, type AssignmentStatus, type AssignmentType } from "@/lib/assignments";
 import { formatDate } from "@/lib/dates";
 import { unwrap } from "@/lib/query";
+import { Page } from "@/components/Page";
+import { LoadError } from "@/components/LoadError";
 
 const ROLE_OF: Record<AssignmentType, string> = { coaching: "Coach", nutrition: "Nutrizionista" };
 
@@ -56,7 +58,7 @@ export default function AthleteTeam() {
   const team = data?.filter((a) => a.status !== "pending") ?? [];
 
   return (
-    <div className="p-6 md:p-10 max-w-4xl mx-auto">
+    <Page width="narrow">
       <PageHeader
         title="Il mio Team & Inviti"
         description="Decidi chi può vedere i tuoi dati. Puoi sospendere la condivisione in qualsiasi momento."
@@ -64,19 +66,19 @@ export default function AthleteTeam() {
         <Button asChild><Link to="/app/atleta/esplora">Trova un professionista</Link></Button>
       </PageHeader>
 
-      <Card className="p-5 mb-8 border-border/60 text-sm text-muted-foreground">
+      <Card className="p-5 mb-8 text-sm text-muted-foreground">
         Un professionista attivo vede i check-in e le misure che hai lasciato condivisi, le foto progressi, le
         serie registrate, il diario alimentare, le schede e i piani. Il diario personale resta solo tuo.
       </Card>
 
-      {error && <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>}
+      {error && <LoadError error={error} />}
       {isPending && <Skeleton className="h-48" />}
 
       {data && (
         <div className="space-y-8">
           <section aria-label="Inviti ricevuti">
             <h2 className="font-display text-xl font-bold mb-3">Inviti ricevuti ({invites.length})</h2>
-            <Card className="border-border/60 divide-y divide-border/60">
+            <Card className="divide-y divide-border/60">
               {invites.length === 0 && <p className="px-5 py-6 text-sm text-muted-foreground">Nessun invito in attesa.</p>}
               {invites.map((a) => (
                 <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
@@ -110,7 +112,7 @@ export default function AthleteTeam() {
           {requests.length > 0 && (
             <section aria-label="Richieste inviate">
               <h2 className="font-display text-xl font-bold mb-3">Richieste inviate ({requests.length})</h2>
-              <Card className="border-border/60 divide-y divide-border/60">
+              <Card className="divide-y divide-border/60">
                 {requests.map((a) => (
                   <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                     <div>
@@ -135,7 +137,7 @@ export default function AthleteTeam() {
 
           <section aria-label="Il mio team">
             <h2 className="font-display text-xl font-bold mb-3">Il mio team ({team.length})</h2>
-            <Card className="border-border/60 divide-y divide-border/60">
+            <Card className="divide-y divide-border/60">
               {team.length === 0 && <p className="px-5 py-6 text-sm text-muted-foreground">Nessun professionista collegato.</p>}
               {team.map((a) => {
                 const active = a.status === "active";
@@ -176,6 +178,6 @@ export default function AthleteTeam() {
           </section>
         </div>
       )}
-    </div>
+    </Page>
   );
 }

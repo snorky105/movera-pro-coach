@@ -24,7 +24,7 @@ import {
   type TrainingLog,
 } from "@/lib/training";
 
-const SELECT = "h-10 max-w-full rounded-md border border-input bg-background px-3 text-sm";
+const SELECT = "h-10 max-w-full rounded-md border border-input bg-background px-3 text-base md:text-sm";
 
 /** Serie per muscolo della settimana e andamento di ogni esercizio nell'ultimo anno. */
 export function TrainingProgress({ athleteId }: { athleteId: string }) {
@@ -81,7 +81,7 @@ function WeeklyVolume({ athleteId, logs, plans, today, since }: {
   const width = (sets: number) => ({ width: `${(sets / top) * 100}%` });
 
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
         <div>
           <h2 className="font-display text-xl font-bold">Serie per muscolo</h2>
@@ -169,7 +169,7 @@ function ExerciseTrend({ histories }: { histories: ExerciseHistory[] }) {
   const show = (n: number) => `${formatNumber(n)} ${unit}`;
 
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <h2 className="font-display text-xl font-bold">Progressi per esercizio</h2>
       <p className="text-sm text-muted-foreground mt-0.5 mb-5">Ultimi 12 mesi, anche da schede diverse</p>
       {!history || !best ? (

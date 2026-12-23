@@ -24,7 +24,7 @@ export function SportTests({ athleteId, own, canEdit, tests, results }: {
 }) {
   const [picked, setPicked] = useState<TestId>(tests[0]);
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <h2 className="font-display text-xl font-bold">Test e primati</h2>
       <p className="text-sm text-muted-foreground mt-0.5 mb-5">
         Scegli un test per {canEdit ? "registrare un risultato e " : ""}vedere l'andamento.

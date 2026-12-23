@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { grantHealthConsent } from "@/lib/consent";
+import { Page } from "@/components/Page";
 
 /** Sostituisce l'area atleta finché manca il consenso: il menu e l'account restano raggiungibili. */
 export default function HealthConsent() {
@@ -23,12 +24,12 @@ export default function HealthConsent() {
   });
 
   return (
-    <div className="p-6 md:p-10 max-w-3xl mx-auto">
+    <Page width="narrow">
       <PageHeader
         title="I tuoi dati sanitari"
         description="Per usare l'area atleta trattiamo dati sulla tua salute. La legge richiede il tuo consenso esplicito."
       />
-      <Card className="p-6 border-border/60 space-y-6">
+      <Card className="p-4 sm:p-6 space-y-6">
         <HealthNotice />
         <p className="text-sm text-muted-foreground">
           Il titolare è Movera S.r.l. Trovi tutti i dettagli nell'
@@ -56,6 +57,6 @@ export default function HealthConsent() {
           </div>
         </form>
       </Card>
-    </div>
+    </Page>
   );
 }

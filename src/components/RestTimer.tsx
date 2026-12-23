@@ -28,7 +28,7 @@ export function RestTimer({ rest, onChange }: { rest: Rest; onChange: (rest: Res
       <div aria-hidden className="h-20" />
       <section
         aria-label="Timer di recupero"
-        className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-md items-center gap-3 rounded-lg bg-primary px-4 py-3 text-primary-foreground"
+        className="fixed inset-x-4 bottom-[calc(1rem+var(--tab-bar))] z-40 mx-auto flex max-w-md items-center gap-3 rounded-lg bg-primary px-4 py-3 text-primary-foreground"
       >
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm">{rest.exercise}</p>

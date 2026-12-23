@@ -52,7 +52,7 @@ export function PrivateNotes({ athleteId, type }: { athleteId: string; type: Ass
   });
 
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <h2 className="font-display text-xl font-bold">Note private</h2>
       <p className="text-sm text-muted-foreground mt-0.5 mb-5">
         Le leggi solo tu: non le vedono né l'atleta né gli altri professionisti. Non le vedi più se smetti di seguirlo.

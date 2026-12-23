@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { LoadError } from "@/components/LoadError";
 
 /** Sceglie un modello da cui iniziare la scheda o il piano di un atleta. */
 export function TemplatePicker<T extends { id: string; title: string }>({ queryKey, queryFn, hint, empty, onPick }: {
@@ -26,7 +27,7 @@ export function TemplatePicker<T extends { id: string; title: string }>({ queryK
           <DialogDescription>Potrai adattarlo all'atleta prima di salvare.</DialogDescription>
         </DialogHeader>
         {error ? (
-          <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+          <LoadError error={error} />
         ) : isPending ? (
           <p className="text-sm text-muted-foreground">Caricamento...</p>
         ) : data.length === 0 ? (

@@ -59,6 +59,15 @@
   * {
     @apply border-border;
   }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    /* Spazio occupato in basso dalla barra di navigazione del telefono. Vedi TabBar. */
+    --tab-bar: 0px;
+  }
+  @media (max-width: 767px) {
+    html:has(.tab-bar) { --tab-bar: calc(3.75rem + env(safe-area-inset-bottom, 0px)); }
+  }
   html:has(.pista) {
     scroll-behavior: smooth;
   }

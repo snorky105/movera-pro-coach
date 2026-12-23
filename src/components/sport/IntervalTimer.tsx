@@ -38,7 +38,7 @@ export function IntervalTimer({ timers }: { timers: Interval[] }) {
   };
 
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <h2 className="font-display text-xl font-bold">Timer a intervalli</h2>
       <p className="text-sm text-muted-foreground mt-0.5 mb-5">Suona a ogni cambio. Tieni lo schermo acceso.</p>
       {running ? (

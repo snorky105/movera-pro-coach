@@ -5,9 +5,9 @@ import { Link } from "react-router-dom";
 import { PlanActions, PlanCard } from "@/components/plans/PlanCard";
 import { TemplatePicker } from "@/components/plans/TemplatePicker";
 import { WorkoutPlanEditor, type PlanSource } from "@/components/plans/WorkoutPlanEditor";
+import { WorkoutSession } from "@/components/plans/WorkoutSession";
 import { WorkoutPlanView } from "@/components/plans/WorkoutPlanView";
 import { RestTimer } from "@/components/RestTimer";
-import { SetLogger } from "@/components/SetLogger";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
@@ -20,6 +20,7 @@ import { activeFirst, fetchWorkoutPlans, plansKey, type WorkoutPlan } from "@/li
 import { describeSets, fetchSetLogs, lastSession, setLogsKey } from "@/lib/setLogs";
 import { startRest, type Rest } from "@/lib/rest";
 import { fetchTemplates, saveTemplate, templatesKey } from "@/lib/templates";
+import { LoadError } from "@/components/LoadError";
 
 /** Schede di un atleta. `editable` solo per il coach; l'atleta gestisce le proprie e registra le serie. */
 export function WorkoutPlans({ athleteId, editable = false, activeOnly = false }: {
@@ -46,33 +47,37 @@ export function WorkoutPlans({ athleteId, editable = false, activeOnly = false }
     queryFn: () => fetchSetLogs(athleteId, since),
   });
 
-  if (error) return <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>;
+  if (error) return <LoadError error={error} />;
   if (isPending || (access.own && logs.isPending)) return <Skeleton className="h-60" />;
   const plans = activeFirst(access.visible(data)).filter((p) => !activeOnly || p.status === "active");
 
+  // Chi ha già una scheda in corso apre la pagina per allenarsi, non per crearne un'altra.
+  const last = access.own && plans.some((p) => p.status === "active");
+  const create = access.canCreate && (
+    <div className="flex flex-wrap justify-end gap-2">
+      {withTemplates && (
+        <TemplatePicker
+          queryKey={templatesKey(user?.id)}
+          queryFn={fetchTemplates}
+          hint={(t) => t.sport && nameOf(t.sport)}
+          empty={
+            <>
+              Nessun modello. Creane uno in <Link className="underline" to="/app/coach/modelli">Modelli di scheda</Link>{" "}
+              oppure usa "Salva come modello" su una scheda esistente.
+            </>
+          }
+          onPick={(from) => setEditing({ from })}
+        />
+      )}
+      <Button variant={last ? "outline" : "default"} className="gap-1.5" onClick={() => setEditing({})}>
+        <Plus className="h-4 w-4" /> Nuova scheda
+      </Button>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
-      {access.canCreate && (
-        <div className="flex flex-wrap justify-end gap-2">
-          {withTemplates && (
-            <TemplatePicker
-              queryKey={templatesKey(user?.id)}
-              queryFn={fetchTemplates}
-              hint={(t) => t.sport && nameOf(t.sport)}
-              empty={
-                <>
-                  Nessun modello. Creane uno in <Link className="underline" to="/app/coach/modelli">Modelli di scheda</Link>{" "}
-                  oppure usa "Salva come modello" su una scheda esistente.
-                </>
-              }
-              onPick={(from) => setEditing({ from })}
-            />
-          )}
-          <Button className="gap-1.5" onClick={() => setEditing({})}>
-            <Plus className="h-4 w-4" /> Nuova scheda
-          </Button>
-        </div>
-      )}
+      {!last && create}
       {logs.error && <p className="text-sm text-destructive">Serie eseguite non disponibili: {logs.error.message}</p>}
       {plans.length === 0 && (
         <p className="py-10 text-center text-sm text-muted-foreground">
@@ -110,35 +115,33 @@ export function WorkoutPlans({ athleteId, editable = false, activeOnly = false }
             </>
           }
         >
-          <WorkoutPlanView
-            plan={p}
-            volume
-            renderExercise={(e, position, group) => {
-              if (access.own && p.status === "active" && logs.data)
+          {access.own && p.status === "active" && logs.data ? (
+            <WorkoutSession
+              athleteId={athleteId}
+              plan={p}
+              logs={logs.data}
+              onRest={(exercise, seconds) => setRest(startRest(exercise, seconds))}
+            />
+          ) : (
+            <WorkoutPlanView
+              plan={p}
+              volume
+              pick
+              renderExercise={(e) => {
+                const sets = lastSession(logs.data ?? [], e.id);
                 return (
-                  <SetLogger
-                    key={today}
-                    athleteId={athleteId}
-                    exercise={e}
-                    position={position}
-                    group={group}
-                    logs={logs.data}
-                    today={today}
-                    onRest={(seconds) => setRest(startRest(e.exercise_name, seconds))}
-                  />
+                  sets.length > 0 && (
+                    <p className="mt-1 text-xs text-primary">
+                      Eseguito il {formatDate(sets[0].log_date)}: {describeSets(sets)}
+                    </p>
+                  )
                 );
-              const sets = lastSession(logs.data ?? [], e.id);
-              return (
-                sets.length > 0 && (
-                  <p className="text-xs text-primary mt-1">
-                    Eseguito il {formatDate(sets[0].log_date)}: {describeSets(sets)}
-                  </p>
-                )
-              );
-            }}
-          />
+              }}
+            />
+          )}
         </PlanCard>
       ))}
+      {last && create}
       {rest && <RestTimer rest={rest} onChange={setRest} />}
       {editing && (
         <WorkoutPlanEditor athleteId={athleteId} {...editing} onClose={() => setEditing(null)} />

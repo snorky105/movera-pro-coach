@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import {
@@ -16,22 +17,23 @@ import {
 import { Wordmark } from "@/components/Wordmark";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { initialsOf } from "@/components/Initials";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { NAV } from "@/lib/navigation";
-import { ROLE_HOME, ROLE_LABELS } from "@/lib/roles";
+import { isActivePath, NAV } from "@/lib/navigation";
+import { ROLE_LABELS } from "@/lib/roles";
 
 export function AppSidebar() {
-  const { state } = useSidebar();
-  const collapsed = state === "collapsed";
+  const { state, isMobile, setOpenMobile } = useSidebar();
+  const collapsed = state === "collapsed" && !isMobile;
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, activeRole, fullName, avatarUrl, signOut } = useAuth();
   const { toast } = useToast();
   const groups = activeRole ? NAV[activeRole] : [];
-  // La home dell'area è prefisso di tutte le sue pagine: confronto esatto.
-  const isActive = (path: string) =>
-    activeRole && path === ROLE_HOME[activeRole] ? pathname === path : pathname.startsWith(path);
+
+  // Sul telefono il menu copre la pagina: scelta la voce, si chiude.
+  useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
 
   const displayName =
     fullName ||
@@ -39,13 +41,7 @@ export function AppSidebar() {
     (user?.user_metadata?.name as string | undefined) ||
     user?.email?.split("@")[0] ||
     "Coach";
-  const initials = displayName
-    .split(" ")
-    .map((s) => s[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const initials = initialsOf(displayName);
 
   const handleLogout = async () => {
     await signOut();
@@ -75,8 +71,8 @@ export function AppSidebar() {
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       asChild
-                      isActive={isActive(item.url)}
-                      className="data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground data-[active=true]:font-semibold rounded-md h-10"
+                      isActive={!!activeRole && isActivePath(activeRole, item.url, pathname)}
+                      className="data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground data-[active=true]:font-semibold h-11 rounded-md md:h-10"
                     >
                       <NavLink to={item.url} className="flex items-center gap-3">
                         <item.icon className="h-[18px] w-[18px] shrink-0" />
@@ -91,7 +87,7 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="p-3 border-t border-sidebar-border">
+      <SidebarFooter className="border-t border-sidebar-border p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
         <div className="flex items-center gap-3 px-2 py-1.5">
           <NavLink
             to="/app/account"
@@ -99,7 +95,7 @@ export function AppSidebar() {
             title="Il mio account"
             className="flex flex-1 min-w-0 items-center gap-3 rounded-lg hover:opacity-80 transition-base"
           >
-            <Avatar className="h-9 w-9 ">
+            <Avatar className="h-9 w-9">
               {avatarUrl && <AvatarImage src={avatarUrl} alt="" referrerPolicy="no-referrer" className="object-cover" />}
               <AvatarFallback className="bg-white text-primary text-xs font-bold">
                 {initials || "U"}
@@ -127,7 +123,7 @@ export function AppSidebar() {
               type="button"
               onClick={handleLogout}
               aria-label="Esci"
-              className="text-sidebar-foreground/80 hover:text-sidebar-foreground transition-base"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-md text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-base"
             >
               <LogOut className="h-4 w-4" />
             </button>

@@ -12,6 +12,7 @@ import { toast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/dates";
 import { deleteMeasurement, fetchMeasurements, MEASURES, measurementsKey, type Measurement } from "@/lib/measurements";
 import { formatNumber } from "@/lib/numbers";
+import { LoadError } from "@/components/LoadError";
 
 /**
  * Storico e inserimento delle misure. L'atleta gestisce tutte le proprie; un
@@ -33,7 +34,7 @@ export function BodyMeasurements({ athleteId, own }: { athleteId: string; own: b
   });
 
   return (
-    <Card className="p-6 border-border/60">
+    <Card className="p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h2 className="font-display text-xl font-bold">Misure corporee</h2>
         <Button variant="outline" className="gap-1.5" data-html2canvas-ignore onClick={() => setEditing("new")}>
@@ -41,7 +42,7 @@ export function BodyMeasurements({ athleteId, own }: { athleteId: string; own: b
         </Button>
       </div>
       {error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+        <LoadError error={error} />
       ) : isPending ? (
         <Skeleton className="h-32" />
       ) : data.length === 0 ? (

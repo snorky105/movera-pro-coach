@@ -19,7 +19,7 @@ export function StatCard({ label, value, delta, icon: Icon, accent = "primary" }
   };
 
   return (
-    <Card className="p-5 transition-base border-border/60">
+    <Card className="p-5 transition-base">
       <div className="flex items-start justify-between">
         <div className="space-y-1">
           <p className="text-xs text-muted-foreground font-medium">

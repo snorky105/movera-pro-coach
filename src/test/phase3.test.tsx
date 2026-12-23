@@ -374,7 +374,7 @@ describe("home atleta", () => {
     expect(writes("upsert")).toHaveLength(0);
   });
   it("mostra le foto con URL firmato e carica nella propria cartella", async () => {
-    open("/app/atleta", ["atleta"]);
+    open("/app/atleta/progressi", ["atleta"]);
     expect(await screen.findByRole("img", { name: /Foto progressi/ })).toHaveAttribute("src", "https://signed.example/a.jpg");
     expect(db.signed[0]).toEqual(["progress-photos", "me/a.jpg", 3600]);
     fireEvent.change(screen.getByLabelText("Scegli una foto"), {
@@ -864,6 +864,7 @@ describe("atleta: schede e piano", () => {
     });
     await screen.findByText("Scheda active");
     expect(screen.queryByText("Scheda archived")).toBeNull();
+    await screen.findByLabelText("Serie 1, ripetizioni");
     expect(screen.queryByRole("button", { name: /Modifica|Archivia/ })).toBeNull();
     type("Serie 1, ripetizioni", "5");
     type("Serie 1, carico in kg", "102,5");
@@ -1009,7 +1010,8 @@ describe("fase 3b", () => {
     const set = { athlete_id: "ath", log_date: today };
     open("/app/coach/calendario", ["coach"], { athlete_assignments: [linked("coaching")], workout_set_logs: [set, set] });
     const day = within(await screen.findByRole("region", { name: "Eventi del giorno" }));
-    expect(await day.findAllByText("Alice: Allenamento svolto")).toHaveLength(1);
+    expect(await day.findAllByText("Allenamento svolto")).toHaveLength(1);
+    expect(day.getAllByRole("link", { name: "Alice" })).toHaveLength(1);
   });
 
   it("senza atleti collegati nessuna lettura dei dati", async () => {
@@ -1542,15 +1544,16 @@ describe("fase 9: agenda e notifiche", () => {
     expect(screen.queryByRole("button", { name: /Programma|Togli|Modifica|Aggiungi|Nuovo appuntamento/ })).toBeNull();
   });
 
-  it("dashboard atleta: sette corsie da oggi, con allenamenti e appuntamenti", async () => {
+  it("dashboard atleta: l'allenamento di oggi e i prossimi sette giorni", async () => {
     open("/app/atleta", ["atleta"], {
-      planned_workouts: [planned()], appointments: [visit({ athlete_id: "me", professional_id: "pro", cancelled_at: "2026-12-01T08:00:00Z" })],
+      workout_plans: [me], planned_workouts: [planned()], appointments: [visit({ athlete_id: "me", professional_id: "pro", cancelled_at: "2026-12-01T08:00:00Z" })],
     });
-    const week = within(await screen.findByRole("region", { name: "Prossimi 7 giorni" }));
+    const week = within(await screen.findByRole("list", { name: "Prossimi 7 giorni" }));
+    expect(screen.getByRole("link", { name: "Inizia l'allenamento" })).toHaveAttribute("href", "/app/atleta/schede");
     expect(week.getAllByRole("listitem")).toHaveLength(7);
-    expect(week.getByRole("link", { name: "Forza - Giorno A" })).toHaveAttribute("href", `/app/atleta/calendario?giorno=${today}`);
-    expect(week.getAllByText("Niente in programma")).toHaveLength(6);
-    expect(week.queryByText(/Check mensile/)).toBeNull();
+    expect(week.getByRole("link", { name: /: Forza - Giorno A$/ })).toHaveAttribute("href", `/app/atleta/calendario?giorno=${today}`);
+    expect(week.getAllByRole("link", { name: /niente in programma/ })).toHaveLength(6);
+    expect(week.queryByRole("link", { name: /Check mensile/ })).toBeNull();
   });
 
   it("i giorni di oggi di una scheda archiviata non compaiono", async () => {
@@ -1563,7 +1566,7 @@ describe("fase 9: agenda e notifiche", () => {
     open("/app/nutrizione/calendario?atleta=ath", ["nutrizionista"], {
       athlete_assignments: [linked("nutrition")], planned_workouts: [planned({ athlete_id: "ath" })],
     });
-    await screen.findByText("Alice: Forza - Giorno A", { selector: "p" });
+    await screen.findByText((_, el) => el?.tagName === "P" && el.textContent === "Alice: Forza - Giorno A");
     expect(screen.queryByRole("button", { name: /Programma|Togli|Aggiungi/ })).toBeNull();
     click("Nuovo appuntamento");
     click("Salva appuntamento");
@@ -1608,7 +1611,7 @@ describe("fase 9: agenda e notifiche", () => {
     fireEvent.click(link);
     await waitFor(() => expect(writes("update", "notifications")).toHaveLength(1));
     expect(writes("update", "notifications")[0].filters).toContainEqual(["lte", "created_at", "2026-12-16T08:00:00Z"]);
-    await screen.findByText("20 gennaio 2027");
+    await screen.findByText("Mercoledì 20 gennaio");
   });
 });
 
@@ -1994,5 +1997,59 @@ describe("admin: elimina un account", () => {
     fireEvent.click(confirm);
     await waitFor(() => expect(writes("invoke", "delete-account")[0]?.args).toEqual([{ user_id: "u2" }]));
     await screen.findByText("Account eliminato");
+  });
+});
+
+describe("app interna: allenamento di oggi, elenco atleti, scheda nell'indirizzo", () => {
+  const two = () => {
+    const plan = workout("active");
+    const [squat] = plan.blocks[0].exercises;
+    return {
+      ...plan, athlete_id: "me",
+      blocks: [
+        { ...plan.blocks[0], exercises: [squat, { ...squat, id: "e2", position: 1, exercise_name: "Panca" }] },
+        { id: "b2", position: 1, title: "Giorno B", notes: null, exercises: [{ ...squat, id: "e3", exercise_name: "Stacco" }] },
+      ],
+    };
+  };
+
+  it("salvate tutte le serie si apre il prossimo esercizio; cambiando giorno non si perde ciò che è scritto", async () => {
+    open("/app/atleta/schede", ["atleta"], { workout_plans: [two()] });
+    const squat = await screen.findByRole("button", { name: /Squat/, expanded: true });
+    const panca = screen.getByRole("button", { name: /Panca/, expanded: false });
+    const form = within(screen.getByRole("form", { name: "Serie di Squat" }));
+    const reps = (n: number) => form.getByLabelText(`Serie ${n}, ripetizioni`);
+    fireEvent.change(reps(1), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Giorno B" }));
+    fireEvent.click(screen.getByRole("button", { name: "Giorno A" }));
+    expect(reps(1)).toHaveValue("5");
+    fireEvent.click(form.getByRole("button", { name: "Salva serie" }));
+    await waitFor(() => expect(writes("upsert", "workout_set_logs")).toHaveLength(1));
+    expect(squat).toHaveAttribute("aria-expanded", "true"); // ne manca una
+    fireEvent.change(reps(2), { target: { value: "5" } });
+    await waitFor(() => expect(form.getByRole("button", { name: "Salva serie" })).toBeEnabled());
+    fireEvent.click(form.getByRole("button", { name: "Salva serie" }));
+    await waitFor(() => expect(panca).toHaveAttribute("aria-expanded", "true"));
+    expect(squat).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("elenco atleti: scheda attiva e segnalazioni accanto al nome", async () => {
+    open("/app/coach/atleti", ["coach"], {
+      athlete_assignments: [linked("coaching")],
+      workout_plans: [workout("active")],
+      check_ins: [{ athlete_id: "ath", checkin_date: today, weight_kg: 70, sleep_hours: 4, sleep_quality: 5, energy_level: 7, soreness_level: 2, steps: null }],
+    });
+    const row = await screen.findByRole("link", { name: /Alice/ });
+    await waitFor(() => expect(row).toHaveTextContent("Scheda active"));
+    expect(row).toHaveTextContent("Poco sonno: 4 ore");
+    expect(row).toHaveTextContent("70 kg");
+  });
+
+  it("la scheda dell'atleta scelta nell'indirizzo si riapre; una sconosciuta porta alla prima", async () => {
+    open("/app/coach/atleti/ath?scheda=note", ["coach"], { athlete_assignments: [linked("coaching")] });
+    expect(await screen.findByRole("tab", { name: "Note private" })).toHaveAttribute("aria-selected", "true");
+    cleanup();
+    open("/app/coach/atleti/ath?scheda=anamnesi", ["coach"], { athlete_assignments: [linked("coaching")] });
+    expect(await screen.findByRole("tab", { name: "Panoramica" })).toHaveAttribute("aria-selected", "true");
   });
 });

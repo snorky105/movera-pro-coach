@@ -1,21 +1,22 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Apple, ClipboardCheck, Download, Dumbbell, MailQuestion, Users } from "lucide-react";
+import { ChevronRight, Download, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Upcoming } from "@/components/agenda/Upcoming";
+import { AlertChips } from "@/components/AlertChips";
 import { CoachExportDialog } from "@/components/CoachExportDialog";
 import { GettingStarted } from "@/components/GettingStarted";
+import { Initials } from "@/components/Initials";
+import { LoadError } from "@/components/LoadError";
+import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
-import { StatCard } from "@/components/StatCard";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLinkedAthletes } from "@/hooks/useLinkedAthletes";
-import { useToday } from "@/hooks/useToday";
-import { buildAlerts } from "@/lib/alerts";
-import { addDays, formatDate } from "@/lib/dates";
+import { useRosterStatus } from "@/hooks/useRosterStatus";
+import { dayTitle, formatDate } from "@/lib/dates";
 import { formatNumber } from "@/lib/numbers";
-import { fetchRosterCheckIns, fetchRosterPlans, type RosterCheckIn } from "@/lib/roster";
+import type { RosterCheckIn } from "@/lib/roster";
 import { ROLE_HOME } from "@/lib/roles";
 
 const RECENT = 8;
@@ -31,58 +32,44 @@ const summary = (c: RosterCheckIn) =>
     .join(", ");
 
 export function ProfessionalDashboard({ greetingName }: { greetingName: string }) {
-  const today = useToday();
   const [exportOpen, setExportOpen] = useState(false);
   const linked = useLinkedAthletes();
   const isCoach = linked.type === "coaching";
   const base = ROLE_HOME[isCoach ? "coach" : "nutrizionista"];
-  const table = isCoach ? "workout_plans" : "nutrition_plans";
   const athletes = linked.data?.athletes ?? [];
-  const ids = athletes.map((a) => a.id);
-
-  const details = useQuery({
-    queryKey: ["dashboard", table, today, ids],
-    queryFn: async () => {
-      const [checkIns, plans] = await Promise.all([
-        fetchRosterCheckIns(ids, addDays(today, -13), today),
-        fetchRosterPlans(table, ids),
-      ]);
-      return { checkIns, plans };
-    },
-    enabled: ids.length > 0,
-  });
-
-  const error = linked.error ?? details.error;
-  const loading = linked.isPending || (ids.length > 0 && details.isPending);
-  const { checkIns = [], plans = [] } = details.data ?? {};
-  const alerts = buildAlerts(athletes, checkIns, plans, today, isCoach ? "programma di allenamento" : "piano alimentare");
+  const { today, checkIns, plans, alerts, ...status } = useRosterStatus(athletes, linked.type);
+  const error = linked.error ?? status.error;
   const nameOf = (id: string) => athletes.find((a) => a.id === id)?.name ?? "Atleta";
+  const toCheck = athletes
+    .map((a) => ({ ...a, alerts: alerts.filter((x) => x.athleteId === a.id) }))
+    .filter((a) => a.alerts.length > 0)
+    // Prima chi sta male, poi chi ha più cose in sospeso.
+    .sort((a, b) =>
+      Number(b.alerts.some((x) => x.kind === "body")) - Number(a.alerts.some((x) => x.kind === "body")) ||
+      b.alerts.length - a.alerts.length);
 
   return (
-    <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
-      <PageHeader
-        greeting={`Ciao, ${greetingName}`}
-        title={isCoach ? "Dashboard Coach" : "Dashboard Nutrizionista"}
-        description="I tuoi atleti collegati, i loro ultimi check-in e cosa richiede attenzione."
-      >
-        <Button variant="outline" className="gap-2" disabled={!athletes.length} onClick={() => setExportOpen(true)}>
-          <Download className="h-4 w-4" /> Esporta report
+    <Page>
+      <PageHeader title={`Ciao, ${greetingName.split(" ")[0]}`} description={dayTitle(today)}>
+        <Button variant="outline" disabled={!athletes.length} onClick={() => setExportOpen(true)}>
+          <Download /> Esporta report
         </Button>
-        <Button asChild><Link to={`${base}/atleti`}>I tuoi atleti</Link></Button>
       </PageHeader>
       <GettingStarted role={isCoach ? "coach" : "nutrizionista"} />
-      <Upcoming />
 
       {error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
-      ) : loading ? (
-        <Skeleton className="h-96" />
+        <LoadError error={error} />
+      ) : linked.isPending || status.isPending ? (
+        <div className="space-y-6">
+          <Skeleton className="h-20" />
+          <Skeleton className="h-80" />
+        </div>
       ) : (
         <>
           {linked.data.requests > 0 && (
-            <Card className="p-4 mb-6 flex flex-wrap items-center gap-3 border-primary/40 bg-primary-soft">
-              <Users className="h-5 w-5 text-primary" />
-              <p className="text-sm flex-1">
+            <Card className="mb-6 flex flex-wrap items-center gap-3 border-primary/40 bg-primary-soft p-4">
+              <Users aria-hidden className="h-5 w-5 text-primary" />
+              <p className="flex-1 basis-48 text-sm">
                 {linked.data.requests === 1
                   ? "Un atleta ti ha chiesto di seguirlo."
                   : `${linked.data.requests} atleti ti hanno chiesto di seguirli.`}
@@ -90,73 +77,101 @@ export function ProfessionalDashboard({ greetingName }: { greetingName: string }
               <Button size="sm" asChild><Link to={`${base}/vetrina`}>Rispondi</Link></Button>
             </Card>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <StatCard label="Atleti attivi" value={String(athletes.length)} icon={Users} />
-            <StatCard
-              label="Check-in di oggi"
-              value={String(checkIns.filter((c) => c.checkin_date === today).length)}
-              icon={ClipboardCheck}
-              accent="success"
-            />
-            <StatCard
-              label={isCoach ? "Schede attive" : "Piani attivi"}
-              value={String(plans.filter((p) => p.status === "active").length)}
-              icon={isCoach ? Dumbbell : Apple}
-            />
-            <StatCard label="Inviti in attesa" value={String(linked.data.pending)} icon={MailQuestion} accent="accent" />
-          </div>
-
           {athletes.length === 0 ? (
-            <Card className="p-10 text-center border-border/60">
-              <p className="text-muted-foreground mb-4">Non hai ancora atleti collegati.</p>
-              <Button asChild><Link to={`${base}/atleti`}>Invita il primo atleta</Link></Button>
-            </Card>
+            <>
+              <Upcoming />
+              <Card className="p-10 text-center">
+                <p className="mb-4 text-muted-foreground">Non hai ancora atleti collegati.</p>
+                <Button asChild><Link to={`${base}/atleti`}>Invita il primo atleta</Link></Button>
+              </Card>
+            </>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-              <ListCard title={`Da controllare (${alerts.length})`} empty="Nessuna segnalazione: tutto in ordine.">
-                {alerts.map((a) => (
-                  <ItemLink key={`${a.athleteId}-${a.message}`} to={`${base}/atleti/${a.athleteId}`} title={a.name} detail={a.message} />
-                ))}
-              </ListCard>
-              <ListCard title="Check-in recenti" empty="Nessun check-in condiviso negli ultimi 14 giorni.">
-                {checkIns.slice(0, RECENT).map((c) => (
-                  <ItemLink
-                    key={`${c.athlete_id}-${c.checkin_date}`}
-                    to={`${base}/atleti/${c.athlete_id}`}
-                    title={nameOf(c.athlete_id)}
-                    detail={summary(c) || "Check-in senza valori principali"}
-                    aside={c.checkin_date === today ? "Oggi" : formatDate(c.checkin_date, "d MMM")}
-                  />
-                ))}
-              </ListCard>
-            </div>
+            <>
+              <dl className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-4">
+                <Figure to={`${base}/atleti`} label="Atleti attivi" value={athletes.length} />
+                <Figure to={`${base}/progressi`} label="Check-in di oggi" value={checkIns.filter((c) => c.checkin_date === today).length} of={athletes.length} />
+                <Figure
+                  to={`${base}/${isCoach ? "schede" : "piani"}`}
+                  label={isCoach ? "Schede attive" : "Piani attivi"}
+                  value={plans.filter((p) => p.status === "active").length}
+                />
+                <Figure to={`${base}/atleti`} label="Inviti in attesa" value={linked.data.pending} />
+              </dl>
+
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+                <ListCard label={`Da controllare (${alerts.length})`} title="Da controllare" count={toCheck.length} empty="Nessuna segnalazione: tutto in ordine.">
+                  {toCheck.map((a) => (
+                    <Link key={a.id} to={`${base}/atleti/${a.id}`} className="flex items-center gap-3 px-4 py-3 transition-base hover:bg-muted/40 sm:px-5">
+                      <Initials name={a.name} />
+                      <span className="min-w-0 flex-1 space-y-1.5">
+                        <span className="block text-sm font-semibold">{a.name}</span>
+                        <AlertChips alerts={a.alerts} />
+                      </span>
+                      <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </Link>
+                  ))}
+                </ListCard>
+                <div className="min-w-0">
+                  <Upcoming />
+                  <ListCard label="Check-in recenti" title="Check-in recenti" empty="Nessun check-in condiviso negli ultimi 14 giorni.">
+                    {checkIns.slice(0, RECENT).map((c) => (
+                      <Link
+                        key={`${c.athlete_id}-${c.checkin_date}`}
+                        to={`${base}/atleti/${c.athlete_id}`}
+                        className="block px-4 py-3 transition-base hover:bg-muted/40 sm:px-5"
+                      >
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="min-w-0 truncate text-sm font-semibold">{nameOf(c.athlete_id)}</span>
+                          <span className="whitespace-nowrap text-xs text-muted-foreground">
+                            {c.checkin_date === today ? "Oggi" : formatDate(c.checkin_date, "d MMM")}
+                          </span>
+                        </span>
+                        <span className="block text-xs text-muted-foreground tabular-nums">{summary(c) || "Check-in senza valori principali"}</span>
+                      </Link>
+                    ))}
+                  </ListCard>
+                </div>
+              </div>
+            </>
           )}
         </>
       )}
       {isCoach && <CoachExportDialog open={exportOpen} onOpenChange={setExportOpen} />}
+    </Page>
+  );
+}
+
+function Figure({ to, label, value, of }: { to: string; label: string; value: number; of?: number }) {
+  return (
+    <div className="relative bg-card px-4 py-3 transition-base focus-within:bg-muted/40 hover:bg-muted/40 sm:px-5 sm:py-4">
+      <dt className="text-xs text-muted-foreground">
+        <Link to={to} className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring">
+          {label}
+        </Link>
+      </dt>
+      <dd className="font-display text-2xl font-bold tabular-nums">
+        {value}
+        {of !== undefined && <span className="ml-1 font-sans text-sm font-normal text-muted-foreground">su {of}</span>}
+      </dd>
     </div>
   );
 }
 
-function ListCard({ title, empty, children }: { title: string; empty: string; children: React.ReactNode[] }) {
+function ListCard({ label, title, count, empty, children }: {
+  label: string;
+  title: string;
+  count?: number;
+  empty: string;
+  children: React.ReactNode[];
+}) {
   return (
-    <section aria-label={title}>
-      <h2 className="font-display text-xl font-bold mb-3">{title}</h2>
-      <Card className="border-border/60 divide-y divide-border/60 overflow-hidden max-h-[560px] overflow-y-auto">
+    <section aria-label={label}>
+      <h2 className="mb-3 font-display text-lg font-bold">
+        {title} {!!count && <span className="font-sans text-sm font-normal text-muted-foreground">{count === 1 ? "1 atleta" : `${count} atleti`}</span>}
+      </h2>
+      <Card className="divide-y divide-border/60 overflow-hidden">
         {children.length ? children : <p className="px-5 py-6 text-sm text-muted-foreground">{empty}</p>}
       </Card>
     </section>
-  );
-}
-
-function ItemLink({ to, title, detail, aside }: { to: string; title: string; detail: string; aside?: string }) {
-  return (
-    <Link to={to} className="flex items-start justify-between gap-4 px-5 py-3.5 hover:bg-muted/30 transition-base">
-      <span className="min-w-0">
-        <span className="block text-sm font-medium">{title}</span>
-        <span className="block text-sm text-muted-foreground">{detail}</span>
-      </span>
-      {aside && <span className="text-xs text-muted-foreground whitespace-nowrap pt-0.5">{aside}</span>}
-    </Link>
   );
 }

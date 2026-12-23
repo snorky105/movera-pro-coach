@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
@@ -10,7 +11,7 @@ import { parseNumber, rangeError, toInput } from "@/lib/numbers";
 import type { WorkoutExercise } from "@/lib/plans";
 import { unwrap } from "@/lib/query";
 import { restLabel } from "@/lib/restText";
-import { describeSets, lastSession, setLogsKey, type SetLog } from "@/lib/setLogs";
+import { describeSet, lastSession, setLogsKey, type SetLog } from "@/lib/setLogs";
 import { DEFAULT_REST, fetchPreviousSets, newRecord } from "@/lib/training";
 import { effortError } from "@/lib/workoutForm";
 
@@ -23,6 +24,8 @@ type Props = {
   logs: SetLog[];
   today: string;
   onRest: (seconds: number) => void;
+  /** Tutte le serie previste di questa riga sono salvate. */
+  onComplete?: () => void;
 };
 type SetForm = { reps: string; load: string; distance: string; duration: string };
 type Row = Pick<SetLog, "set_number" | "reps" | "load_kg" | "distance_m" | "duration_s">;
@@ -32,24 +35,24 @@ const isEmpty = (r: Row) =>
   r.reps === null && r.load_kg === null && r.distance_m === null && r.duration_s === null;
 
 /** Ciò che l'atleta ha eseguito oggi per un esercizio della scheda. */
-export function SetLogger({ athleteId, exercise, group, position, logs, today, onRest }: Props) {
+export function SetLogger({ athleteId, exercise, group, position, logs, today, onRest, onComplete }: Props) {
   const queryClient = useQueryClient();
   const { kind } = exercise;
   const prefix = group.length > 1 ? `Gruppo ${position + 1}, serie` : "Serie";
   const title = `${exercise.exercise_name}${group.length > 1 ? `, gruppo ${position + 1}` : ""}`;
   const previous = lastSession(logs, exercise.id, today);
   const done = logs.filter((l) => l.workout_exercise_id === exercise.id && l.log_date === today);
+  const toForm = (log: SetLog): SetForm => ({
+    reps: toInput(log.reps),
+    load: toInput(log.load_kg),
+    distance: log.distance_m === null ? "" : formatDistance(log.distance_m),
+    duration: log.duration_s === null ? "" : formatDuration(log.duration_s),
+  });
   const [sets, setSets] = useState<SetForm[]>(() => {
     const count = Math.max(exercise.sets ?? 1, ...done.map((l) => l.set_number));
     return Array.from({ length: count }, (_, i) => {
       const log = done.find((l) => l.set_number === i + 1);
-      if (!log) return EMPTY;
-      return {
-        reps: toInput(log.reps),
-        load: toInput(log.load_kg),
-        distance: log.distance_m === null ? "" : formatDistance(log.distance_m),
-        duration: log.duration_s === null ? "" : formatDuration(log.duration_s),
-      };
+      return log ? toForm(log) : EMPTY;
     });
   });
   const patch = (i: number, p: Partial<SetForm>) =>
@@ -108,12 +111,14 @@ export function SetLogger({ athleteId, exercise, group, position, logs, today, o
       const record = newRecord(before, filled);
       return record === newRecord(before, done) ? null : record;
     },
-    onSuccess: (record) =>
+    onSuccess: (record, rows) => {
       toast(
         record
           ? { title: "Nuovo record personale!", description: `${exercise.exercise_name}: ${record}` }
           : { title: "Serie salvate", description: title },
-      ),
+      );
+      if (rows.filter((r) => !isEmpty(r)).length >= (exercise.sets ?? 1)) onComplete?.();
+    },
     onError: (e) => toast({ title: "Serie non salvate", description: e.message, variant: "destructive" }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: setLogsKey(athleteId) }),
   });
@@ -140,66 +145,81 @@ export function SetLogger({ athleteId, exercise, group, position, logs, today, o
     save.mutate(rows);
   };
 
+  const fields = [
+    { key: "reps", head: "Rip.", label: "ripetizioni", placeholder: exercise.reps?.slice(0, 5) ?? "", mode: "numeric" },
+    { key: "distance", head: "Distanza", label: "distanza", placeholder: prescribed !== null ? formatDistance(prescribed) : "metri", mode: undefined },
+    { key: "duration", head: "Tempo", label: "tempo in minuti e secondi", placeholder: "min:sec", mode: undefined },
+    { key: "load", head: "Kg", label: "carico in kg", placeholder: "kg", mode: "decimal" },
+  ] as const;
+  const shown = fields.filter((f) => show[f.key]);
+  const before = (n: number) => previous.find((l) => l.set_number === n);
+  const columns = { gridTemplateColumns: `1.25rem ${previous.length ? "minmax(0,1.3fr) " : ""}repeat(${shown.length}, minmax(3.75rem, 1fr))` };
+
   return (
-    <form onSubmit={submit} noValidate className="mt-3 space-y-3" aria-label={`Serie di ${title}`}>
-      {previous.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Ultima volta ({formatDate(previous[0].log_date)}): {describeSets(previous)}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-3">
+    <form onSubmit={submit} noValidate className="max-w-lg space-y-3" aria-label={`Serie di ${title}`}>
+      <div className="space-y-2">
+        <div aria-hidden className="grid items-center gap-2 text-xs text-muted-foreground" style={columns}>
+          <span />
+          {previous.length > 0 && <span>Il {formatDate(previous[0].log_date, "d MMM")}</span>}
+          {shown.map((f) => <span key={f.key} className="text-center">{f.head}</span>)}
+        </div>
         {sets.map((s, i) => {
-          const input = (field: keyof SetForm, label: string, placeholder: string, width: string, mode?: "numeric" | "decimal") =>
-            show[field] && (
-              <Input
-                className={`h-9 ${width}`}
-                inputMode={mode}
-                placeholder={placeholder}
-                aria-label={`${prefix} ${i + 1}, ${label}`}
-                value={s[field]}
-                onChange={(e) => patch(i, { [field]: e.target.value })}
-                onBlur={() => {
-                  if (field === "distance")
-                    patch(i, { distance: tidy(s.distance, readDistance(s.distance), formatDistance) });
-                  if (field === "duration") patch(i, { duration: tidy(s.duration, parseDuration(s.duration), formatDuration) });
-                }}
-              />
-            );
+          const old = before(i + 1);
           return (
-            <div key={i} className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-muted-foreground w-4 text-right">{i + 1}</span>
-              {input("reps", "ripetizioni", "rip.", "w-16", "numeric")}
-              {input("distance", "distanza", prescribed !== null ? formatDistance(prescribed) : "metri", "w-[5.25rem]")}
-              {input("duration", "tempo in minuti e secondi", "min:sec", "w-[5.25rem]")}
-              {input("load", "carico in kg", "kg", "w-16", "decimal")}
+            <div key={i} className="grid items-center gap-2" style={columns}>
+              <span aria-hidden className="text-center text-sm font-semibold tabular-nums">{i + 1}</span>
+              {previous.length > 0 && (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  <span className="sr-only">{prefix} {i + 1}, l'ultima volta: </span>{old ? describeSet(old) : "-"}
+                </span>
+              )}
+              {shown.map((f) => (
+                <Input
+                  key={f.key}
+                  className="h-11 px-1 text-center tabular-nums placeholder:text-muted-foreground/70"
+                  inputMode={f.mode}
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  placeholder={f.placeholder}
+                  aria-label={`${prefix} ${i + 1}, ${f.label}`}
+                  value={s[f.key]}
+                  onChange={(e) => patch(i, { [f.key]: e.target.value })}
+                  onBlur={() => {
+                    if (f.key === "distance") patch(i, { distance: tidy(s.distance, readDistance(s.distance), formatDistance) });
+                    if (f.key === "duration") patch(i, { duration: tidy(s.duration, parseDuration(s.duration), formatDuration) });
+                  }}
+                />
+              ))}
             </div>
           );
         })}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={save.isPending}>
+        <Button type="submit" disabled={save.isPending}>
           {save.isPending ? "Salvataggio..." : "Salva serie"}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          disabled={sets.length >= 50}
-          onClick={() => setSets((prev) => [...prev, EMPTY])}
-        >
-          Aggiungi serie
         </Button>
         {(kind === "load" || !!restLabel(exercise)) && (
           <Button
             type="button"
-            size="sm"
             variant="outline"
             aria-label={`Avvia recupero, ${title}`}
             onClick={() => onRest(exercise.rest_seconds || DEFAULT_REST)}
           >
-            Recupero {restLabel(exercise) ?? formatDuration(DEFAULT_REST)}
+            <Timer /> {restLabel(exercise) ?? formatDuration(DEFAULT_REST)}
           </Button>
         )}
+        {previous.length > 0 && sets.every((s) => Object.values(s).every((v) => !v)) && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setSets((prev) => prev.map((s, i) => { const old = before(i + 1); return old ? toForm(old) : s; }))}
+          >
+            Come l'ultima volta
+          </Button>
+        )}
+        <Button type="button" variant="ghost" disabled={sets.length >= 50} onClick={() => setSets((prev) => [...prev, EMPTY])}>
+          Aggiungi serie
+        </Button>
       </div>
     </form>
   );

@@ -13,3 +13,9 @@ export const addDays = (day: string, n: number) =>
 /** Accetta sia un giorno 'yyyy-MM-dd' sia un timestamp ISO. */
 export const formatDate = (value: string, pattern = "d MMM yyyy") =>
   format(new Date(value.length === 10 ? `${value}T00:00:00` : value), pattern, { locale: it });
+
+/** Es. "Mercoledì 23 dicembre", per intestazioni che iniziano con il giorno. */
+export const dayTitle = (day: string) => {
+  const text = formatDate(day, "EEEE d MMMM");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};

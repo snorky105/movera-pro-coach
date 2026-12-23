@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useTemplates } from "@/hooks/useTemplates";
 import { fetchWorkoutPlans, plansKey, STATUS_LABELS } from "@/lib/plans";
 import type { BlockData } from "@/lib/workoutForm";
+import { LoadError } from "@/components/LoadError";
 
 type Source = { id: string; title: string; hint: string; sport: string | null; blocks: BlockData[] };
 
@@ -39,7 +40,7 @@ export function CopyDaysDialog({ athleteId, withTemplates, onPick }: {
           <DialogTitle>Copia giorni</DialogTitle>
           <DialogDescription>Si aggiungono a quelli che hai già scritto. L'originale non cambia.</DialogDescription>
         </DialogHeader>
-        {error && <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>}
+        {error && <LoadError error={error} />}
         {loading && !error && <p className="text-sm text-muted-foreground">Caricamento...</p>}
         {!loading && !error && lists.every(([, items]) => !items.length) && (
           <p className="text-sm text-muted-foreground">Non c'è ancora niente da copiare.</p>

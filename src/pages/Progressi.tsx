@@ -15,6 +15,7 @@ import { exportElementPdf } from "@/lib/exportPdf";
 import { formatNumber } from "@/lib/numbers";
 import { fetchRosterCheckIns } from "@/lib/roster";
 import { weeklyChange } from "@/lib/weight";
+import { LoadError } from "@/components/LoadError";
 
 /** Progressi degli atleti collegati, dai dati che hanno scelto di condividere. */
 export default function Progressi() {
@@ -35,19 +36,19 @@ function Overview({ athletes, onSelect }: { athletes: LinkedAthlete[]; onSelect:
     queryKey: ["roster-progress", today, ids],
     queryFn: () => fetchRosterCheckIns(ids, addDays(today, -29), today),
   });
-  if (error) return <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>;
+  if (error) return <LoadError error={error} />;
   if (isPending) return <Skeleton className="h-60" />;
 
   return (
-    <Card className="border-border/60 p-2">
+    <Card className="p-1 sm:p-2">
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Atleta</TableHead>
-            <TableHead className="text-right">Ultimo peso</TableHead>
-            <TableHead className="text-right">Variazione settimanale</TableHead>
-            <TableHead className="text-right">Check-in in 30 giorni</TableHead>
-            <TableHead>Ultimo check-in</TableHead>
+            <TableHead className="text-right"><span className="sm:hidden">Peso</span><span className="hidden sm:inline">Ultimo peso</span></TableHead>
+            <TableHead className="text-right"><span className="sm:hidden">7 giorni</span><span className="hidden sm:inline">Variazione settimanale</span></TableHead>
+            <TableHead className="hidden text-right md:table-cell">Check-in in 30 giorni</TableHead>
+            <TableHead className="hidden sm:table-cell">Ultimo check-in</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -59,12 +60,12 @@ function Overview({ athletes, onSelect }: { athletes: LinkedAthlete[]; onSelect:
             return (
               <TableRow key={a.id}>
                 <TableCell className="font-medium">{a.name}</TableCell>
-                <TableCell className="text-right tabular-nums">{weight ? `${formatNumber(weight)} kg` : "-"}</TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell className="whitespace-nowrap text-right tabular-nums">{weight ? `${formatNumber(weight)} kg` : "-"}</TableCell>
+                <TableCell className="whitespace-nowrap text-right tabular-nums">
                   {change === null ? "-" : `${change > 0 ? "+" : ""}${formatNumber(change, 2)} kg`}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{own.length}</TableCell>
-                <TableCell>{own[0] ? formatDate(own[0].checkin_date) : "-"}</TableCell>
+                <TableCell className="hidden text-right tabular-nums md:table-cell">{own.length}</TableCell>
+                <TableCell className="hidden sm:table-cell">{own[0] ? formatDate(own[0].checkin_date) : "-"}</TableCell>
                 <TableCell className="text-right">
                   <Button size="sm" variant="outline" aria-label={`Apri: ${a.name}`} onClick={() => onSelect(a.id)}>
                     Apri

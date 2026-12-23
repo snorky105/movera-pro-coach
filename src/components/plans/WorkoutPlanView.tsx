@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { BlockPicker } from "@/components/plans/BlockPicker";
 import { VolumeSummary } from "@/components/plans/VolumeSummary";
 import { ExerciseVideo } from "@/components/ExerciseVideo";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +12,7 @@ import { formatMinutes, sessionMinutes } from "@/lib/training";
 import type { BlockData } from "@/lib/workoutForm";
 
 /** Es. "3 x 8-10, 80 kg", "6 x 400 m", "5 km in 25:00". */
-function prescription(e: BlockData["exercises"][number]) {
+export function prescription(e: BlockData["exercises"][number]) {
   const effort =
     [e.distance_m && formatDistance(e.distance_m), e.duration_s && formatDuration(e.duration_s)]
       .filter(Boolean)
@@ -31,7 +33,7 @@ function prescription(e: BlockData["exercises"][number]) {
 export type RenderExercise = (exercise: WorkoutExercise, position: number, group: WorkoutExercise[]) => React.ReactNode;
 type Exercise = BlockData["exercises"][number];
 
-const Techniques = ({ exercise: e }: { exercise: Exercise }) => (
+export const Techniques = ({ exercise: e }: { exercise: Exercise }) => (
   <>{e.techniques?.map((t) => <Badge key={t} variant="secondary">{t}</Badge>)}</>
 );
 
@@ -78,16 +80,22 @@ function ExerciseItem({ group, render }: { group: Exercise[]; render?: RenderExe
   );
 }
 
-/** Contenuto di una scheda, o di un modello, in sola lettura. `renderExercise` aggiunge contenuti sotto ogni esercizio, `volume` le serie settimanali. */
-export function WorkoutPlanView({ plan, renderExercise, volume = false }: {
+/** Contenuto di una scheda, o di un modello, in sola lettura. `renderExercise` aggiunge contenuti sotto ogni esercizio, `volume` le serie settimanali, `pick` mostra un giorno alla volta. */
+export function WorkoutPlanView({ plan, renderExercise, volume = false, pick = false }: {
   plan: { blocks: BlockData[] };
   volume?: boolean;
+  pick?: boolean;
   renderExercise?: RenderExercise;
 }) {
+  const [picked, setPicked] = useState<string | null>(null);
   if (!plan.blocks.length) return <p className="text-sm text-muted-foreground">Scheda senza blocchi.</p>;
+  const choices = pick && plan.blocks.length > 1 ? plan.blocks.flatMap((b) => (b.id ? [{ id: b.id, title: b.title }] : [])) : [];
+  const chosen = choices.find((c) => c.id === picked)?.id ?? choices[0]?.id;
   return (
     <div className="space-y-6">
+      {chosen && <BlockPicker blocks={choices} value={chosen} onChange={setPicked} />}
       {plan.blocks.map((b, bi) => {
+        if (chosen && b.id !== chosen) return null;
         const minutes = sessionMinutes(b.exercises);
         return (
         <section key={b.id ?? bi}>

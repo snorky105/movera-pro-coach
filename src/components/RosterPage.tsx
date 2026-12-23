@@ -6,6 +6,8 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLinkedAthletes, type LinkedAthlete } from "@/hooks/useLinkedAthletes";
 import { ROLE_HOME } from "@/lib/roles";
+import { Page } from "@/components/Page";
+import { LoadError } from "@/components/LoadError";
 
 type Props = {
   title: string;
@@ -22,14 +24,14 @@ export function RosterPage({ title, description, actions, overview, detail }: Pr
   const [selected, select] = useSelectedAthlete(athletes);
 
   return (
-    <div className="p-6 md:p-10 max-w-[1600px] mx-auto">
+    <Page>
       <PageHeader title={title} description={description}>{actions}</PageHeader>
       {error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+        <LoadError error={error} />
       ) : isPending ? (
         <Skeleton className="h-60" />
       ) : athletes.length === 0 ? (
-        <Card className="p-10 text-center border-border/60">
+        <Card className="p-10 text-center">
           <p className="text-muted-foreground mb-4">Non hai ancora atleti collegati.</p>
           <Button asChild>
             <Link to={`${ROLE_HOME[type === "coaching" ? "coach" : "nutrizionista"]}/atleti`}>Invita un atleta</Link>
@@ -41,6 +43,6 @@ export function RosterPage({ title, description, actions, overview, detail }: Pr
           {selected ? <div key={selected.id}>{detail(selected)}</div> : overview(athletes, select)}
         </div>
       )}
-    </div>
+    </Page>
   );
 }

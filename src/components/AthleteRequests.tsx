@@ -10,9 +10,10 @@ import { setAssignmentStatus, type AssignmentStatus, type AssignmentType } from 
 import { formatDate } from "@/lib/dates";
 import { athleteRequestsKey } from "@/lib/directory";
 import { unwrap } from "@/lib/query";
+import { LoadError } from "@/components/LoadError";
 
 /** Atleti che hanno scelto il professionista dalla vetrina: accetta o rifiuta. */
-export function AthleteRequests({ type }: { type: AssignmentType }) {
+export function AthleteRequests({ type, hideEmpty = false }: { type: AssignmentType; hideEmpty?: boolean }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { data, isPending, error } = useQuery({
@@ -41,17 +42,18 @@ export function AthleteRequests({ type }: { type: AssignmentType }) {
     },
   });
 
+  if (hideEmpty && !error && !data?.length) return null;
   return (
     <section aria-label="Richieste da atleti">
       <h2 className="font-display text-lg font-bold mb-3">
         Richieste da atleti {data && <span className="text-muted-foreground font-normal">({data.length})</span>}
       </h2>
       {error ? (
-        <p className="text-sm text-destructive">Errore caricamento: {error.message}</p>
+        <LoadError error={error} />
       ) : isPending ? (
         <Skeleton className="h-20" />
       ) : (
-        <Card className="border-border/60 divide-y divide-border/60">
+        <Card className="divide-y divide-border/60">
           {data.length === 0 && (
             <p className="px-5 py-6 text-sm text-muted-foreground">
               Nessuna richiesta. Gli atleti possono sceglierti quando il tuo profilo è in vetrina.
