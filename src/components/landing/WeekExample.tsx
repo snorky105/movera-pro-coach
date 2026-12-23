@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ON_DAY, OFF_DAY, dietTotals, foodName, weekShopping } from "@/components/landing/diet";
 import { SPORTS, type SportExample } from "@/components/landing/sports";
+import { useCountTo } from "@/hooks/useCountTo";
 import { formatNumber } from "@/lib/numbers";
 import { DAY_LABELS } from "@/lib/plans";
 import { formatGrams } from "@/lib/shoppingList";
@@ -15,6 +16,7 @@ export function WeekExample({ sport, onSport }: { sport: SportExample; onSport: 
   const day = diets[picked];
   const session = sport.days[picked];
   const { kcal, protein, carbs, fat } = dietTotals(day);
+  const shownKcal = useCountTo(kcal);
 
   return (
     <>
@@ -24,7 +26,7 @@ export function WeekExample({ sport, onSport }: { sport: SportExample; onSport: 
         ))}
       </div>
       <div className="week-grid">
-        <ol aria-label={`Settimana di ${sport.name}`}>
+        <ol data-reveal="" aria-label={`Settimana di ${sport.name}`}>
           {sport.days.map((s, i) => (
             <li key={DAY_LABELS[i]}>
               <button type="button" className="lane" aria-pressed={i === picked} onClick={() => setPicked(i)}>
@@ -33,7 +35,7 @@ export function WeekExample({ sport, onSport }: { sport: SportExample; onSport: 
                   <span className="sr-only md:not-sr-only">{DAY_LABELS[i]}</span>
                 </span>
                 {s ? (
-                  <span key={sport.id} className={`session ${s.kind}`} style={{ width: `${(s.min / LONGEST) * 100}%` }}>
+                  <span key={sport.id} className={`session ${s.kind}`} style={{ width: `${(s.min / LONGEST) * 100}%`, "--i": i } as React.CSSProperties}>
                     <span>{s.label}</span>
                     <span className="session-min">{s.min} min</span>
                   </span>
@@ -63,7 +65,7 @@ export function WeekExample({ sport, onSport }: { sport: SportExample; onSport: 
             <div aria-live="polite">
               <h3>{DAY_LABELS[picked]}, {day === ON_DAY ? "giornata ON" : "giornata OFF"}</h3>
               <p className="quiet">{session ? session.label : "Riposo"}</p>
-              <p className="kcal">{formatNumber(kcal, 0)} kcal</p>
+              <p className="kcal"><span aria-hidden>{formatNumber(shownKcal, 0)} kcal</span><span className="sr-only">{formatNumber(kcal, 0)} kcal</span></p>
               <p className="quiet">Proteine {protein} g, carboidrati {carbs} g, grassi {fat} g</p>
               <dl>
                 {day.meals.map((m) => (

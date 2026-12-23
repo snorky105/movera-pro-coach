@@ -1,11 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import athleteDiet from "@/assets/landing/atleta-dieta.webp";
-import coachDiet from "@/assets/landing/coach-dieta.webp";
-import metrics from "@/assets/landing/metriche.webp";
-import { CheckInExample } from "@/components/landing/CheckInExample";
+import { DayStory } from "@/components/landing/DayStory";
 import { ScreenField } from "@/components/landing/ScreenField";
 import { ALL_SPORTS, SPORTS } from "@/components/landing/sports";
+import { SportStrip } from "@/components/landing/SportStrip";
 import { WeekExample } from "@/components/landing/WeekExample";
 import { PLANS, STUDIO, TRIAL_DAYS, type PlanId } from "@/lib/billing";
 import "./landing.css";
@@ -20,12 +18,10 @@ const PLAN_TEXT: Record<PlanId, string> = {
 };
 
 const TOOLS = [
-  ["Modelli", "Prepari una scheda una volta e la assegni a più atleti insieme. Anche i piani alimentari si salvano come modello."],
-  ["Calendario sul telefono", "Allenamenti e appuntamenti compaiono anche in Google Calendar e Apple Calendar."],
-  ["Incolla elenco", "Incolli gli esercizi da un file di testo. Movera riconosce serie, ripetizioni e recupero."],
-  ["Ricette e alimenti", "Il nutrizionista aggiunge i propri alimenti e le proprie ricette, con i valori calcolati."],
-  ["Note e anamnesi", "Le note le legge solo chi le scrive. L'anamnesi non è visibile al coach."],
-  ["Report", "Scarichi l'andamento degli atleti in PDF o CSV."],
+  ["Modelli", "Una scheda scritta una volta, assegnata a più atleti insieme."],
+  ["Calendario", "Allenamenti e appuntamenti anche in Google e Apple Calendar."],
+  ["Incolla elenco", "Incolli gli esercizi, Movera riconosce serie, ripetizioni e recupero."],
+  ["Report", "L'andamento degli atleti in PDF o CSV."],
 ];
 
 const FAQ = [
@@ -36,17 +32,33 @@ const FAQ = [
 ];
 
 export default function Landing() {
-  // Lo stesso sport vale per la settimana e per la seduta registrata.
   const [sport, setSport] = useState(SPORTS[0]);
-  const { title, detail, unit, planned, done } = sport.log;
+  const root = useRef<HTMLDivElement>(null);
+
+  // I blocchi con data-reveal entrano una volta sola. Senza osservatore restano semplicemente visibili.
+  useEffect(() => {
+    const page = root.current;
+    if (!page || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        (e.target as HTMLElement).dataset.reveal = "in";
+        observer.unobserve(e.target);
+      }),
+      { rootMargin: "0px 0px -12% 0px" },
+    );
+    page.classList.add("reveals");
+    page.querySelectorAll("[data-reveal]").forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <div className="pista">
+    <div ref={root} className="pista">
       <a href="#contenuto" className="skip">Vai al contenuto</a>
       <header className="top">
         <Link to="/" className="brand">Movera</Link>
         <nav aria-label="Principale">
-          {[["Come funziona", "#settimana"], ["Prezzi", "#prezzi"], ["Domande", "#domande"]].map(([label, href]) => (
+          {[["Come funziona", "#giornata"], ["Prezzi", "#prezzi"], ["Domande", "#domande"]].map(([label, href]) => (
             <a key={href} href={href} className="top-section">{label}</a>
           ))}
           <Link to="/auth">Accedi</Link>
@@ -65,85 +77,38 @@ export default function Landing() {
           <ScreenField />
         </section>
 
-        <section className="intro">
-          <h2>Giulia ha un coach, un nutrizionista e un solo posto dove guardare</h2>
-          <p>
-            Il coach scrive la scheda. Il nutrizionista scrive il piano alimentare.
-            Lei apre il telefono e trova la giornata pronta. Giulia è un'atleta d'esempio, le schermate sono quelle di Movera.
-          </p>
+        <section id="giornata" className="day">
+          <h2 data-reveal="">Una giornata di Giulia, vista da chi la segue</h2>
+          <DayStory />
+          <p className="day-credit">Giulia è un'atleta d'esempio. Le schermate sono quelle di Movera.</p>
         </section>
 
         <section id="settimana" className="week">
-          <div className="week-copy">
+          <div className="week-copy" data-reveal="">
             <h2>Se cambia l'allenamento, cambia anche il piatto</h2>
             <p>
-              Il nutrizionista prepara una giornata ON e una OFF. Movera guarda il calendario e mostra quella giusta.
-              Cambia sport o tocca un giorno per provare. Dati d'esempio.
+              Movera guarda il calendario e mostra la giornata ON o OFF. Cambia sport o tocca un giorno. Dati d'esempio.
             </p>
           </div>
           <WeekExample sport={sport} onSport={setSport} />
         </section>
 
-        <section className="log">
-          <h2>Ogni serie resta scritta, accanto a quella prevista</h2>
-          <div className="log-table">
-            <table>
-              <caption><strong>{title}</strong> {detail}</caption>
-              <thead>
-                <tr><th scope="col">{unit}</th><th scope="col">Previsto</th><th scope="col">Fatto</th></tr>
-              </thead>
-              <tbody>
-                {done.map((value, i) => (
-                  <tr key={i}><th scope="row">{i + 1}</th><td>{planned}</td><td>{value === planned ? value : <mark>{value}</mark>}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p>Chili e ripetizioni in sala, metri e tempo sulla slitta, ritmo in corsa e in vasca. L'esempio segue lo sport scelto sopra: {sport.name}.</p>
-        </section>
-
-        <section className="morning">
-          <img src={metrics} alt="Le metriche di Giulia viste dal coach: peso 59,1 kg, 9360 passi, 4,5 ore di sonno, due ore in meno sui 7 giorni." width={840} height={1048} loading="lazy" />
-          <div>
-            <h2>Giulia ha dormito 4 ore e mezza. Lo sai prima di vederla</h2>
-            <p>Lei compila il check-in al mattino. Se qualcosa non va, il suo nome compare tra quelli da controllare. Prova a spostare i valori.</p>
-            <CheckInExample />
-          </div>
-        </section>
-
-        <section className="views">
-          <h2>Lo stesso piano, due permessi diversi</h2>
-          <figure>
-            <img src={coachDiet} alt="La scheda di Giulia vista dal coach, sulla sezione Nutrizione in sola lettura." width={840} height={1113} loading="lazy" />
-            <figcaption><strong>Il coach legge.</strong> Vede il piano attivo dell'atleta, ma non può modificarlo.</figcaption>
-          </figure>
-          <figure>
-            <img src={athleteDiet} alt="Il piano visto da Giulia: la settimana, la giornata di oggi e la lista della spesa." width={840} height={1113} loading="lazy" />
-            <figcaption><strong>L'atleta segue.</strong> Trova i pasti di oggi, i sostituti e la spesa. Lo scrive solo il nutrizionista.</figcaption>
-          </figure>
-        </section>
-
         <section className="sports">
-          <h2>{ALL_SPORTS.length} sport, scegli i tuoi</h2>
-          <p className="sport-run">{ALL_SPORTS.join(", ")}.</p>
-          <p>Indicali nel profilo: gli atleti ti trovano in vetrina per sport e città, oppure tra chi lavora online.</p>
-        </section>
-
-        <section className="tools">
-          <h2>Il lavoro che non rifai ogni settimana</h2>
+          <h2 data-reveal="">{ALL_SPORTS.length} sport, un solo modo di lavorare</h2>
+          <SportStrip />
           <dl>
-            {TOOLS.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}
+            {TOOLS.map(([name, text]) => <div key={name} data-reveal=""><dt>{name}</dt><dd>{text}</dd></div>)}
           </dl>
         </section>
 
         <section id="prezzi" className="prices">
-          <div>
+          <div data-reveal="">
             <h2>Provalo {TRIAL_DAYS} giorni, poi decidi</h2>
             <p>Tutte le funzioni in ogni piano. Prezzi al mese, IVA esclusa. Per gli atleti è gratis.</p>
           </div>
           <ul>
             {PLANS.map((p) => (
-              <li key={p.id}>
+              <li key={p.id} data-reveal="">
                 <h3>{p.name}</h3>
                 <p className="price">{p.euro} €</p>
                 <p>{PLAN_TEXT[p.id]}</p>
@@ -157,7 +122,7 @@ export default function Landing() {
         </section>
 
         <section id="domande" className="questions">
-          <h2>Prima di iniziare</h2>
+          <h2 data-reveal="">Prima di iniziare</h2>
           <div>
             {FAQ.map(([question, answer]) => (
               <details key={question}><summary>{question}</summary><p>{answer}</p></details>
@@ -168,7 +133,7 @@ export default function Landing() {
       </main>
 
       <footer className="end">
-        <h2>Invita il primo atleta. Basta la sua email</h2>
+        <h2 data-reveal="">Invita il primo atleta. Basta la sua email</h2>
         <Link to="/auth" state={SIGNUP} className="btn">Crea account gratis</Link>
         <div>
           <span>© {new Date().getFullYear()} Movera</span>

@@ -99,10 +99,54 @@ html:has(.pista) { scroll-padding-top: 4rem; }
   .pista .field-stage { height: calc(var(--w) * 1.9); }
 }
 
-/* Presentazione: una risposta breve, spostata dentro la pagina. */
-.pista .intro { display: grid; gap: 1.5rem; padding-block: clamp(4rem, 8vw, 8rem); }
-.pista .intro p { max-width: 36rem; font-size: 1.1875rem; }
-@media (min-width: 900px) { .pista .intro { padding-left: calc(var(--side) + 17vw); } .pista .intro h2 { max-width: 18ch; } }
+/* Ingressi allo scorrimento, una volta sola. */
+.pista.reveals [data-reveal] { opacity: 0; transform: translateY(1.5rem); transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out); }
+.pista.reveals [data-reveal="in"] { opacity: 1; transform: none; }
+.pista.reveals :is(li, dl > div):nth-child(2)[data-reveal] { transition-delay: 70ms; }
+.pista.reveals :is(li, dl > div):nth-child(3)[data-reveal] { transition-delay: 120ms; }
+.pista.reveals :is(li, dl > div):nth-child(4)[data-reveal] { transition-delay: 160ms; }
+
+/* La giornata: telefono fermo, testo che scorre, una schermata per passo. */
+.pista .day { padding-block: clamp(3.5rem, 7vw, 7rem) clamp(2rem, 4vw, 4rem); }
+.pista .day h2 { max-width: 17ch; }
+.pista .story-stage {
+  position: sticky; top: 4rem; z-index: 2; display: grid; justify-items: center; overflow: clip;
+  height: 58svh; padding-top: 1.25rem; margin-inline: calc(var(--side) * -1); background: var(--chalk);
+}
+.pista .story-phone {
+  --w: min(62vw, 17rem); position: relative; grid-area: 1 / 1; width: var(--w); height: calc(var(--w) * 2.05); overflow: hidden;
+  border: 0.4rem solid var(--ink); border-radius: 2rem; background: var(--chalk);
+}
+.pista .story-phone img { position: absolute; inset: 0; width: 100%; transition: transform 520ms var(--ease-out); }
+.pista .story-note {
+  grid-area: 1 / 1; align-self: end; z-index: 1; display: grid; gap: 0.125rem; margin-bottom: 1.5rem;
+  padding: 0.75rem 1.125rem; border-radius: 0.75rem; background: var(--yellow); line-height: 1.35;
+  animation: pista-note 460ms 160ms var(--ease-out) backwards;
+}
+@keyframes pista-note { from { opacity: 0; transform: translateY(1.25rem) scale(0.95); } }
+.pista .story-note strong { font-weight: 720; }
+.pista .reps { display: flex; gap: 0.375rem; margin-top: 0.25rem; }
+.pista .reps i { width: 2.25rem; border-radius: 0.375rem; background: var(--ink); color: #fff; font-style: normal; font-weight: 640; text-align: center; animation: pista-rep 280ms var(--ease-out) backwards; }
+.pista .reps i:nth-child(1) { animation-delay: 380ms; }
+.pista .reps i:nth-child(2) { animation-delay: 500ms; }
+.pista .reps i:nth-child(3) { animation-delay: 600ms; }
+.pista .reps i:nth-child(4) { animation-delay: 680ms; }
+@keyframes pista-rep { from { opacity: 0; transform: scale(0.9); } }
+.pista .story li { min-height: 32svh; padding-top: 1.5rem; }
+.pista .story li h3 { font-size: clamp(1.5rem, 2.8vw, 2.75rem); letter-spacing: -0.02em; line-height: 1.1; }
+.pista .story li p { margin-top: 0.75rem; max-width: 30rem; font-size: 1.125rem; }
+.pista .day-credit { color: hsl(var(--muted-foreground)); }
+@media (min-width: 900px) {
+  .pista .story { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; }
+  .pista .story-stage { order: 2; height: calc(100svh - 4rem); margin: 0; padding: 0; align-content: center; overflow: visible; }
+  .pista .story-phone { --w: min(21rem, calc((100svh - 8rem) / 2.05)); }
+  .pista .story-note { margin-bottom: 18%; font-size: 1.1875rem; padding: 1rem 1.5rem; }
+  .pista .story-note[data-side="right"] { justify-self: end; }
+  .pista .story-note[data-side="left"] { justify-self: start; }
+  .pista .story li { min-height: 78svh; padding: 0; display: flex; flex-direction: column; justify-content: center; transition: opacity 300ms ease; }
+  .pista .story li:last-child { min-height: calc(100svh - 4rem); }
+  .pista .story li[data-active="false"] { opacity: 0.35; }
+}
 
 /* La settimana */
 .pista .week { background: var(--ink); color: #fff; padding-block: clamp(2.5rem, 5vw, 5rem) clamp(3.5rem, 7vw, 7rem); }
@@ -119,9 +163,11 @@ html:has(.pista) { scroll-padding-top: 4rem; }
   display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
   min-width: 100%; min-height: 2.5rem; padding: 0.25rem 0.75rem; border-radius: 0.375rem;
   color: var(--ink); font-size: 1rem; font-weight: 600; line-height: 1.2;
-  animation: pista-run 260ms var(--ease-out);
+  transform-origin: left; animation: pista-run 520ms calc(var(--i) * 45ms - var(--i) * var(--i) * 2ms) var(--ease-out) backwards;
 }
-@keyframes pista-run { from { clip-path: inset(0 30% 0 0); opacity: 0.4; } to { clip-path: inset(0); opacity: 1; } }
+@keyframes pista-run { from { clip-path: inset(0 100% 0 0 round 0.375rem); } to { clip-path: inset(0 0 0 0 round 0.375rem); } }
+/* Le barre partono quando la settimana entra nello schermo. */
+.pista.reveals ol[data-reveal]:not([data-reveal="in"]) .session { animation: none; clip-path: inset(0 100% 0 0); }
 .pista .session-min { font-weight: 450; white-space: nowrap; }
 .pista .strength { background: var(--yellow); }
 .pista .endurance { background: #9ad8ff; }
@@ -148,65 +194,18 @@ html:has(.pista) { scroll-padding-top: 4rem; }
 
 @media (min-width: 768px) and (max-width: 899px) { .pista .lane { grid-template-columns: 6.5rem minmax(0, 1fr) 3rem; } }
 
-/* Seduta: numeri grandi, da leggere come un tabellone. */
-.pista .log { display: grid; gap: 2rem; padding-block: clamp(4rem, 9vw, 9rem); }
-.pista .log h2 { max-width: 20ch; }
-.pista .log > p { max-width: 36rem; }
-.pista table { width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
-.pista caption { text-align: left; padding-bottom: 1rem; }
-.pista thead th { font-weight: 500; font-size: 1rem; vertical-align: bottom; padding-bottom: 0.5rem; color: hsl(var(--muted-foreground)); }
-.pista tbody :is(th, td) { font-size: clamp(1.25rem, 3vw, 2.75rem); font-weight: 480; line-height: 1.3; padding-block: 0.15em; }
-.pista tbody td:last-child { font-weight: 720; }
-.pista mark { background: var(--yellow); color: inherit; padding-inline: 0.15em; margin-inline: -0.15em; border-radius: 0.1em; }
-.pista table :is(th, td):first-child { width: 22%; }
-.pista table :is(th, td):nth-child(2) { width: 39%; }
-@media (min-width: 900px) {
-  .pista .log { grid-template: "title title" auto "table text" auto / 2fr 1fr; column-gap: 4rem; align-items: end; }
-  .pista .log h2 { grid-area: title; }
-  .pista .log-table { min-height: 27rem; }
-}
+/* Sport e strumenti */
+.pista .sports { background: var(--yellow); padding-block: clamp(3.5rem, 6vw, 6rem); overflow: clip; }
+.pista .strip { margin: clamp(1.5rem, 3vw, 3rem) calc(var(--side) * -1); display: grid; gap: 0.25rem; }
+.pista .strip ul { display: flex; gap: 0.45em; width: max-content; padding-inline: var(--side); font-size: clamp(2.25rem, 6vw, 5.5rem); font-weight: 720; font-stretch: 112%; line-height: 1.12; letter-spacing: -0.025em; white-space: nowrap; will-change: transform; }
+.pista .strip ul:nth-child(2) { color: var(--floor); }
+.pista .sports dl { display: grid; gap: 1.25rem 2.5rem; }
+.pista .sports dt { font-size: 1.25rem; font-weight: 700; }
+.pista .sports dd { max-width: 22rem; }
+@media (min-width: 600px) { .pista .sports dl { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1100px) { .pista .sports dl { grid-template-columns: repeat(4, 1fr); } }
 
-/* Check-in */
-.pista .morning { display: grid; gap: 2.5rem; background: var(--mint); padding-block: clamp(3.5rem, 7vw, 7rem); }
-.pista .morning > img { border-radius: 0.75rem; }
-.pista .morning > div > p { margin-top: 1.25rem; max-width: 34rem; }
-.pista .checkin { display: grid; gap: 1.5rem; margin-top: 2rem; }
-.pista .checkin label { display: grid; grid-template-columns: 1fr auto; font-weight: 620; }
-.pista .checkin input { grid-column: 1 / -1; width: 100%; height: 2.75rem; accent-color: var(--floor); background: transparent; cursor: pointer; }
-.pista .alerts { background: var(--floor); color: #fff; border-radius: 0.75rem; padding: 1.5rem; min-height: 17rem; display: flex; flex-direction: column; }
-.pista .alerts ul { margin-block: 0.75rem 1.5rem; display: grid; gap: 0.625rem; }
-.pista .alerts > p { margin-top: auto; }
-@media (min-width: 900px) {
-  .pista .morning { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(2.5rem, 6vw, 6rem); align-items: center; }
-  .pista .checkin { grid-template-columns: 1fr 1fr; gap: 2.5rem; }
-}
-
-/* Due viste dello stesso piano */
-.pista .views { display: grid; gap: 2.5rem; padding-block: clamp(4rem, 9vw, 9rem); }
-.pista .views img { width: 100%; border-radius: 0.75rem; border: 1px solid hsl(var(--border)); }
-.pista .views figcaption { margin-top: 1rem; max-width: 26rem; }
-@media (min-width: 760px) {
-  .pista .views { grid-template-columns: 5fr 2fr 5fr; column-gap: 0; }
-  .pista .views h2 { grid-column: 1 / -1; max-width: 16ch; }
-  .pista .views figure:last-of-type { grid-column: 3; margin-top: clamp(0rem, 6vw, 6rem); }
-}
-
-.pista .sports { background: var(--yellow); padding-block: clamp(4rem, 8vw, 8rem); display: grid; gap: 1.75rem; }
-.pista .sport-run { font-size: clamp(1.5rem, 4vw, 4.25rem); font-weight: 700; font-stretch: 112%; line-height: 1.14; letter-spacing: -0.02em; }
-.pista .sports h2 { font-size: 1.25rem; letter-spacing: 0; }
-.pista .sports p:last-child { max-width: 36rem; }
-
-.pista .tools { display: grid; gap: 2.5rem; padding-block: clamp(4rem, 9vw, 9rem); }
-.pista .tools dl { display: grid; gap: 1.75rem; }
-.pista .tools dt { font-size: 1.25rem; font-weight: 700; }
-.pista .tools dd { max-width: 34rem; }
-@media (min-width: 900px) {
-  .pista .tools { grid-template-columns: 1fr 1.5fr; gap: 5rem; align-items: start; }
-  .pista .tools h2 { position: sticky; top: 7rem; }
-  .pista .tools dl > div { display: grid; grid-template-columns: 13rem 1fr; gap: 1.5rem; align-items: baseline; }
-}
-
-.pista .prices { background: #fff; display: grid; gap: 2.5rem; padding-block: clamp(4rem, 8vw, 8rem); }
+.pista .prices { background: #fff; display: grid; gap: 2.5rem; padding-block: clamp(3.5rem, 6vw, 6rem); }
 .pista .prices > div p { margin-top: 1rem; max-width: 36rem; }
 .pista .prices ul { display: grid; gap: 2rem; }
 .pista .prices li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.25rem 1.5rem; }
@@ -219,7 +218,7 @@ html:has(.pista) { scroll-padding-top: 4rem; }
   .pista .prices li > p:last-child { grid-column: auto; }
 }
 
-.pista .questions { display: grid; gap: 2rem; padding-block: clamp(4rem, 8vw, 8rem); }
+.pista .questions { display: grid; gap: 1.5rem; padding-block: clamp(3.5rem, 6vw, 6rem); }
 .pista .questions > div > p { margin-top: 1.5rem; }
 .pista .questions > div > p a { display: inline-block; padding-block: 0.375rem; font-weight: 640; text-decoration: underline; text-underline-offset: 0.25em; }
 .pista summary { cursor: pointer; padding-block: 0.875rem; font-size: 1.25rem; font-weight: 650; }
@@ -227,14 +226,17 @@ html:has(.pista) { scroll-padding-top: 4rem; }
 .pista details p { max-width: 40rem; padding-bottom: 1.25rem; }
 @media (min-width: 900px) { .pista .questions { grid-template-columns: 1fr 1.5fr; gap: 5rem; } }
 
-.pista .end { background: var(--floor); color: #fff; padding: clamp(4rem, 9vw, 9rem) var(--side) max(1.5rem, env(safe-area-inset-bottom)); }
+.pista .end { background: var(--floor); color: #fff; padding: clamp(3.5rem, 6vw, 6rem) var(--side) max(1.5rem, env(safe-area-inset-bottom)); }
 .pista .end h2 { font-size: clamp(2.25rem, 6vw, 6.5rem); line-height: 1; max-width: 14ch; margin-bottom: 2rem; }
-.pista .end > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; margin-top: clamp(4rem, 8vw, 8rem); font-size: 1rem; }
+.pista .end > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; margin-top: clamp(3rem, 5vw, 5rem); font-size: 1rem; }
 .pista .end nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
 .pista .end nav a { padding-block: 0.5rem; margin-block: -0.5rem; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pista .phone { transition: none; }
+  .pista .phone, .pista .story-phone img { transition: none; }
+  .pista.reveals [data-reveal] { opacity: 1; transform: none; transition: none; }
+  .pista .story-note, .pista .reps i { animation: none; }
+  .pista.reveals ol[data-reveal]:not([data-reveal="in"]) .session { clip-path: none; }
   .pista .phone[data-front="false"], .pista .session { animation: none; }
   .pista .btn:active, .pista .picker button:active { transform: none; }
 }

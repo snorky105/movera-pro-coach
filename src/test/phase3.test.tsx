@@ -1917,9 +1917,7 @@ describe("pagina iniziale", () => {
   it("cambia sport in tutta la pagina", async () => {
     open("/", []);
     within(await screen.findByRole("list", { name: "Settimana di Bodybuilding" })).getByText("Petto e tricipiti");
-    screen.getByRole("table", { name: /Panca piana/ });
     fireEvent.click(within(screen.getByRole("group", { name: "Sport della settimana d'esempio" })).getByRole("button", { name: "Hyrox" }));
-    screen.getByRole("table", { name: /Slitta in spinta/ });
     const week = within(screen.getByRole("list", { name: "Settimana di Hyrox" }));
     expect(week.getAllByRole("listitem")).toHaveLength(7);
     week.getByText("Simulazione, 4 stazioni");

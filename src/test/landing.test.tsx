@@ -43,12 +43,10 @@ describe("pagina iniziale", () => {
     expect(screen.getByRole("img", { name: /Il piano alimentare di Giulia/ })).toBeTruthy();
   });
 
-  it("aggiorna le segnalazioni quando cambia il check-in", () => {
+  it("racconta la giornata in quattro passi", () => {
     show();
-    const list = screen.getByRole("heading", { name: "Da controllare (3)" }).parentElement!;
-    expect(within(list).getByText("Fatica alta: 8/10")).toBeTruthy();
-    fireEvent.change(screen.getByRole("slider", { name: /Fatica/ }), { target: { value: "4" } });
-    expect(within(list).queryByText(/Fatica alta/)).toBeNull();
-    expect(within(list).getByRole("heading", { name: "Da controllare (2)" })).toBeTruthy();
+    const day = screen.getByRole("heading", { name: /Una giornata di Giulia/ }).parentElement!;
+    expect(within(day).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(day).getAllByRole("img")).toHaveLength(1);
   });
 });
