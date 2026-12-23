@@ -6,14 +6,19 @@ export const TRIAL_DAYS = 30;
 
 /** Copia per l'interfaccia di `billing_plans`, che è quella che conta. Un test verifica che coincidano. */
 export const PLANS = [
-  { id: "starter", name: "Starter", euro: 29, maxAthletes: 15, seats: 1 },
+  { id: "starter", name: "Starter", euro: 19, maxAthletes: 15, seats: 1 },
+  { id: "plus", name: "Plus", euro: 39, maxAthletes: 50, seats: 1 },
   { id: "pro", name: "Pro", euro: 59, maxAthletes: null, seats: 1 },
   { id: "studio", name: "Studio", euro: 149, maxAthletes: null, seats: 3 },
 ] as const;
+const planOf = (id: PlanId) => PLANS.find((p) => p.id === id)!;
+export type Interval = "month" | "year";
+/** Un anno costa quanto dieci mesi. */
+export const YEAR_MONTHS = 10;
 /** Studio: oltre ai professionisti compresi, `extra` euro l'uno e `discounted` dopo `discountAfter`. */
 export const STUDIO = { included: 3, extra: 39, discountAfter: 10, discounted: 29, max: 20 } as const;
 export const studioEuro = (seats: number) =>
-  PLANS[2].euro +
+  planOf("studio").euro +
   STUDIO.extra * Math.max(0, Math.min(seats, STUDIO.discountAfter) - STUDIO.included) +
   STUDIO.discounted * Math.max(0, seats - STUDIO.discountAfter);
 export type PlanId = (typeof PLANS)[number]["id"];
@@ -30,7 +35,7 @@ export type Billing = {
   members: number;
   trial_ends_at: string | null;
   has_customer: boolean;
-  subscription: { plan: PlanId; seats: number; status: string; current_period_end: string | null; cancel_at_period_end: boolean } | null;
+  subscription: { plan: PlanId; seats: number; interval?: Interval; status: string; current_period_end: string | null; cancel_at_period_end: boolean } | null;
   /** Studio di un collega di cui si fa parte. */
   studio: Invite | null;
   invites: Invite[];
@@ -46,5 +51,5 @@ export const daysLeft = (until: string | null, now = Date.now()) =>
 type Action = "checkout" | "change" | "portal" | "cancel";
 
 /** Chiama la funzione `billing`. I suoi errori sono già scritti per l'utente. */
-export const callBilling = (action: Action, plan?: PlanId, seats?: number) =>
-  callFunction<{ url?: string }>("billing", { action, plan, seats }, "I pagamenti non sono disponibili in questo momento. Riprova più tardi.");
+export const callBilling = (action: Action, plan?: PlanId, seats?: number, interval?: Interval) =>
+  callFunction<{ url?: string }>("billing", { action, plan, seats, interval }, "I pagamenti non sono disponibili in questo momento. Riprova più tardi.");

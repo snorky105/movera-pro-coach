@@ -11,6 +11,7 @@ import {
   LineChart,
   NotebookPen,
   CalendarDays,
+  Palette,
   Search,
   Shield,
   Store,
@@ -43,6 +44,7 @@ export const NAV: Record<AreaRole, NavGroup[]> = {
       label: "La tua attività",
       items: [
         { title: "Profilo Vetrina", url: "/app/coach/vetrina", icon: Store },
+        { title: "Il tuo marchio", url: "/app/coach/marchio", icon: Palette },
         { title: "Registro attività", url: "/app/coach/attivita", icon: History },
         { title: "Abbonamento", url: "/app/abbonamento", icon: CreditCard },
       ],
@@ -66,6 +68,7 @@ export const NAV: Record<AreaRole, NavGroup[]> = {
       label: "La tua attività",
       items: [
         { title: "Profilo Vetrina", url: "/app/nutrizione/vetrina", icon: Store },
+        { title: "Il tuo marchio", url: "/app/nutrizione/marchio", icon: Palette },
         { title: "Registro attività", url: "/app/nutrizione/attivita", icon: History },
         { title: "Abbonamento", url: "/app/abbonamento", icon: CreditCard },
       ],

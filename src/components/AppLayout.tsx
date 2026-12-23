@@ -2,12 +2,14 @@ import { Suspense, useEffect } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router-dom";
 import PageLoader from "@/components/PageLoader";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { useBrandTheme } from "@/components/BrandLine";
 import { BillingBanner } from "@/components/BillingBanner";
 import { AppSidebar } from "@/components/AppSidebar";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { NotificationBell } from "@/components/NotificationBell";
 import RoleSwitcher from "@/components/RoleSwitcher";
 import { TabBar } from "@/components/TabBar";
+import { useAuth } from "@/hooks/useAuth";
 
 /** Una pagina nuova si legge dall'inizio; con il tasto indietro si ritrova il punto di prima. */
 function useScrollToTop() {
@@ -20,6 +22,7 @@ function useScrollToTop() {
 
 export default function AppLayout() {
   useScrollToTop();
+  useBrandTheme(useAuth().activeRole === "atleta");
   return (
     <SidebarProvider>
       <a

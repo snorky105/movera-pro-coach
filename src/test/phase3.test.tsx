@@ -88,6 +88,7 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 import App from "@/App";
+import { mondayOf } from "@/lib/training";
 
 const today = toDay(new Date());
 const open = (path: string, roles: string[], tables: Record<string, unknown[]> = {}) => {
@@ -135,7 +136,7 @@ describe("abbonamento", () => {
     show({});
     expect(await screen.findByText("Prova gratuita: 20 giorni")).toBeInTheDocument();
     click("Scegli Pro");
-    await waitFor(() => expect(writes("invoke", "billing")[0]?.args).toEqual([{ action: "checkout", plan: "pro" }]));
+    await waitFor(() => expect(writes("invoke", "billing")[0]?.args).toEqual([{ action: "checkout", plan: "pro", interval: "month" }]));
   });
   it("Studio: si sceglie quanti professionisti e il prezzo si aggiorna", async () => {
     show({});
@@ -143,7 +144,7 @@ describe("abbonamento", () => {
     type("Professionisti, te compreso", "11");
     screen.getByText("451 €");
     click("Scegli Studio");
-    await waitFor(() => expect(writes("invoke", "billing")[0]?.args).toEqual([{ action: "checkout", plan: "studio", seats: 11 }]));
+    await waitFor(() => expect(writes("invoke", "billing")[0]?.args).toEqual([{ action: "checkout", plan: "studio", seats: 11, interval: "month" }]));
   });
   it("Studio: chi è già abbonato cambia il numero, mai sotto i colleghi inseriti", async () => {
     show({ source: "subscription", plan: "studio", members: 4, subscription: { plan: "studio", seats: 5, status: "active", current_period_end: "2027-01-10T10:00:00Z", cancel_at_period_end: false } });
@@ -153,7 +154,23 @@ describe("abbonamento", () => {
     type("Professionisti, te compreso", "6");
     click("Passa a 6 professionisti");
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Passa a 6 professionisti" }));
-    await waitFor(() => expect(writes("invoke", "billing")[0]?.args).toEqual([{ action: "change", plan: "studio", seats: 6 }]));
+    await waitFor(() => expect(writes("invoke", "billing")[0]?.args).toEqual([{ action: "change", plan: "studio", seats: 6, interval: "month" }]));
+  });
+  it("si può pagare un anno: due mesi gratis, anche da già abbonati", async () => {
+    show({});
+    await screen.findByText("39 €");
+    click("Ogni anno, 2 mesi gratis");
+    screen.getByText("390 €");
+    screen.getByText("Invece di 468 €");
+    click("Scegli Plus");
+    await waitFor(() => expect(writes("invoke", "billing")[0]?.args).toEqual([{ action: "checkout", plan: "plus", interval: "year" }]));
+    cleanup();
+    show({ source: "subscription", plan: "pro", subscription: { plan: "pro", seats: 1, interval: "month", status: "active", current_period_end: "2027-01-10T10:00:00Z", cancel_at_period_end: false } });
+    await screen.findByRole("button", { name: "Il tuo piano" });
+    click("Ogni anno, 2 mesi gratis");
+    click("Passa a pagamento annuale");
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Passa a pagamento annuale" }));
+    await waitFor(() => expect(writes("invoke", "billing").at(-1)?.args).toEqual([{ action: "change", plan: "pro", interval: "year" }]));
   });
   it("con troppi atleti Starter non si può scegliere", async () => {
     show({ athletes: 16 });
@@ -173,7 +190,7 @@ describe("abbonamento", () => {
     expect(writes("invoke", "billing")).toHaveLength(0);
     expect(await screen.findByText(/colleghi del tuo studio non saranno più coperti/)).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Passa a Pro" }));
-    await waitFor(() => expect(writes("invoke", "billing")[0].args).toEqual([{ action: "change", plan: "pro" }]));
+    await waitFor(() => expect(writes("invoke", "billing")[0].args).toEqual([{ action: "change", plan: "pro", interval: "month" }]));
   });
   it("l'avviso compare quando serve e mai agli atleti", async () => {
     show({ source: "expired" }, "/app/coach/atleti");
@@ -2052,4 +2069,78 @@ describe("app interna: allenamento di oggi, elenco atleti, scheda nell'indirizzo
     open("/app/coach/atleti/ath?scheda=anamnesi", ["coach"], { athlete_assignments: [linked("coaching")] });
     expect(await screen.findByRole("tab", { name: "Panoramica" })).toHaveAttribute("aria-selected", "true");
   });
+});
+
+describe("programma e marchio", () => {
+  const link = { id: "l1", status: "active", assignment_type: "coaching", athlete_id: "a1", professional_id: "me", athlete: { full_name: "Giulia Prova" } };
+  const exercise = { id: "e1", position: 0, exercise_name: "Panca piana", kind: "load", sets: 4, reps: "8", load_kg: null, distance_m: null, duration_s: null, rest: null, rest_seconds: null, rpe: null, techniques: [], technique_note: null, continues: false, video_url: null, video_path: null, notes: null, muscle: null, secondary_muscles: null };
+  const plan = (athlete_id: string) => ({
+    id: "p1", athlete_id, title: "Spinta", description: null, status: "active", owner: "professional", sport: null, start_date: null, end_date: null,
+    blocks: [{ id: "b1", position: 0, title: "Giorno A", notes: null, exercises: [exercise] }],
+  });
+  const cycle = (athlete_id: string) => ({
+    id: "c1", athlete_id, title: "Massa", goal: null, start_date: mondayOf(today),
+    mesocycles: [{ id: "m1", title: "Scarico", phase: "scarico", plan_id: "p1", note: "Tieni margine", weeks: [{ volume: 50, rpe: 6 }] }],
+  });
+
+  it("il coach crea un macrociclo con la scheda attiva già collegata", async () => {
+    open("/app/coach/atleti/a1?scheda=programma", ["coach"], { athlete_assignments: [link], workout_plans: [plan("a1")] });
+    fireEvent.click(await screen.findByRole("button", { name: "Nuovo macrociclo" }, { timeout: 15000 }));
+    click("Salva macrociclo");
+    expect(screen.getByRole("alert")).toHaveTextContent("Dai un titolo");
+    type("Titolo", "Massa invernale");
+    type("Accumulo, settimana 1: Serie, %", "70");
+    click("Salva macrociclo");
+    await waitFor(() => expect(writes("insert", "macrocycles")).toHaveLength(1));
+    const saved = writes("insert", "macrocycles")[0].args[0] as { mesocycles: { plan_id: string; weeks: unknown[] }[] };
+    expect(saved).toMatchObject({ athlete_id: "a1", title: "Massa invernale", start_date: mondayOf(today) });
+    expect(saved.mesocycles.map((m) => [m.plan_id, m.weeks.length])).toEqual([["p1", 4], ["p1", 3], ["p1", 1]]);
+    expect(saved.mesocycles[0].weeks[0]).toEqual({ volume: 70, rpe: 7 });
+  }, 30000);
+
+  it("il nutrizionista legge il programma ma non lo cambia", async () => {
+    open("/app/nutrizione/atleti/a1?scheda=programma", ["nutrizionista"], {
+      athlete_assignments: [{ ...link, assignment_type: "nutrition" }], workout_plans: [plan("a1")], macrocycles: [cycle("a1")],
+    });
+    expect(await screen.findByRole("heading", { name: "Massa" }, { timeout: 15000 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nuovo macrociclo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Modifica" })).toBeNull();
+    expect(await screen.findByRole("row", { name: /Petto/ })).toHaveTextContent("2");
+  }, 30000);
+
+  it("l'atleta trova le serie già ridotte, il nome del coach e i suoi colori", async () => {
+    open("/app/atleta/schede", ["atleta"], {
+      athlete_assignments: [{ ...link, athlete_id: "me", professional_id: "co" }], workout_plans: [plan("me")], macrocycles: [cycle("me")],
+      professional_brands: [{ user_id: "co", name: "Studio Forza", color: "#d61f1f", logo_path: null }],
+    });
+    expect(await screen.findByText("2 x 8, RPE 6", {}, { timeout: 15000 })).toBeInTheDocument();
+    expect(screen.getByText("Scarico, settimana 1 di 1")).toBeInTheDocument();
+    expect(screen.getAllByText("Studio Forza").length).toBeGreaterThan(0);
+    expect(document.documentElement.style.getPropertyValue("--primary")).toMatch(/^0 /);
+    cleanup();
+    expect(document.documentElement.style.getPropertyValue("--primary")).toBe("");
+  }, 30000);
+
+  it("il coach decide come contare le serie", async () => {
+    open("/app/coach/atleti/a1?scheda=programma", ["coach"], { athlete_assignments: [link], workout_plans: [plan("a1")] });
+    fireEvent.click(await screen.findByRole("button", { name: "Conteggio serie" }, { timeout: 15000 }));
+    fireEvent.click(screen.getByLabelText(/Solo il muscolo principale/));
+    type("Petto: serie minime", "10");
+    click("Salva conteggio");
+    expect(screen.getByRole("alert")).toHaveTextContent("Petto: scrivi un minimo e un massimo");
+    type("Petto: serie massime", "20");
+    click("Salva conteggio");
+    await waitFor(() => expect(writes("upsert", "volume_settings")[0]?.args[0]).toEqual({ user_id: "me", secondary: 0, muscles: {}, targets: { Petto: [10, 20] } }));
+  }, 30000);
+
+  it("il professionista salva nome e colore e carica il logo", async () => {
+    open("/app/coach/marchio", ["coach"], {});
+    type(await screen.findByLabelText("Nome", {}, { timeout: 15000 }).then(() => "Nome"), "Studio Forza");
+    type("Colore", "#ffee00");
+    expect(screen.getByText(/lo usiamo un po' più scuro/)).toBeInTheDocument();
+    click("Salva marchio");
+    await waitFor(() => expect(writes("upsert", "professional_brands")[0]?.args[0]).toEqual({ user_id: "me", name: "Studio Forza", color: "#ffee00" }));
+    fireEvent.change(screen.getByLabelText("Scegli il logo"), { target: { files: [new File(["x"], "l.png", { type: "image/png" })] } });
+    await waitFor(() => expect(writes("upsert", "professional_brands")[1]?.args[0]).toEqual({ user_id: "me", logo_path: expect.stringMatching(/^me\/logo-\d+$/) }));
+  }, 30000);
 });

@@ -26,7 +26,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useLinkedAthletes } from "@/hooks/useLinkedAthletes";
+import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
+import { pdfBrand } from "@/lib/brand";
 import { deliverFile } from "@/lib/download";
 import { fetchLinkedAthletes, fetchLinkedLogs } from "@/lib/linkedExport";
 import {
@@ -117,6 +119,7 @@ export function CoachExportDialog({ open, onOpenChange }: CoachExportDialogProps
     [athletes, athleteId, scope],
   );
 
+  const { user } = useAuth();
   const prepareExport = async () => {
     if (!selectedAthletes.length) {
       toast({ title: "Nessun atleta selezionato", description: "Seleziona un atleta.", variant: "destructive" });
@@ -150,10 +153,10 @@ export function CoachExportDialog({ open, onOpenChange }: CoachExportDialogProps
           : buildDailyCsv(selectedAthletes, logs);
         blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       } else {
-        const { buildDailyPdf, buildSummaryPdf } = await import("@/lib/coachExportPdf");
+        const [{ buildDailyPdf, buildSummaryPdf }, brand] = await Promise.all([import("@/lib/coachExportPdf"), pdfBrand(user?.id)]);
         blob = content === "summary"
-          ? buildSummaryPdf(selectedAthletes, logs, getRangeLabel(range))
-          : buildDailyPdf(selectedAthletes, logs, getRangeLabel(range));
+          ? buildSummaryPdf(selectedAthletes, logs, getRangeLabel(range), brand)
+          : buildDailyPdf(selectedAthletes, logs, getRangeLabel(range), brand);
       }
 
       setPrepared({ blob, filename, format });

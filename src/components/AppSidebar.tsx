@@ -14,12 +14,15 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { BrandMark } from "@/components/BrandLine";
 import { Wordmark } from "@/components/Wordmark";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { initialsOf } from "@/components/Initials";
 import { useAuth } from "@/hooks/useAuth";
+import { menuBrand, useMyBrands } from "@/hooks/useMyBrands";
 import { useToast } from "@/hooks/use-toast";
+import { logoUrl } from "@/lib/brand";
 import { isActivePath, NAV } from "@/lib/navigation";
 import { ROLE_LABELS } from "@/lib/roles";
 
@@ -31,6 +34,7 @@ export function AppSidebar() {
   const { user, activeRole, fullName, avatarUrl, signOut } = useAuth();
   const { toast } = useToast();
   const groups = activeRole ? NAV[activeRole] : [];
+  const brand = menuBrand(useMyBrands(activeRole === "atleta"));
 
   // Sul telefono il menu copre la pagina: scelta la voce, si chiude.
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
@@ -53,7 +57,14 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
       <SidebarHeader className="px-4 py-5">
         <NavLink to="/app" className="flex items-center gap-2.5 group">
-          <Wordmark short={collapsed} className="text-xl text-sidebar-foreground" />
+          {brand && !collapsed ? (
+            <span className="min-w-0 space-y-1.5 text-sidebar-foreground">
+              <BrandMark className="text-lg" name={brand.name} logo={brand.logo_path && logoUrl(brand.logo_path)} />
+              <span className="block text-xs">con <Wordmark /></span>
+            </span>
+          ) : (
+            <Wordmark short={collapsed} className="text-xl text-sidebar-foreground" />
+          )}
         </NavLink>
       </SidebarHeader>
 

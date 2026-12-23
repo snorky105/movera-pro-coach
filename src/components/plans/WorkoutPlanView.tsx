@@ -81,8 +81,10 @@ function ExerciseItem({ group, render }: { group: Exercise[]; render?: RenderExe
 }
 
 /** Contenuto di una scheda, o di un modello, in sola lettura. `renderExercise` aggiunge contenuti sotto ogni esercizio, `volume` le serie settimanali, `pick` mostra un giorno alla volta. */
-export function WorkoutPlanView({ plan, renderExercise, volume = false, pick = false }: {
+export function WorkoutPlanView({ plan, renderExercise, volume = false, pick = false, athleteId }: {
   plan: { blocks: BlockData[] };
+  /** Di chi è la scheda: decide con quali regole si contano le serie. */
+  athleteId?: string;
   volume?: boolean;
   pick?: boolean;
   renderExercise?: RenderExercise;
@@ -111,7 +113,7 @@ export function WorkoutPlanView({ plan, renderExercise, volume = false, pick = f
         </section>
         );
       })}
-      {volume && <VolumeSummary blocks={plan.blocks} />}
+      {volume && <VolumeSummary blocks={plan.blocks} athleteId={athleteId} />}
     </div>
   );
 }

@@ -957,6 +957,11 @@ select pg_temp.ok(billing_athlete_count('c0000000-0000-0000-0000-0000000026a1') 
               and pg_temp.rows('a0000000-0000-0000-0000-000000002601', $q$update athlete_assignments set status = 'paused'$q$) = 1
               and pg_temp.rows('a0000000-0000-0000-0000-000000002601', $q$update athlete_assignments set status = 'active'$q$) = 1, 'Starter si ferma a 15 atleti, le pause non liberano posti');
 select pg_temp.as_backend();
+update billing_accounts set plan = 'plus', billing_interval = 'year' where user_id = 'c0000000-0000-0000-0000-0000000026a1';
+select pg_temp.ok((select max_athletes from billing_state('c0000000-0000-0000-0000-0000000026a1')) = 50
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000026a1', $q$select 1 where my_billing()->'subscription'->>'interval' = 'year'$q$) = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000026a1', $q$select invite_athlete('b16@x', 'coaching')$q$) = 1, 'Plus arriva a 50 atleti e si può pagare all''anno');
+select pg_temp.as_backend();
 update billing_accounts set plan = 'pro', status = 'past_due' where user_id = 'c0000000-0000-0000-0000-0000000026a1';
 select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-000000002650', $q$update athlete_assignments set status = 'active'$q$) = 1
               and pg_temp.denied('c0000000-0000-0000-0000-0000000026a1', $q$select studio_add_member('memb@x')$q$)
@@ -1260,6 +1265,65 @@ select pg_temp.ok(pg_temp.chk($q$select true$q$) and pg_temp.rows('a0000000-0000
 select pg_temp.ok(pg_temp.try('a0000000-0000-0000-0000-0000000034a1', 'select withdraw_health_consent()') like 'OK:%'
               and pg_temp.denied('a0000000-0000-0000-0000-0000000034a1', $q$insert into shopping_lists (athlete_id, from_day, to_day) values ('a0000000-0000-0000-0000-0000000034a1', current_date + 7, current_date + 13)$q$)
               and pg_temp.rows('d0000000-0000-0000-0000-0000000034a1', 'select 1 from nutrition_days') = 0, 'senza consenso: l''atleta non registra e i professionisti non leggono');
+
+-- 35. Macrocicli, conteggio dei volumi e marchio del professionista
+select pg_temp.as_backend();
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
+  ('c0000000-0000-0000-0000-0000000035a1', 'c35@x', now(), '{"role":"coach","full_name":"Carla"}'),
+  ('c0000000-0000-0000-0000-0000000035a2', 'c35b@x', now(), '{"role":"coach"}'),
+  ('d0000000-0000-0000-0000-0000000035a1', 'd35@x', now(), '{"role":"nutrizionista"}'),
+  ('a0000000-0000-0000-0000-0000000035a1', 'a35@x', now(), '{"role":"atleta"}'),
+  ('a0000000-0000-0000-0000-0000000035a2', 'a35b@x', now(), '{"role":"atleta"}');
+insert into health_consents (user_id, version) values ('a0000000-0000-0000-0000-0000000035a1', health_consent_version());
+insert into athlete_assignments (athlete_id, professional_id, assignment_type, status) values
+  ('a0000000-0000-0000-0000-0000000035a1', 'c0000000-0000-0000-0000-0000000035a1', 'coaching', 'active'),
+  ('a0000000-0000-0000-0000-0000000035a1', 'd0000000-0000-0000-0000-0000000035a1', 'nutrition', 'active');
+create function pg_temp.cycle35(_athlete text, _weeks text default '[{"volume":100,"rpe":7},{"volume":50,"rpe":null}]', _phase text default 'accumulo') returns text language sql as $$
+  select format('insert into macrocycles (athlete_id, title, start_date, mesocycles) values (%L, ''Massa35'', current_date, %L)', _athlete,
+    format('[{"id":"35000000-0000-0000-0000-000000000001","title":"Accumulo","phase":"%s","plan_id":null,"note":null,"weeks":%s}]', _phase, _weeks)) $$;
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000035a1', pg_temp.cycle35('a0000000-0000-0000-0000-0000000035a1')) = 1
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000035a1', pg_temp.cycle35('a0000000-0000-0000-0000-0000000035a2'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000035a2', pg_temp.cycle35('a0000000-0000-0000-0000-0000000035a1'))
+              and pg_temp.denied('d0000000-0000-0000-0000-0000000035a1', pg_temp.cycle35('a0000000-0000-0000-0000-0000000035a1'))
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000035a1', pg_temp.cycle35('a0000000-0000-0000-0000-0000000035a1')), 'macrocicli: li scrive solo il coach dell''atleta');
+select pg_temp.ok(pg_temp.rows('a0000000-0000-0000-0000-0000000035a1', 'select 1 from macrocycles') = 1
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000035a1', 'select 1 from macrocycles') = 1
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000035a2', 'select 1 from macrocycles') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000035a2', 'select 1 from macrocycles') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000035a1', $q$update macrocycles set title = 'x'$q$) = 0
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000035a1', 'delete from macrocycles') = 0, 'macrocicli: atleta e nutrizionista leggono soltanto, gli estranei nulla');
+select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000035a1', pg_temp.cycle35('a0000000-0000-0000-0000-0000000035a1', '[]'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000035a1', pg_temp.cycle35('a0000000-0000-0000-0000-0000000035a1', '[{"volume":500}]'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000035a1', pg_temp.cycle35('a0000000-0000-0000-0000-0000000035a1', '[{"rpe":8}]'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000035a1', pg_temp.cycle35('a0000000-0000-0000-0000-0000000035a1', '[{"volume":100,"rpe":11}]'))
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000035a1', pg_temp.cycle35('a0000000-0000-0000-0000-0000000035a1', '[{"volume":100}]', 'x')), 'macrocicli: settimane e fasi non valide rifiutate');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000035a1', $q$insert into volume_settings (secondary, muscles, targets) values (0.3, '{"Tricipiti":0.2}', '{"Petto":[10,20]}')$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000035a1', 'select 1 from volume_settings') = 1
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000035a1', 'select 1 from volume_settings') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000035a2', 'select 1 from volume_settings') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000035a1', 'update volume_settings set secondary = 1') = 0
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000035a1', 'insert into volume_settings (secondary) values (1)')
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000035a2', $q$insert into volume_settings (user_id) values ('d0000000-0000-0000-0000-0000000035a1')$q$), 'volumi: li decide il coach, li legge solo il suo atleta');
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000035a1', $q$insert into professional_brands (name, color, logo_path) values ('Studio Carla', '#aa2200', 'c0000000-0000-0000-0000-0000000035a1/logo-1')$q$) = 1
+              and pg_temp.rows('d0000000-0000-0000-0000-0000000035a1', $q$insert into professional_brands (name) values ('Dieta Dora')$q$) = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000035a1', 'select 1 from professional_brands') = 2
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000035a2', 'select 1 from professional_brands') = 0
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000035a2', 'select 1 from professional_brands') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000035a1', $q$update professional_brands set name = 'x'$q$) = 0
+              and pg_temp.denied('a0000000-0000-0000-0000-0000000035a1', $q$insert into professional_brands (name) values ('x')$q$), 'marchio: lo cambia il professionista, lo vede chi è seguito da lui');
+select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000035a1', $q$update professional_brands set logo_path = 'c0000000-0000-0000-0000-0000000035a2/logo-1'$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000035a1', $q$update professional_brands set logo_path = 'https://altro.example/x.png'$q$)
+              and pg_temp.denied('c0000000-0000-0000-0000-0000000035a1', $q$update professional_brands set color = 'red;background:url(x)'$q$), 'marchio: logo solo dalla propria cartella, colore solo esadecimale');
+select pg_temp.as_backend();
+update athlete_assignments set status = 'paused' where professional_id = 'c0000000-0000-0000-0000-0000000035a1';
+select pg_temp.ok(pg_temp.rows('c0000000-0000-0000-0000-0000000035a1', 'select 1 from macrocycles') = 0
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000035a1', 'select 1 from professional_brands') = 1
+              and pg_temp.rows('a0000000-0000-0000-0000-0000000035a1', $q$select 1 from (select export_my_data() as d) x where jsonb_array_length(d -> 'macrocycles') = 1$q$) = 1, 'collegamento in pausa: il coach non legge più, l''atleta conserva la copia');
+select pg_temp.as_backend();
+update athlete_assignments set status = 'active' where professional_id = 'c0000000-0000-0000-0000-0000000035a1';
+update billing_accounts set trial_ends_at = now() - interval '1 day' where user_id = 'c0000000-0000-0000-0000-0000000035a1';
+select pg_temp.ok(pg_temp.denied('c0000000-0000-0000-0000-0000000035a1', $q$update macrocycles set title = 'x'$q$)
+              and pg_temp.rows('c0000000-0000-0000-0000-0000000035a1', 'select 1 from macrocycles') = 1, 'macrocicli: abbonamento scaduto, sola lettura');
 
 \echo ''
 \echo '== TUTTI I TEST SUPERATI =='

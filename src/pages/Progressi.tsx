@@ -8,9 +8,11 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { LinkedAthlete } from "@/hooks/useLinkedAthletes";
+import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { useToday } from "@/hooks/useToday";
 import { addDays, formatDate } from "@/lib/dates";
+import { pdfBrand } from "@/lib/brand";
 import { exportElementPdf } from "@/lib/exportPdf";
 import { formatNumber } from "@/lib/numbers";
 import { fetchRosterCheckIns } from "@/lib/roster";
@@ -81,6 +83,7 @@ function Overview({ athletes, onSelect }: { athletes: LinkedAthlete[]; onSelect:
 }
 
 function AthleteProgressDetail({ athlete }: { athlete: LinkedAthlete }) {
+  const { user } = useAuth();
   const report = useRef<HTMLDivElement>(null);
   const today = useToday();
   const [exporting, setExporting] = useState(false);
@@ -89,7 +92,9 @@ function AthleteProgressDetail({ athlete }: { athlete: LinkedAthlete }) {
     if (!report.current) return;
     setExporting(true);
     try {
-      await exportElementPdf(report.current, `progressi-${today}.pdf`);
+      await exportElementPdf(report.current, `progressi-${today}.pdf`, {
+        title: athlete.name, subtitle: `Progressi al ${formatDate(today)}`, brand: await pdfBrand(user?.id),
+      });
       toast({ title: "PDF esportato" });
     } catch (e) {
       console.error(e);

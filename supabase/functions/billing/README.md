@@ -4,6 +4,8 @@
 - `stripe-webhook`: riceve gli avvisi di Stripe, rilegge l'abbonamento e aggiorna `billing_accounts`.
 - Piani e limiti stanno in `billing_plans`. I prezzi, l'IVA 22% e la pagina di gestione vengono creati in Stripe da soli alla prima richiesta.
 
+Il prezzo annuale è dieci volte quello mensile (`YEAR_MONTHS` in `_shared/stripe.ts`, uguale in `src/lib/billing.ts`).
+
 Se cambia un importo: nuova migrazione su `billing_plans` e `PLANS`/`STUDIO` in `src/lib/billing.ts`. Chi è già abbonato resta al prezzo vecchio.
 
 ## Configurazione, per ogni ambiente

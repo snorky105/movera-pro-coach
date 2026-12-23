@@ -34,6 +34,7 @@ const AthleteTeam = lazy(() => import("./pages/AthleteTeam"));
 const AthleteWorkouts = lazy(() => import("./pages/AthleteWorkouts"));
 const Explore = lazy(() => import("./pages/Explore"));
 const Showcase = lazy(() => import("./pages/Showcase"));
+const Marchio = lazy(() => import("./pages/Marchio"));
 const Progressi = lazy(() => import("./pages/Progressi"));
 const Calendario = lazy(() => import("./pages/Calendario"));
 const Account = lazy(() => import("./pages/Account"));
@@ -85,6 +86,7 @@ const App = () => (
                 <Route path="atleti" element={<Atleti />} />
                 <Route path="atleti/:athleteId" element={<AthleteProfile />} />
                 <Route path="vetrina" element={<Showcase />} />
+                <Route path="marchio" element={<Marchio />} />
                 <Route path="attivita" element={<Activity />} />
                 <Route path="schede" element={<Schede />} />
                 <Route path="modelli" element={<Modelli />} />
@@ -97,6 +99,7 @@ const App = () => (
                 <Route path="atleti" element={<Atleti />} />
                 <Route path="atleti/:athleteId" element={<AthleteProfile />} />
                 <Route path="vetrina" element={<Showcase />} />
+                <Route path="marchio" element={<Marchio />} />
                 <Route path="attivita" element={<Activity />} />
                 <Route path="piani" element={<Nutrizione />} />
                 <Route path="modelli" element={<ModelliPiano />} />

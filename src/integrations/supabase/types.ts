@@ -721,6 +721,51 @@ export type Database = {
           },
         ]
       }
+      macrocycles: {
+        Row: {
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          goal: string | null
+          id: string
+          mesocycles: Json
+          start_date: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          created_at?: string
+          created_by?: string | null
+          goal?: string | null
+          id?: string
+          mesocycles: Json
+          start_date: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          created_at?: string
+          created_by?: string | null
+          goal?: string | null
+          id?: string
+          mesocycles?: Json
+          start_date?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "macrocycles_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           actor_id: string | null
@@ -1189,6 +1234,39 @@ export type Database = {
         }
         Relationships: []
       }
+      professional_brands: {
+        Row: {
+          color: string | null
+          logo_path: string | null
+          name: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string | null
+          logo_path?: string | null
+          name?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          color?: string | null
+          logo_path?: string | null
+          name?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professional_brands_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recipes: {
         Row: {
           created_at: string
@@ -1369,6 +1447,7 @@ export type Database = {
       }
       billing_accounts: {
         Row: {
+          billing_interval: string
           cancel_at_period_end: boolean
           created_at: string
           current_period_end: string | null
@@ -1803,6 +1882,39 @@ export type Database = {
           subject?: string
         }
         Relationships: []
+      }
+      volume_settings: {
+        Row: {
+          muscles: Json
+          secondary: number
+          targets: Json
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          muscles?: Json
+          secondary?: number
+          targets?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          muscles?: Json
+          secondary?: number
+          targets?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "volume_settings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       wearable_connections: {
         Row: {

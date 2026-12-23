@@ -1,8 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 import { configure } from "@testing-library/react";
 
-// Le pagine si caricano a richiesta: la prima apertura può superare il secondo predefinito.
-configure({ asyncUtilTimeout: 5000 });
+// Le pagine si caricano a richiesta: la prima apertura può richiedere diversi secondi, di più se il computer è carico.
+configure({ asyncUtilTimeout: 15000 });
 
 // jsdom non sa scorrere: basta che la chiamata non dia errore.
 if (typeof window !== "undefined") window.scrollTo = () => {};

@@ -53,7 +53,7 @@ describe("pagamento", () => {
   it("prezzo, IVA e utente sono decisi dal server", async () => {
     const { service, post } = setup();
     expect(await service.checkout("u1", "a@x.it", "starter")).toBe("https://checkout.stripe.com/x");
-    expect(Object.fromEntries(post("prices")!)).toMatchObject({ unit_amount: "2900", currency: "eur", "recurring[interval]": "month", tax_behavior: "exclusive" });
+    expect(Object.fromEntries(post("prices")!)).toMatchObject({ unit_amount: "1900", currency: "eur", "recurring[interval]": "month", tax_behavior: "exclusive" });
     expect(Object.fromEntries(post("tax_rates")!)).toMatchObject({ percentage: "22", inclusive: "false" });
     const session = Object.fromEntries(post("checkout/sessions")!);
     expect(session).toMatchObject({
@@ -87,6 +87,32 @@ describe("pagamento", () => {
     await expect(setup({ athletes: 16 }).service.checkout("u1", "a@x.it", "starter")).rejects.toThrow(/16 atleti/);
     await expect(setup({ athletes: 16 }).service.checkout("u1", "a@x.it", "pro")).resolves.toBeTruthy();
     await expect(setup({ account: null }).service.checkout("u1", "a@x.it", "pro")).rejects.toThrow(/solo per coach/);
+  });
+});
+
+describe("pagamento annuale", () => {
+  it("costa dieci mesi, con un prezzo Stripe tutto suo", async () => {
+    const { service, post } = setup();
+    await service.checkout("u1", "a@x.it", "plus", undefined, "year");
+    expect(Object.fromEntries(post("prices")!)).toMatchObject({ unit_amount: "39000", "recurring[interval]": "year", lookup_key: "movera_plus_year_39000" });
+  });
+  it("Studio: anche i colleghi in più e lo sconto", async () => {
+    const { service, post } = setup();
+    await service.checkout("u1", "a@x.it", "studio", 12, "year");
+    expect(Object.fromEntries(post("prices")!)).toMatchObject({
+      "tiers[0][flat_amount]": "149000", "tiers[1][unit_amount]": "39000", "tiers[2][unit_amount]": "29000", lookup_key: "movera_studio_year_149000_39000_29000",
+    });
+  });
+  it("salva ogni quanto si paga e rifiuta altri intervalli", async () => {
+    const item = { id: "si_1", current_period_end: 1800000000, price: { lookup_key: "movera_plus_year_39000" } };
+    const { service, saved } = setup({ subs: [sub({ items: { data: [item] } })] });
+    await service.sync("sub_1");
+    expect(saved[0]).toMatchObject({ plan: "plus", billing_interval: "year" });
+    await expect(setup().service.checkout("u1", "a@x.it", "pro", undefined, "week")).rejects.toThrow(/ogni mese o ogni anno/);
+  });
+  it("Plus si ferma a 50 atleti", async () => {
+    await expect(setup({ athletes: 50 }).service.checkout("u1", "a@x.it", "plus")).resolves.toBeTruthy();
+    await expect(setup({ athletes: 51 }).service.checkout("u1", "a@x.it", "plus")).rejects.toThrow(/51 atleti/);
   });
 });
 
@@ -204,11 +230,11 @@ describe("configurazione e interfaccia", () => {
     expect([daysLeft(null), daysLeft("2026-01-01", Date.parse("2026-02-01")), daysLeft("2026-01-03", Date.parse("2026-01-01T12:00Z"))]).toEqual([0, 0, 2]);
   });
   it("i piani mostrati coincidono con quelli del database", () => {
-    const files = import.meta.glob<string>("/supabase/migrations/*_{billing,studio_seats}.sql", { query: "?raw", import: "default", eager: true });
+    const files = import.meta.glob<string>("/supabase/migrations/*_{billing,studio_seats,plans_and_yearly}.sql", { query: "?raw", import: "default", eager: true });
     const sql = Object.values(files).join("\n").replace(/\r/g, "");
     expect(sql).toContain(
-      `amount_cents = ${PLANS[2].euro * 100}, seats = ${STUDIO.included}, extra_cents = ${STUDIO.extra * 100},\n  discount_after = ${STUDIO.discountAfter}, discount_cents = ${STUDIO.discounted * 100}, max_seats = ${STUDIO.max} where id = 'studio'`,
+      `amount_cents = ${PLANS.find((p) => p.id === "studio")!.euro * 100}, seats = ${STUDIO.included}, extra_cents = ${STUDIO.extra * 100},\n  discount_after = ${STUDIO.discountAfter}, discount_cents = ${STUDIO.discounted * 100}, max_seats = ${STUDIO.max} where id = 'studio'`,
     );
-    for (const p of PLANS.slice(0, 2)) expect(sql).toContain(`('${p.id}', '${p.name}', ${p.euro * 100}, ${p.maxAthletes}, ${p.seats})`);
+    for (const p of PLANS.filter((p) => p.id !== "studio")) expect(sql).toContain(`('${p.id}', '${p.name}', ${p.euro * 100}, ${p.maxAthletes}, ${p.seats})`);
   });
 });

@@ -8,6 +8,7 @@ import { MetricsPanel } from "@/components/MetricsPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { PrivateNotes } from "@/components/PrivateNotes";
 import { NutritionPlans } from "@/components/plans/NutritionPlans";
+import { CyclePanel } from "@/components/cycles/CyclePanel";
 import { WorkoutPlans } from "@/components/plans/WorkoutPlans";
 import { SportPanel } from "@/components/sport/SportPanel";
 import { Button } from "@/components/ui/button";
@@ -101,7 +102,7 @@ const ReadOnly = () => (
 function ProfileTabs({ athleteId, isCoach }: { athleteId: string; isCoach: boolean }) {
   const [params, setParams] = useSearchParams();
   const first = isCoach ? "panoramica" : "andamento";
-  const tabs = ["panoramica", "andamento", "allenamento", "sport", "nutrizione", "diario", "anamnesi", "note"]
+  const tabs = ["panoramica", "andamento", "allenamento", "programma", "sport", "nutrizione", "diario", "anamnesi", "note"]
     .filter((t) => t !== (isCoach ? "anamnesi" : "panoramica"));
   const wanted = params.get("scheda") ?? first;
   const tab = tabs.includes(wanted) ? wanted : first;
@@ -119,6 +120,7 @@ function ProfileTabs({ athleteId, isCoach }: { athleteId: string; isCoach: boole
         {isCoach && <ScrollTabsTrigger value="panoramica">Panoramica</ScrollTabsTrigger>}
         <ScrollTabsTrigger value="andamento">Andamento</ScrollTabsTrigger>
         <ScrollTabsTrigger value="allenamento">Allenamento{!isCoach && <ReadOnly />}</ScrollTabsTrigger>
+        <ScrollTabsTrigger value="programma">Programma{!isCoach && <ReadOnly />}</ScrollTabsTrigger>
         <ScrollTabsTrigger value="sport">Sport{!isCoach && <ReadOnly />}</ScrollTabsTrigger>
         <ScrollTabsTrigger value="nutrizione">Nutrizione{isCoach && <ReadOnly />}</ScrollTabsTrigger>
         <ScrollTabsTrigger value="diario">Diario alimentare</ScrollTabsTrigger>
@@ -137,6 +139,7 @@ function ProfileTabs({ athleteId, isCoach }: { athleteId: string; isCoach: boole
       )}
       <TabsContent value="andamento"><MetricsPanel athleteId={athleteId} /></TabsContent>
       <TabsContent value="allenamento"><WorkoutPlans athleteId={athleteId} editable={isCoach} /></TabsContent>
+      <TabsContent value="programma"><CyclePanel athleteId={athleteId} editable={isCoach} /></TabsContent>
       <TabsContent value="sport"><SportPanel athleteId={athleteId} canTest={isCoach} /></TabsContent>
       <TabsContent value="nutrizione"><NutritionPlans athleteId={athleteId} editable={!isCoach} /></TabsContent>
       <TabsContent value="diario"><FoodDiary athleteId={athleteId} /></TabsContent>

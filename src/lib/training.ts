@@ -5,11 +5,9 @@ import { MUSCLES, musclesOf, normalizeName, type Muscle } from "@/lib/muscles";
 import { formatNumber } from "@/lib/numbers";
 import { fetchAll, unwrap } from "@/lib/query";
 import { setLogsKey } from "@/lib/setLogs";
+import { DEFAULT_RULES, type VolumeRules } from "@/lib/volumeRules";
 
 /* ---------- Serie per muscolo ---------- */
-
-/** Un muscolo secondario conta mezza serie: convenzione diffusa, non una misura esatta. */
-const SECONDARY_SET = 0.5;
 
 type CountedExercise = {
   exercise_name: string;
@@ -20,8 +18,8 @@ type CountedExercise = {
 };
 export type Volume = { sets: Partial<Record<Muscle, number>>; unknown: string[] };
 
-/** Serie per muscolo; `unknown` sono gli esercizi di forza senza muscolo. */
-export function volumeOf(exercises: CountedExercise[]): Volume {
+/** Serie per muscolo; `unknown` sono gli esercizi di forza senza muscolo. `rules` è come conta il coach. */
+export function volumeOf(exercises: CountedExercise[], rules: VolumeRules = DEFAULT_RULES): Volume {
   const sets: Volume["sets"] = {};
   const unknown = new Set<string>();
   const add = (m: Muscle, n: number) => (sets[m] = (sets[m] ?? 0) + n);
@@ -32,7 +30,10 @@ export function volumeOf(exercises: CountedExercise[]): Volume {
     const worked = musclesOf(e);
     if (worked) {
       add(worked.primary, count);
-      worked.secondary.forEach((m) => add(m, count * SECONDARY_SET));
+      worked.secondary.forEach((m) => {
+        const share = rules.muscles[m] ?? rules.secondary;
+        if (share) add(m, count * share);
+      });
     } else if (e.kind === "load") unknown.add(name);
   }
   return { sets, unknown: [...unknown] };
@@ -125,7 +126,7 @@ export const mondayOf = (day: string) => addDays(day, -((new Date(`${day}T00:00:
 type KnownExercise = Omit<CountedExercise, "sets"> & { id: string };
 
 /** Serie fatte per muscolo. Se l'esercizio della scheda è poi cambiato, vale il nome registrato allora. */
-export function doneVolume(logs: TrainingLog[], exercises: KnownExercise[]): Volume {
+export function doneVolume(logs: TrainingLog[], exercises: KnownExercise[], rules?: VolumeRules): Volume {
   const byId = new Map(exercises.map((e) => [e.id, e]));
   return volumeOf(
     logs
@@ -135,6 +136,7 @@ export function doneVolume(logs: TrainingLog[], exercises: KnownExercise[]): Vol
         const same = e && normalizeName(e.exercise_name) === normalizeName(l.exercise_name);
         return same ? { ...e, sets: 1 } : { exercise_name: l.exercise_name, kind: e?.kind ?? "load", sets: 1 };
       }),
+    rules,
   );
 }
 

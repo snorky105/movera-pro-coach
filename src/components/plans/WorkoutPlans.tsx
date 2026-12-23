@@ -15,6 +15,7 @@ import { usePlanAccess } from "@/hooks/usePlanAccess";
 import { useSports } from "@/hooks/useSports";
 import { useToday } from "@/hooks/useToday";
 import { toast } from "@/hooks/use-toast";
+import { cyclesKey, fetchCycles, planAt, weekAt } from "@/lib/cycles";
 import { addDays, formatDate } from "@/lib/dates";
 import { activeFirst, fetchWorkoutPlans, plansKey, type WorkoutPlan } from "@/lib/plans";
 import { describeSets, fetchSetLogs, lastSession, setLogsKey } from "@/lib/setLogs";
@@ -47,8 +48,12 @@ export function WorkoutPlans({ athleteId, editable = false, activeOnly = false }
     queryFn: () => fetchSetLogs(athleteId, since),
   });
 
+  // All'atleta le serie arrivano già adattate alla settimana del suo programma.
+  const cycles = useQuery({ queryKey: cyclesKey(athleteId), queryFn: () => fetchCycles(athleteId), enabled: access.own });
+  const week = access.own && cycles.data ? weekAt(cycles.data, today) : undefined;
+
   if (error) return <LoadError error={error} />;
-  if (isPending || (access.own && logs.isPending)) return <Skeleton className="h-60" />;
+  if (isPending || (access.own && (logs.isPending || cycles.isPending))) return <Skeleton className="h-60" />;
   const plans = activeFirst(access.visible(data)).filter((p) => !activeOnly || p.status === "active");
 
   // Chi ha già una scheda in corso apre la pagina per allenarsi, non per crearne un'altra.
@@ -79,6 +84,7 @@ export function WorkoutPlans({ athleteId, editable = false, activeOnly = false }
     <div className="space-y-5">
       {!last && create}
       {logs.error && <p className="text-sm text-destructive">Serie eseguite non disponibili: {logs.error.message}</p>}
+      {cycles.error && <p className="text-sm text-destructive">Programma non disponibile: le serie sono quelle della scheda. {cycles.error.message}</p>}
       {plans.length === 0 && (
         <p className="py-10 text-center text-sm text-muted-foreground">
           {activeOnly
@@ -118,13 +124,14 @@ export function WorkoutPlans({ athleteId, editable = false, activeOnly = false }
           {access.own && p.status === "active" && logs.data ? (
             <WorkoutSession
               athleteId={athleteId}
-              plan={p}
+              plan={planAt(p, week)}
               logs={logs.data}
               onRest={(exercise, seconds) => setRest(startRest(exercise, seconds))}
             />
           ) : (
             <WorkoutPlanView
               plan={p}
+              athleteId={athleteId}
               volume
               pick
               renderExercise={(e) => {

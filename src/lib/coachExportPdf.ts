@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import type { PdfBrand, Rgb } from "@/lib/brand";
 import { formatDuration } from "@/lib/effort";
 import {
   calculateAthleteStats,
@@ -10,8 +11,6 @@ import {
   type CoachDailyLog,
 } from "./coachExport";
 
-type Rgb = [number, number, number];
-
 const INK: Rgb = [27, 30, 32];
 const MUTED: Rgb = [103, 110, 114];
 const LIME: Rgb = [190, 242, 69];
@@ -20,25 +19,36 @@ const LIGHT: Rgb = [244, 246, 242];
 const BORDER: Rgb = [220, 224, 218];
 const WHITE: Rgb = [255, 255, 255];
 
-function addHeader(doc: jsPDF, title: string, subtitle: string) {
-  doc.setFillColor(...INK);
-  doc.rect(0, 0, doc.internal.pageSize.getWidth(), 28, "F");
-  doc.setFillColor(...LIME);
-  doc.rect(0, 27, doc.internal.pageSize.getWidth(), 1, "F");
-  doc.setTextColor(...LIME);
+/** Fascia in alto: con il marchio del professionista, se l'ha scelto, altrimenti quella di Movera. */
+export function addHeader(doc: jsPDF, title: string, subtitle: string, brand?: PdfBrand | null) {
+  const width = doc.internal.pageSize.getWidth();
+  doc.setFillColor(...(brand?.color ?? INK));
+  doc.rect(0, 0, width, 28, "F");
+  if (!brand?.color) {
+    doc.setFillColor(...LIME);
+    doc.rect(0, 27, width, 1, "F");
+  }
+  doc.setTextColor(...(brand ? WHITE : LIME));
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
-  doc.text("MOVERA / COACH REPORT", 14, 10);
+  doc.text(brand ? (brand.name ?? "") : "MOVERA / COACH REPORT", 14, 10);
   doc.setTextColor(...WHITE);
   doc.setFontSize(16);
   doc.text(title, 14, 20);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
-  doc.setTextColor(210, 214, 208);
-  doc.text(subtitle, doc.internal.pageSize.getWidth() - 14, 20, { align: "right" });
+  doc.text(subtitle, width - 14, 23, { align: "right" });
+  if (brand?.logo) {
+    const h = Math.min(11, 40 / brand.logo.ratio);
+    const w = h * brand.logo.ratio;
+    // Su bianco: il logo può essere di qualsiasi colore.
+    doc.setFillColor(...WHITE);
+    doc.roundedRect(width - 16 - w, 4, w + 2, h + 2, 1, 1, "F");
+    doc.addImage(brand.logo.data, "PNG", width - 15 - w, 5, w, h);
+  }
 }
 
-function addFooters(doc: jsPDF) {
+function addFooters(doc: jsPDF, brand?: PdfBrand | null) {
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page += 1) {
     doc.setPage(page);
@@ -49,7 +59,7 @@ function addFooters(doc: jsPDF) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7);
     doc.setTextColor(...MUTED);
-    doc.text("Generato da Movera", 14, height - 7);
+    doc.text(brand?.name ? `${brand.name}, con Movera` : "Generato da Movera", 14, height - 7);
     doc.text(`Pagina ${page} di ${pages}`, width - 14, height - 7, { align: "right" });
   }
 }
@@ -220,10 +230,11 @@ export function buildSummaryPdf(
   athletes: CoachAthlete[],
   logs: CoachDailyLog[],
   rangeLabel: string,
+  brand?: PdfBrand | null,
 ) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const generated = new Date().toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
-  addHeader(doc, "Report statistiche atleti", rangeLabel);
+  addHeader(doc, "Report statistiche atleti", rangeLabel, brand);
 
   const totalVolume = logs.reduce(
     (sum, log) => sum + (log.trained && typeof log.volume_kg === "number" ? log.volume_kg : 0),
@@ -275,7 +286,7 @@ export function buildSummaryPdf(
     const athleteLogs = logs.filter((log) => log.athlete_id === athlete.id);
     const stats = calculateAthleteStats(athleteLogs);
     doc.addPage();
-    addHeader(doc, athlete.full_name, rangeLabel);
+    addHeader(doc, athlete.full_name, rangeLabel, brand);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
@@ -327,7 +338,7 @@ export function buildSummaryPdf(
     });
   });
 
-  addFooters(doc);
+  addFooters(doc, brand);
   return doc.output("blob");
 }
 
@@ -335,9 +346,10 @@ export function buildDailyPdf(
   athletes: CoachAthlete[],
   logs: CoachDailyLog[],
   rangeLabel: string,
+  brand?: PdfBrand | null,
 ) {
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  addHeader(doc, "Registro giornaliero atleti", rangeLabel);
+  addHeader(doc, "Registro giornaliero atleti", rangeLabel, brand);
   const athleteById = new Map(athletes.map((athlete) => [athlete.id, athlete]));
   const sortedLogs = [...logs].sort((a, b) => {
     const nameA = athleteById.get(a.athlete_id)?.full_name ?? "";
@@ -368,6 +380,6 @@ export function buildDailyPdf(
     margin: { left: 14, right: 14, bottom: 18 },
   });
 
-  addFooters(doc);
+  addFooters(doc, brand);
   return doc.output("blob");
 }

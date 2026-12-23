@@ -5,7 +5,7 @@ import { ScreenField } from "@/components/landing/ScreenField";
 import { ALL_SPORTS, SPORTS } from "@/components/landing/sports";
 import { SportStrip } from "@/components/landing/SportStrip";
 import { WeekExample } from "@/components/landing/WeekExample";
-import { PLANS, STUDIO, TRIAL_DAYS, type PlanId } from "@/lib/billing";
+import { PLANS, STUDIO, TRIAL_DAYS, YEAR_MONTHS, type PlanId } from "@/lib/billing";
 import "./landing.css";
 
 /** Apre la pagina di accesso direttamente sulla registrazione. */
@@ -13,12 +13,16 @@ const SIGNUP = { tab: "signup" };
 
 const PLAN_TEXT: Record<PlanId, string> = {
   starter: "Un professionista, fino a 15 atleti",
+  plus: "Un professionista, fino a 50 atleti",
   pro: "Un professionista, atleti senza limite",
   studio: `${STUDIO.included} professionisti, atleti senza limite. Ogni collega in più costa ${STUDIO.extra} €, ${STUDIO.discounted} € dall'undicesimo`,
 };
 
 const TOOLS = [
   ["Modelli", "Una scheda scritta una volta, assegnata a più atleti insieme."],
+  ["Mesocicli e macrocicli", "Decidi le serie di ogni settimana. L'atleta le trova già ridotte o aumentate nella scheda."],
+  ["Volumi", "Serie per muscolo, previste e fatte. Scegli tu quanto contano i muscoli secondari."],
+  ["Il tuo marchio", "Nome, logo e colore tuoi nell'app dell'atleta e sui PDF, in tutti i piani."],
   ["Calendario", "Allenamenti e appuntamenti anche in Google e Apple Calendar."],
   ["Incolla elenco", "Incolli gli esercizi, Movera riconosce serie, ripetizioni e recupero."],
   ["Report", "L'andamento degli atleti in PDF o CSV."],
@@ -104,7 +108,7 @@ export default function Landing() {
         <section id="prezzi" className="prices">
           <div data-reveal="">
             <h2>Provalo {TRIAL_DAYS} giorni, poi decidi</h2>
-            <p>Tutte le funzioni in ogni piano. Prezzi al mese, IVA esclusa. Per gli atleti è gratis.</p>
+            <p>Tutte le funzioni in ogni piano. Prezzi al mese, IVA esclusa. Se paghi un anno, {12 - YEAR_MONTHS} mesi sono gratis. Per gli atleti Movera non costa nulla.</p>
           </div>
           <ul>
             {PLANS.map((p) => (

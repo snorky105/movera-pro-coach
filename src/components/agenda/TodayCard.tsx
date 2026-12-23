@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToday } from "@/hooks/useToday";
 import { CALENDAR_KEY, fetchAppointments, fetchPlanned, isCurrent, plannedTitle } from "@/lib/agenda";
+import { cyclesKey, fetchCycles, planAt, weekAt } from "@/lib/cycles";
 import { addDays, formatDate, toDay } from "@/lib/dates";
 import { groupExercises } from "@/lib/exerciseGroups";
 import { fetchWorkoutPlans, plansKey, type WorkoutExercise } from "@/lib/plans";
@@ -37,14 +38,17 @@ export function TodayCard({ athleteId }: { athleteId: string }) {
   const since = addDays(today, -60);
   const logs = useQuery({ queryKey: [...setLogsKey(athleteId), since], queryFn: () => fetchSetLogs(athleteId, since) });
 
+  const cycles = useQuery({ queryKey: cyclesKey(athleteId), queryFn: () => fetchCycles(athleteId) });
+
   const error = agenda.error ?? plans.error ?? logs.error;
   if (error) return <p className="mb-6 text-sm text-destructive">Agenda non disponibile: {error.message}</p>;
-  if (!agenda.data || !plans.data || !logs.data) return <Skeleton className="mb-6 h-72" />;
+  if (!agenda.data || !plans.data || !logs.data || cycles.isPending) return <Skeleton className="mb-6 h-72" />;
 
   const { planned, appointments } = agenda.data;
   const active = plans.data.filter((p) => p.status === "active");
   const due = planned.find((p) => p.day === today);
-  const plan = active.find((p) => p.id === due?.plan_id) ?? active[0];
+  const written = active.find((p) => p.id === due?.plan_id) ?? active[0];
+  const plan = written && planAt(written, weekAt(cycles.data ?? [], today));
   const { block } = plan ? suggestBlock(plan, planned, logs.data, today) : { block: undefined };
   const groups = block ? (groupExercises(block.exercises) as WorkoutExercise[][]) : [];
   const progress = groups.map((g) => progressOf(g, logs.data, today));

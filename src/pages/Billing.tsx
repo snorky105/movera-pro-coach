@@ -12,7 +12,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useBilling } from "@/hooks/useBilling";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { PLANS, STUDIO, billingKey, callBilling, daysLeft, planName, studioEuro, type Billing as BillingData, type PlanId } from "@/lib/billing";
+import { PLANS, STUDIO, YEAR_MONTHS, billingKey, callBilling, daysLeft, planName, studioEuro, type Billing as BillingData, type Interval, type PlanId } from "@/lib/billing";
 import { formatDate } from "@/lib/dates";
 import { unwrap } from "@/lib/query";
 import { Page } from "@/components/Page";
@@ -42,7 +42,7 @@ export default function Billing() {
           {!data.studio && <Plans data={data} />}
           {data.source === "subscription" && data.plan === "studio" && <Team seats={data.subscription!.seats} />}
           <p className="text-sm text-muted-foreground">
-            Prezzi al mese, IVA 22% esclusa. I pagamenti sono gestiti da Stripe: Movera non vede e non conserva i dati della carta.
+            Prezzi IVA 22% esclusa. I pagamenti sono gestiti da Stripe: Movera non vede e non conserva i dati della carta.
           </p>
         </div>
       )}
@@ -62,8 +62,8 @@ function useRefresh() {
 /** Apre una pagina di Stripe (pagamento o gestione). */
 function useStripePage() {
   return useMutation({
-    mutationFn: async ({ action, plan, seats }: { action: "checkout" | "portal"; plan?: PlanId; seats?: number }) => {
-      const { url } = await callBilling(action, plan, seats);
+    mutationFn: async ({ action, plan, seats, interval }: { action: "checkout" | "portal"; plan?: PlanId; seats?: number; interval?: Interval }) => {
+      const { url } = await callBilling(action, plan, seats, interval);
       if (!url) throw new Error("Pagina di pagamento non disponibile. Riprova.");
       window.location.assign(url);
     },
@@ -150,82 +150,101 @@ function Plans({ data }: { data: BillingData }) {
   const stripe = useStripePage();
   const sub = data.subscription;
   const change = useMutation({
-    mutationFn: ({ plan, seats }: { plan: PlanId; seats?: number }) => callBilling("change", plan, seats),
+    mutationFn: ({ plan, seats }: { plan: PlanId; seats?: number }) => callBilling("change", plan, seats, interval),
     onSuccess: (_d, { plan, seats }) => {
       toast({ title: `Ora hai il piano ${planName(plan)}${seats ? ` per ${seats} professionisti` : ""}` });
       setPicked(null);
+      setEvery(null);
     },
     onError,
     onSettled: refresh,
   });
   const busy = stripe.isPending || change.isPending;
   const [picked, setPicked] = useState<number | null>(null);
+  const [every, setEvery] = useState<Interval | null>(null);
+  const paidEvery = sub?.interval ?? "month";
+  const interval = every ?? (sub ? paidEvery : "month");
+  const yearly = interval === "year";
+  const months = yearly ? YEAR_MONTHS : 1;
   const minSeats = Math.max(STUDIO.included, data.members + 1);
   const studioSeats = picked ?? (sub?.plan === "studio" ? sub.seats : minSeats);
 
   return (
-    <section aria-label="Piani" className="grid gap-4 md:grid-cols-3">
-      {PLANS.map((p) => {
-        const isStudio = p.id === "studio";
-        const seats = isStudio ? studioSeats : undefined;
-        const isCurrent = sub?.plan === p.id && (!isStudio || sub.seats === studioSeats);
-        const target = isStudio && sub?.plan === p.id ? `${studioSeats} professionisti` : p.name;
-        const tooSmall = p.maxAthletes !== null && data.athletes > p.maxAthletes;
-        return (
-          <Card key={p.id} className={`flex flex-col gap-4 p-6 ${sub?.plan === p.id ? "border-primary" : "border-border/60"}`}>
-            <div>
-              <h3 className="font-display text-lg font-bold">{p.name}</h3>
-              <p><span className="font-display text-3xl font-bold">{isStudio ? studioEuro(studioSeats) : p.euro} €</span> al mese</p>
-            </div>
-            <ul className="flex-1 space-y-1 text-sm text-muted-foreground">
-              <li>{p.maxAthletes ? `Fino a ${p.maxAthletes} atleti` : "Atleti senza limite"}</li>
-              <li>{isStudio ? `${STUDIO.included} professionisti compresi, poi ${STUDIO.extra} € l'uno e ${STUDIO.discounted} € dall'undicesimo` : "1 professionista"}</li>
-              <li>Tutte le funzioni</li>
-            </ul>
-            {isStudio && (
-              <div className="space-y-1">
-                <label htmlFor="studio-seats" className="text-sm font-medium">Professionisti, te compreso</label>
-                <select
-                  id="studio-seats"
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  value={studioSeats}
-                  disabled={busy}
-                  onChange={(e) => setPicked(Number(e.target.value))}
-                >
-                  {Array.from({ length: STUDIO.max - minSeats + 1 }, (_, i) => minSeats + i).map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-                <p className="text-xs text-muted-foreground">
-                  Siete più di {STUDIO.max}? <Link to="/contatti" className="underline underline-offset-4">Contattaci</Link>
-                </p>
+    <section aria-label="Piani" className="space-y-4">
+      <div role="group" aria-label="Ogni quanto paghi" className="flex flex-wrap gap-2">
+        {([["month", "Ogni mese"], ["year", "Ogni anno, 2 mesi gratis"]] as const).map(([id, label]) => (
+          <Button key={id} variant={interval === id ? "default" : "outline"} aria-pressed={interval === id} disabled={busy} onClick={() => setEvery(id)}>
+            {label}
+          </Button>
+        ))}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {PLANS.map((p) => {
+          const isStudio = p.id === "studio";
+          const seats = isStudio ? studioSeats : undefined;
+          const samePlan = sub?.plan === p.id && (!isStudio || sub.seats === studioSeats);
+          const isCurrent = samePlan && paidEvery === interval;
+          const target = samePlan ? (yearly ? "pagamento annuale" : "pagamento mensile")
+            : isStudio && sub?.plan === p.id ? `${studioSeats} professionisti` : p.name;
+          const monthly = isStudio ? studioEuro(studioSeats) : p.euro;
+          const tooSmall = p.maxAthletes !== null && data.athletes > p.maxAthletes;
+          return (
+            <Card key={p.id} className={`flex flex-col gap-4 p-6 ${sub?.plan === p.id ? "border-primary" : "border-border/60"}`}>
+              <div>
+                <h3 className="font-display text-lg font-bold">{p.name}</h3>
+                <p><span className="font-display text-3xl font-bold">{yearly ? monthly * YEAR_MONTHS : monthly} €</span> {yearly ? "all'anno" : "al mese"}</p>
+                {yearly && <p className="text-sm text-muted-foreground">Invece di {monthly * 12} €</p>}
               </div>
-            )}
-            {isCurrent ? (
-              <Button variant="outline" disabled>Il tuo piano</Button>
-            ) : tooSmall ? (
-              <p className="text-sm text-muted-foreground">Segui {data.athletes} atleti: serve un piano più grande.</p>
-            ) : sub ? (
-              <ConfirmButton
-                variant="outline"
-                disabled={busy}
-                aria-label={`Passa a ${target}`}
-                title={isStudio ? `Passare a Studio per ${studioSeats} professionisti?` : `Passare al piano ${p.name}?`}
-                description={
-                  "Il cambio è immediato. Se costa di più paghi subito la differenza per i giorni restanti, se costa meno la scaliamo dal prossimo pagamento." +
-                  (sub.plan === "studio" && !isStudio ? " I colleghi del tuo studio non saranno più coperti." : "")
-                }
-                confirmLabel={`Passa a ${target}`}
-                onConfirm={() => change.mutate({ plan: p.id, seats })}
-              >
-                Passa a {target}
-              </ConfirmButton>
-            ) : (
-              <Button disabled={busy} aria-label={`Scegli ${p.name}`} onClick={() => stripe.mutate({ action: "checkout", plan: p.id, seats })}>
-                Scegli {p.name}
-              </Button>
-            )}
-          </Card>
-        );
-      })}
+              <ul className="flex-1 space-y-1 text-sm text-muted-foreground">
+                <li>{p.maxAthletes ? `Fino a ${p.maxAthletes} atleti` : "Atleti senza limite"}</li>
+                <li>{isStudio ? `${STUDIO.included} professionisti compresi, poi ${STUDIO.extra * months} € l'uno e ${STUDIO.discounted * months} € dall'undicesimo` : "1 professionista"}</li>
+                <li>Tutte le funzioni, con il tuo logo e i tuoi colori</li>
+              </ul>
+              {isStudio && (
+                <div className="space-y-1">
+                  <label htmlFor="studio-seats" className="text-sm font-medium">Professionisti, te compreso</label>
+                  <select
+                    id="studio-seats"
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    value={studioSeats}
+                    disabled={busy}
+                    onChange={(e) => setPicked(Number(e.target.value))}
+                  >
+                    {Array.from({ length: STUDIO.max - minSeats + 1 }, (_, i) => minSeats + i).map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                  <p className="text-xs text-muted-foreground">
+                    Siete più di {STUDIO.max}? <Link to="/contatti" className="underline underline-offset-4">Contattaci</Link>
+                  </p>
+                </div>
+              )}
+              {isCurrent ? (
+                <Button variant="outline" disabled>Il tuo piano</Button>
+              ) : tooSmall ? (
+                <p className="text-sm text-muted-foreground">Segui {data.athletes} atleti: serve un piano più grande.</p>
+              ) : sub ? (
+                <ConfirmButton
+                  variant="outline"
+                  disabled={busy}
+                  aria-label={`Passa a ${target}`}
+                  title={samePlan ? `Passare al ${target}?` : isStudio ? `Passare a Studio per ${studioSeats} professionisti?` : `Passare al piano ${p.name}?`}
+                  description={
+                    "Il cambio è immediato. Se costa di più paghi subito la differenza, se costa meno la scaliamo dai prossimi pagamenti." +
+                    (sub.plan === "studio" && !isStudio ? " I colleghi del tuo studio non saranno più coperti." : "")
+                  }
+                  confirmLabel={`Passa a ${target}`}
+                  onConfirm={() => change.mutate({ plan: p.id, seats })}
+                >
+                  Passa a {target}
+                </ConfirmButton>
+              ) : (
+                <Button disabled={busy} aria-label={`Scegli ${p.name}`} onClick={() => stripe.mutate({ action: "checkout", plan: p.id, seats, interval })}>
+                  Scegli {p.name}
+                </Button>
+              )}
+            </Card>
+          );
+        })}
+      </div>
     </section>
   );
 }

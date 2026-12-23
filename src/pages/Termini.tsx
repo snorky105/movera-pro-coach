@@ -38,7 +38,7 @@ export default function Termini() {
         <ul className="list-disc list-inside space-y-2 text-muted-foreground marker:text-primary">
           <li>Per gli atleti Movera è gratuito. Gli abbonamenti sono per coach, preparatori e nutrizionisti che agiscono per la propria attività professionale.</li>
           <li>La prova gratuita dura 30 giorni, senza carta. Alla fine, se non scegli un piano, l'account passa in sola lettura.</li>
-          <li>Gli abbonamenti sono mensili, si pagano in anticipo e si rinnovano da soli. Se ti abboni durante la prova, il primo pagamento parte alla sua fine.</li>
+          <li>Gli abbonamenti sono mensili o annuali, a tua scelta: si pagano in anticipo e si rinnovano da soli per lo stesso periodo. Se ti abboni durante la prova, il primo pagamento parte alla sua fine.</li>
           <li>Puoi disdire quando vuoi dalla pagina Abbonamento: il piano resta attivo fino alla fine del periodo pagato.</li>
           <li>Se cambi piano o numero di professionisti, la differenza è calcolata sui giorni restanti. Non sono previsti altri rimborsi per periodi usati in parte.</li>
           <li>I prezzi sono IVA esclusa. I pagamenti sono gestiti da Stripe.</li>

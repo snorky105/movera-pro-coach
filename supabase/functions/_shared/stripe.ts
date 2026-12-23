@@ -41,6 +41,10 @@ type Subscription = {
   items: { data: { id: string; quantity?: number; current_period_end?: number; price: { lookup_key: string | null } }[] };
 };
 
+/** Ogni quanto si paga. Un anno costa quanto dieci mesi. */
+export type Interval = "month" | "year";
+const YEAR_MONTHS = 10;
+
 /** Errore con un testo da mostrare all'utente. */
 export class UserError extends Error {}
 
@@ -141,9 +145,12 @@ export function billing(config: Config, http: Http = fetch) {
   };
 
   /** Prezzo del piano: creato alla prima richiesta. L'importo è nella chiave, così se cambia se ne crea uno nuovo. */
-  const price = async (p: Plan): Promise<string> => {
+  const price = async (base: Plan, interval: Interval): Promise<string> => {
+    const yearly = interval === "year";
+    const total = (cents: number | null) => (cents === null ? null : cents * (yearly ? YEAR_MONTHS : 1));
+    const p = { ...base, amount_cents: total(base.amount_cents)!, extra_cents: total(base.extra_cents), discount_cents: total(base.discount_cents) };
     const tiered = p.extra_cents !== null;
-    const key = ["movera", p.id, p.amount_cents, ...(tiered ? [p.extra_cents, p.discount_cents] : [])].join("_");
+    const key = ["movera", p.id, ...(yearly ? ["year"] : []), p.amount_cents, ...(tiered ? [p.extra_cents, p.discount_cents] : [])].join("_");
     const { data } = await stripe("GET", "prices", { lookup_keys: [key], active: true });
     if (data[0]) return data[0].id;
     const created = await stripe("POST", "prices", {
@@ -159,7 +166,7 @@ export function billing(config: Config, http: Http = fetch) {
           ],
         }
         : { unit_amount: p.amount_cents }),
-      recurring: { interval: "month" },
+      recurring: { interval },
       tax_behavior: "exclusive",
       lookup_key: key,
       product_data: { name: `Movera ${p.name}` },
@@ -194,13 +201,14 @@ export function billing(config: Config, http: Http = fetch) {
     // La chiusura di un vecchio abbonamento non deve toccare quello nuovo.
     if (acc.stripe_subscription_id && acc.stripe_subscription_id !== sub.id && !LIVE.includes(sub.status)) return;
     const item = sub.items.data[0];
-    const planId = /^movera_([a-z]+)(?:_\d+)+$/.exec(item?.price.lookup_key ?? "")?.[1];
+    const [, planId, yearly] = /^movera_([a-z]+)(_year)?(?:_\d+)+$/.exec(item?.price.lookup_key ?? "") ?? [];
     if (!planId) throw new Error(`abbonamento ${sub.id}: prezzo non riconosciuto`);
     const end = item.current_period_end ?? sub.current_period_end;
     await update(userId, {
       stripe_subscription_id: sub.id,
       plan: planId,
       seats: item.quantity ?? 1,
+      billing_interval: yearly ? "year" : "month",
       status: sub.status,
       current_period_end: end ? new Date(end * 1000).toISOString() : null,
       cancel_at_period_end: sub.cancel_at_period_end || !!sub.cancel_at,
@@ -232,6 +240,12 @@ export function billing(config: Config, http: Http = fetch) {
     return created.id;
   };
 
+  const intervalOf = (every: unknown): Interval => {
+    if (every === undefined || every === "month") return "month";
+    if (every === "year") return "year";
+    throw new UserError("Scegli se pagare ogni mese o ogni anno.");
+  };
+
   const page = `${config.appUrl}/app/abbonamento`;
   return {
     sync,
@@ -242,7 +256,8 @@ export function billing(config: Config, http: Http = fetch) {
     },
 
     /** Pagina di pagamento di Stripe. La prova residua resta gratuita. */
-    async checkout(userId: string, email: string, planId: unknown, seats?: unknown) {
+    async checkout(userId: string, email: string, planId: unknown, seats?: unknown, every?: unknown) {
+      const interval = intervalOf(every);
       const acc = await account(userId);
       const { chosen, quantity } = await plan(userId, planId, seats);
       const customerId = await customer(acc, email);
@@ -263,7 +278,7 @@ export function billing(config: Config, http: Http = fetch) {
         managed_payments: { enabled: false },
         customer: customerId,
         locale: "it",
-        line_items: [{ price: await price(chosen), quantity, tax_rates: [await vat()] }],
+        line_items: [{ price: await price(chosen, interval), quantity, tax_rates: [await vat()] }],
         billing_address_collection: "required",
         tax_id_collection: { enabled: true },
         customer_update: { name: "auto", address: "auto" },
@@ -281,15 +296,16 @@ export function billing(config: Config, http: Http = fetch) {
       return session.url as string;
     },
 
-    /** Cambio immediato di piano o di professionisti: si paga o si scala solo la differenza. */
-    async change(userId: string, planId: unknown, seats?: unknown) {
+    /** Cambio immediato di piano, professionisti o frequenza: si paga o si scala solo la differenza. */
+    async change(userId: string, planId: unknown, seats?: unknown, every?: unknown) {
+      const interval = intervalOf(every);
       const acc = await account(userId);
       const sub = await current(acc);
       if (sub.status !== "active" && sub.status !== "trialing")
         throw new UserError("C'è un pagamento in sospeso: aggiorna la carta da \"Pagamenti e fatture\", poi cambia piano.");
       const { chosen, quantity } = await plan(userId, planId, seats);
       await save(await stripe("POST", `subscriptions/${sub.id}`, {
-        items: [{ id: sub.items.data[0].id, price: await price(chosen), quantity, tax_rates: [await vat()] }],
+        items: [{ id: sub.items.data[0].id, price: await price(chosen, interval), quantity, tax_rates: [await vat()] }],
         proration_behavior: "always_invoice",
         payment_behavior: "error_if_incomplete",
       }));

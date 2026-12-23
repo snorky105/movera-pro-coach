@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToday } from "@/hooks/useToday";
+import { useVolumeRules } from "@/hooks/useVolumeRules";
 import { CALENDAR_KEY, fetchPlanned } from "@/lib/agenda";
+import { atWeek, cyclesKey, fetchCycles, weekAt } from "@/lib/cycles";
 import { addDays, formatDate } from "@/lib/dates";
 import { formatNumber } from "@/lib/numbers";
 import { fetchWorkoutPlans, plansKey, type WorkoutPlan } from "@/lib/plans";
@@ -23,6 +25,7 @@ import {
   type Metric,
   type TrainingLog,
 } from "@/lib/training";
+import { rulesText } from "@/lib/volumeRules";
 
 const SELECT = "h-10 max-w-full rounded-md border border-input bg-background px-3 text-base md:text-sm";
 
@@ -64,16 +67,22 @@ function WeeklyVolume({ athleteId, logs, plans, today, since }: {
     queryFn: () => fetchPlanned([athleteId], monday, sunday),
   });
 
+  const rules = useVolumeRules(athleteId);
+  const cycles = useQuery({ queryKey: cyclesKey(athleteId), queryFn: () => fetchCycles(athleteId) });
+  const week = weekAt(cycles.data ?? [], monday);
+
   const blocks = plans.flatMap((p) => p.blocks.map((b) => ({ ...b, planId: p.id, status: p.status })));
-  // Con il calendario valgono i giorni programmati. Senza, la scheda attiva dice solo la settimana in corso.
+  // Con il calendario valgono i giorni programmati, poi la scheda del mesociclo. Senza, la scheda attiva dice solo la settimana in corso.
   const scheduled = (planned.data ?? []).flatMap((w) =>
     blocks.filter((b) => b.planId === w.plan_id && (!w.block_id || b.id === w.block_id)),
   );
-  const expected = scheduled.length ? scheduled : monday === current ? blocks.filter((b) => b.status === "active") : [];
-  const target = volumeOf(expected.flatMap((b) => b.exercises));
+  const inCycle = blocks.filter((b) => b.planId === week?.meso.plan_id);
+  const expected = scheduled.length ? scheduled : inCycle.length ? inCycle : monday === current ? blocks.filter((b) => b.status === "active") : [];
+  const target = volumeOf(expected.flatMap((b) => (week && b.planId === week.meso.plan_id ? atWeek([b], week)[0] : b).exercises), rules);
   const done = doneVolume(
     logs.filter((l) => l.log_date >= monday && l.log_date <= sunday),
     blocks.flatMap((b) => b.exercises),
+    rules,
   );
   const muscles = musclesIn(done, target);
   const hasTarget = musclesIn(target).length > 0;
@@ -110,6 +119,7 @@ function WeeklyVolume({ athleteId, logs, plans, today, since }: {
           </Button>
         </div>
       </div>
+      {cycles.error && <p className="text-sm text-destructive mb-3">Macrociclo non disponibile: {cycles.error.message}</p>}
       {planned.error && <p className="text-sm text-destructive mb-3">Programma non disponibile: {planned.error.message}</p>}
       {muscles.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">Nessuna serie in questa settimana.</p>
@@ -143,7 +153,7 @@ function WeeklyVolume({ athleteId, logs, plans, today, since }: {
                 <span aria-hidden className="h-2.5 w-4 rounded-sm bg-primary-soft" /> Previste
               </span>
             )}
-            <span>I muscoli secondari contano mezza serie.</span>
+            <span>{rulesText(rules)}</span>
           </p>
         </>
       )}

@@ -1,4 +1,4 @@
-// Abbonamento dell'utente che chiama: { action: "checkout" | "change" | "portal" | "cancel", plan?, seats? }.
+// Abbonamento dell'utente che chiama: { action: "checkout" | "change" | "portal" | "cancel", plan?, seats?, interval? }.
 // Configurazione in README.md.
 import { billing, readConfig, UserError } from "../_shared/stripe.ts";
 
@@ -22,12 +22,12 @@ Deno.serve(async (req) => {
     if (!auth.ok) return reply(401, { error: "Accedi di nuovo e riprova." });
     const user = (await auth.json()) as { id: string; email: string };
 
-    const { action, plan, seats } = (await req.json().catch(() => ({}))) as { action?: string; plan?: unknown; seats?: unknown };
+    const { action, plan, seats, interval } = (await req.json().catch(() => ({}))) as { action?: string; plan?: unknown; seats?: unknown; interval?: unknown };
     const service = billing(config);
     switch (action) {
-      case "checkout": return reply(200, { url: await service.checkout(user.id, user.email, plan, seats) });
+      case "checkout": return reply(200, { url: await service.checkout(user.id, user.email, plan, seats, interval) });
       case "portal": return reply(200, { url: await service.portal(user.id) });
-      case "change": return reply(200, { ok: await service.change(user.id, plan, seats).then(() => true) });
+      case "change": return reply(200, { ok: await service.change(user.id, plan, seats, interval).then(() => true) });
       case "cancel": return reply(200, { ok: await service.cancel(user.id).then(() => true) });
       default: return reply(400, { error: "Operazione non valida." });
     }
